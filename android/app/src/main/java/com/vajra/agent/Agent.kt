@@ -13,6 +13,7 @@ class Agent private constructor(private val context: Context) {
     private fun log(line: String) = LogBus.log(line)
     private val llm = LlmClient(prefs)
     private val recipes = Recipes(context)
+    private val skills = Skills(context) { log(it) }
     private val stopped = AtomicBoolean(false)
     @Volatile
     var running = false
@@ -78,6 +79,9 @@ class Agent private constructor(private val context: Context) {
         val history = ArrayList<String>()
         val doneSteps = ArrayList<String>()
 
+        // 0) Built-in skills (Google Lens, diagram copy, WhatsApp/SMS messages).
+        skills.tryRun(service, fullCommand)?.let { return it }
+
         // 1) Everyday commands run instantly from built-in English rules.
         val parts = Intents.clauses(fullCommand)
         var instant = 0
@@ -120,8 +124,10 @@ class Agent private constructor(private val context: Context) {
             }
 
             val t0 = System.currentTimeMillis()
+            // Let the phone's model see the screen too (the picture stays on the phone).
+            val shot = if (prefs.vision && LocalModel.hasVision && !escalated) service.screenshotToFile() else null
             val (decision, source) = try {
-                decide(service, user, step, escalated)
+                decide(service, user, step, escalated, shot)
             } catch (e: Exception) {
                 return "Couldn't decide the next step: ${e.message}"
             }
@@ -200,6 +206,8 @@ class Agent private constructor(private val context: Context) {
             "scroll" -> service.scroll(id, action.optString("direction", "down"))
             "back", "home", "recents", "notifications" -> service.global(type)
             "close_app" -> service.closeApp(action.optString("app").ifBlank { null })
+            "tap_xy" -> service.tapAt(action.optInt("x", -1).also { if (it < 0) error("tap_xy needs x") },
+                action.optInt("y", -1).also { if (it < 0) error("tap_xy needs y") })
             "screenshot" -> service.screenshot()
             "lock" -> service.lock()
             "wait" -> {
@@ -215,7 +223,7 @@ class Agent private constructor(private val context: Context) {
      * Returns the decision and where it came from ("phone" or "server").
      */
     private fun decide(
-        service: VajraService, user: String, step: Int, escalated: Boolean,
+        service: VajraService, user: String, step: Int, escalated: Boolean, shot: String? = null,
     ): Pair<JSONObject, String> {
         val mode = prefs.mode
         val phoneReady = LocalModel.isDownloaded(context)
@@ -231,7 +239,7 @@ class Agent private constructor(private val context: Context) {
             repeat(tries) { attempt ->
                 service.setStatus("Step $step: thinking on the phone...")
                 try {
-                    val d = parse(LocalModel.chat(SYSTEM_PROMPT, user))
+                    val d = parse(LocalModel.chat(SYSTEM_PROMPT, user, shot))
                     val problem = validate(d, service)
                     if (problem == null) return d to "phone"
                     log("Step $step [phone]: unusable answer ($problem), attempt ${attempt + 1}")
@@ -324,7 +332,7 @@ class Agent private constructor(private val context: Context) {
 
         private val KNOWN_TYPES = setOf(
             "launch", "tap", "long_press", "type", "scroll", "back", "home",
-            "recents", "notifications", "wait", "done", "ask", "close_app", "screenshot", "lock",
+            "recents", "notifications", "wait", "done", "ask", "close_app", "screenshot", "lock", "tap_xy",
         )
 
         private val RISKY_WORDS = listOf(
@@ -335,7 +343,8 @@ class Agent private constructor(private val context: Context) {
 
         private val SYSTEM_PROMPT = """
 You are Vajra, an assistant that operates an Android phone for its owner.
-You see the screen as a list of controls, each with an [id] and a label.
+You see the screen as a list of controls: [id] type: label @x,y (x,y = centre, 0-1000 across and down).
+You may also get a screenshot of the screen. Ignore Vajra's own dark panel at the bottom.
 Do the owner's command one action at a time. Be brief.
 
 Reply with ONE JSON object only:
@@ -345,6 +354,7 @@ Actions:
 {"type":"launch","app":"<app name>"}            open an app
 {"type":"close_app","app":"<optional name>"}    close the current (or named) app
 {"type":"tap","id":<id>}                        tap a control
+{"type":"tap_xy","x":<0-1000>,"y":<0-1000>}     tap a spot seen in the screenshot that has no id
 {"type":"long_press","id":<id>}
 {"type":"type","id":<text field id or null>,"text":"<text>","enter":true|false}
 {"type":"scroll","id":<optional id>,"direction":"down"|"up"}

@@ -50,4 +50,6 @@ kotlin {
 dependencies {
     // Google's on-device LLM runtime (runs Gemma 4 E2B locally).
     implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
+    // FileProvider, to share screenshots with Google Lens and other apps.
+    implementation("androidx.core:core:1.15.0")
 }

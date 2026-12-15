@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         LogBus.all().forEach { addLog(it) }
         LogBus.listen(logListener)
-        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)
         if (android.os.Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
         val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), MIC_REQUEST)
@@ -140,6 +140,11 @@ class MainActivity : Activity() {
                 LocalModel.delete(this); refreshModelStatus(); toast("Deleted")
             }
         })
+        col.addView(CheckBox(this).apply {
+            text = "Let the on-device model see the screen (screenshots stay on the phone)"
+            isChecked = prefs.vision
+            setOnCheckedChangeListener { _, on -> prefs.vision = on }
+        })
         val modes = RadioGroup(this)
         val choices = listOf(
             Prefs.MODE_LOCAL_FIRST to "Phone first, server if stuck (recommended)",
@@ -231,7 +236,8 @@ class MainActivity : Activity() {
             LocalModel.downloading -> "Downloading..."
             LocalModel.isDownloaded(this) ->
                 "Downloaded (Gemma 4 E2B). " + if (LocalModel.isLoaded)
-                    "Loaded on ${LocalModel.backendName}." else "Loads on the first command."
+                    "Loaded on ${LocalModel.backendName}." + (if (LocalModel.hasVision) " Can see images." else " Text only.")
+                else "Loads when Vajra starts."
             else -> "Not downloaded. Vajra will use the server only."
         } + "\nSaved recipes: ${Recipes(this).count()}  ·  Training examples: ${Training.count(this)}"
     }

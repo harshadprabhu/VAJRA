@@ -33,6 +33,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("wake_word", false)
         set(v) = sp.edit().putBoolean("wake_word", v).apply()
 
+    /** Let the on-device model see a screenshot each step (never leaves the phone). */
+    var vision: Boolean
+        get() = sp.getBoolean("vision", true)
+        set(v) = sp.edit().putBoolean("vision", v).apply()
+
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
 

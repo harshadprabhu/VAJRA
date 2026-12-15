@@ -98,7 +98,10 @@ class VajraService : AccessibilityService() {
                     if (node.isScrollable) add("scroll")
                     if (node.isCheckable) add(if (node.isChecked) "on" else "off")
                 }.joinToString(",")
-                out.add("[$id] $kind: ${label.take(50)}" + if (flags.isNotEmpty()) " ($flags)" else "")
+                val r = Rect().also { node.getBoundsInScreen(it) }
+                val dm = resources.displayMetrics
+                val at = "@${(r.exactCenterX() * 1000 / dm.widthPixels).toInt()},${(r.exactCenterY() * 1000 / dm.heightPixels).toInt()}"
+                out.add("[$id] $kind: ${label.take(50)}" + (if (flags.isNotEmpty()) " ($flags)" else "") + " $at")
             }
         }
         for (i in 0 until node.childCount) walk(node.getChild(i), out)
@@ -180,6 +183,84 @@ class VajraService : AccessibilityService() {
         performGlobalAction(action)
         return "pressed $name"
     }
+
+    // ---------- seeing the screen ----------
+
+    /**
+     * Takes a screenshot (Android 11+), scales it down and saves it as a JPEG in
+     * Vajra's private cache. Never leaves the phone. Returns the file path or null.
+     */
+    fun screenshotToFile(name: String = "screen.jpg", maxSide: Int = 896): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        repeat(2) { attempt ->
+            var bitmap: android.graphics.Bitmap? = null
+            val latch = CountDownLatch(1)
+            takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY, mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(result: ScreenshotResult) {
+                        try {
+                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(
+                                result.hardwareBuffer, result.colorSpace
+                            )
+                            bitmap = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            result.hardwareBuffer.close()
+                        } catch (_: Exception) {
+                        }
+                        latch.countDown()
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        latch.countDown()
+                    }
+                }
+            )
+            latch.await(3, TimeUnit.SECONDS)
+            val b = bitmap
+            if (b != null) {
+                val scale = maxSide.toFloat() / maxOf(b.width, b.height)
+                val small = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+                    b, (b.width * scale).toInt(), (b.height * scale).toInt(), true
+                ) else b
+                val f = java.io.File(cacheDir, name)
+                f.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                return f.path
+            }
+            if (attempt == 0) Thread.sleep(1100) // Android limits screenshots to about one per second
+        }
+        return null
+    }
+
+    /** Taps a point given as 0-1000 fractions of the screen width and height. */
+    fun tapAt(x: Int, y: Int): String {
+        val dm = resources.displayMetrics
+        val px = dm.widthPixels * x.coerceIn(0, 1000) / 1000f
+        val py = dm.heightPixels * y.coerceIn(0, 1000) / 1000f
+        tap(px, py, 60L)
+        return "tapped the screen at ($x, $y)"
+    }
+
+    /** Finds a control whose text or description matches and taps it. */
+    fun clickByLabel(pattern: Regex): Boolean {
+        val root = appRoot() ?: return false
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            val label = (n.contentDescription?.toString() ?: "") + " " + (n.text?.toString() ?: "")
+            if (n.isVisibleToUser && pattern.containsMatchIn(label.trim())) {
+                var c: AccessibilityNodeInfo? = n
+                while (c != null) {
+                    if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    c = c.parent
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+
+    fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
 
     /**
      * Closes an app: opens Recents and swipes the app's card away, then goes Home.

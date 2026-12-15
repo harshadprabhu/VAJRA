@@ -3,6 +3,7 @@ package com.vajra.agent
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -27,6 +28,10 @@ object LocalModel {
     private var engine: Engine? = null
     @Volatile
     var backendName: String = ""
+        private set
+    /** True when the model was loaded with image understanding. */
+    @Volatile
+    var hasVision = false
         private set
     @Volatile
     var downloading = false
@@ -102,26 +107,36 @@ object LocalModel {
         partFile(ctx).delete()
     }
 
-    /** Loads the model into memory (5-15 seconds). Tries the GPU, then the CPU. */
+    /** Loads the model into memory (5-15 seconds). Tries GPU with vision first, then simpler setups. */
     @Synchronized
     fun load(ctx: Context) {
         if (engine != null) return
         val path = modelFile(ctx).path
-        val attempts = listOf<Pair<String, Backend>>("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
+        data class Attempt(val name: String, val main: () -> Backend, val vision: (() -> Backend)?)
+        val attempts = listOf(
+            Attempt("GPU + vision", { Backend.GPU() }, { Backend.GPU() }),
+            Attempt("CPU + vision", { Backend.CPU() }, { Backend.GPU() }),
+            Attempt("CPU + vision (CPU)", { Backend.CPU() }, { Backend.CPU() }),
+            Attempt("GPU", { Backend.GPU() }, null),
+            Attempt("CPU", { Backend.CPU() }, null),
+        )
         var lastError: Throwable? = null
-        for ((name, backend) in attempts) {
+        for (a in attempts) {
             try {
                 val e = Engine(
                     EngineConfig(
                         modelPath = path,
-                        backend = backend,
+                        backend = a.main(),
+                        visionBackend = a.vision?.invoke(),
                         maxNumTokens = 4096,
+                        maxNumImages = if (a.vision != null) 1 else null,
                         cacheDir = ctx.cacheDir.path,
                     )
                 )
                 e.initialize()
                 engine = e
-                backendName = name
+                backendName = a.name
+                hasVision = a.vision != null
                 return
             } catch (t: Throwable) {
                 lastError = t
@@ -138,10 +153,14 @@ object LocalModel {
         }
         engine = null
         backendName = ""
+        hasVision = false
     }
 
-    /** One stateless request: system instruction + user message -> reply text. */
-    fun chat(system: String, user: String): String {
+    /**
+     * One stateless request: system instruction + user message (+ optional image) -> reply text.
+     * The image is ignored if the model was loaded without vision.
+     */
+    fun chat(system: String, user: String, imagePath: String? = null, maxTokens: Int = 300): String {
         val e = engine ?: throw IllegalStateException("On-device model not loaded")
         val sampler = SamplerConfig(topK = 20, topP = 0.9, temperature = 0.2)
         val conversation = try {
@@ -149,7 +168,7 @@ object LocalModel {
                 ConversationConfig(
                     systemInstruction = Contents.of(system),
                     samplerConfig = sampler,
-                    maxOutputToken = 300,
+                    maxOutputToken = maxTokens,
                     thinkingConfig = ThinkingConfig(enableThinking = false),
                 )
             )
@@ -159,6 +178,11 @@ object LocalModel {
                 ConversationConfig(systemInstruction = Contents.of(system), samplerConfig = sampler)
             )
         }
-        conversation.use { return it.sendMessage(user).toString() }
+        val message = if (imagePath != null && hasVision) {
+            Contents.of(Content.ImageFile(imagePath), Content.Text(user))
+        } else {
+            Contents.of(user)
+        }
+        conversation.use { return it.sendMessage(message).toString() }
     }
 }
