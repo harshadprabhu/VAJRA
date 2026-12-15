@@ -23,6 +23,11 @@ class Prefs(context: Context) {
         get() = sp.getString("mode", MODE_LOCAL_FIRST) ?: MODE_LOCAL_FIRST
         set(v) = sp.edit().putString("mode", v).apply()
 
+    /** Show the floating Vajra bubble over other apps. */
+    var bubble: Boolean
+        get() = sp.getBoolean("bubble", true)
+        set(v) = sp.edit().putBoolean("bubble", v).apply()
+
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
 

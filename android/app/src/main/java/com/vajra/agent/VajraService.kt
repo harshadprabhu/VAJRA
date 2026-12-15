@@ -4,22 +4,14 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -45,13 +37,14 @@ class VajraService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        if (Prefs(this).bubble) setBubbleVisible(true)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        hideOverlay()
+        main.post { overlay?.destroy(); overlay = null }
         instance = null
         super.onDestroy()
     }
@@ -61,13 +54,27 @@ class VajraService : AccessibilityService() {
     /** Refreshes the control list and returns it as text for the model. */
     fun snapshot(): String {
         nodes.clear()
-        val root = rootInActiveWindow ?: return "Active app: (none)\n(no readable window)"
+        val root = appRoot() ?: return "Active app: (none)\n(no readable window)"
         currentApp = root.packageName?.toString() ?: ""
         val lines = ArrayList<String>()
         lines.add("Active app: $currentApp")
         walk(root, lines)
         if (nodes.isEmpty()) lines.add("(this screen exposes no readable controls)")
         return lines.joinToString("\n")
+    }
+
+    /** The window of the app being controlled, skipping Vajra's own overlay. */
+    private fun appRoot(): AccessibilityNodeInfo? {
+        val active = rootInActiveWindow
+        if (active != null && active.packageName != packageName) return active
+        return try {
+            windows
+                .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+                .mapNotNull { it.root }
+                .firstOrNull { it.packageName != packageName }
+        } catch (_: Exception) {
+            null
+        } ?: active
     }
 
     private fun walk(node: AccessibilityNodeInfo?, out: MutableList<String>) {
@@ -126,7 +133,7 @@ class VajraService : AccessibilityService() {
 
     fun type(id: Int?, text: String, enter: Boolean): String {
         val target = if (id != null) node(id) else
-            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
                 ?: throw IllegalStateException("No text field is focused; give an id")
         target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply {
@@ -207,71 +214,38 @@ class VajraService : AccessibilityService() {
         )
     }
 
-    // ---------- overlay bar (status, Stop, Allow/Deny) ----------
+    // ---------- floating overlay (bubble + panel) ----------
 
-    private var overlay: LinearLayout? = null
-    private var statusView: TextView? = null
-    private var allowBtn: Button? = null
-    private var denyBtn: Button? = null
-    var onStop: (() -> Unit)? = null
+    private var overlay: Overlay? = null
 
+    fun setBubbleVisible(show: Boolean) = main.post {
+        val o = overlay ?: Overlay(this).also { overlay = it }
+        if (show) o.showBubble() else o.hideBubble()
+    }
+
+    /** Called by the agent when a command starts. */
     fun showOverlay() = main.post {
-        if (overlay != null) return@post
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.argb(235, 20, 20, 30))
-            setPadding(24, 16, 24, 16)
-        }
-        val status = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            text = "Vajra is starting..."
-        }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val stop = Button(this).apply {
-            text = "Stop"
-            setOnClickListener { onStop?.invoke() }
-        }
-        val allow = Button(this).apply { text = "Allow"; visibility = View.GONE }
-        val deny = Button(this).apply { text = "Deny"; visibility = View.GONE }
-        row.addView(stop); row.addView(allow); row.addView(deny)
-        bar.addView(status); bar.addView(row)
-
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.BOTTOM }
-        wm.addView(bar, lp)
-        overlay = bar; statusView = status; allowBtn = allow; denyBtn = deny
+        (overlay ?: Overlay(this).also { overlay = it }).running("Starting...")
     }
 
-    fun hideOverlay() = main.post {
-        overlay?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) }
-        overlay = null; statusView = null; allowBtn = null; denyBtn = null
-    }
+    /** Called by the agent with the final result. */
+    fun finish(result: String) = main.post { overlay?.result(result) }
 
-    fun setStatus(text: String) = main.post { statusView?.text = text }
+    fun hideOverlay() = main.post { overlay?.hidePanel() }
+
+    fun setStatus(text: String) = main.post { overlay?.running(text) }
 
     /** Blocks the calling (background) thread until the user taps Allow or Deny. */
     fun askConfirm(question: String): Boolean {
         var result = false
         val latch = CountDownLatch(1)
         main.post {
-            statusView?.text = "Allow this?\n$question"
-            allowBtn?.visibility = View.VISIBLE
-            denyBtn?.visibility = View.VISIBLE
-            allowBtn?.setOnClickListener { result = true; latch.countDown() }
-            denyBtn?.setOnClickListener { result = false; latch.countDown() }
+            val o = overlay ?: Overlay(this).also { overlay = it }
+            o.onAnswer = { ok -> result = ok; latch.countDown() }
+            o.confirm(question)
         }
         val answered = latch.await(90, TimeUnit.SECONDS)
-        main.post {
-            allowBtn?.visibility = View.GONE
-            denyBtn?.visibility = View.GONE
-        }
+        if (!answered) main.post { overlay?.onAnswer = null }
         return answered && result
     }
 }

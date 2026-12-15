@@ -1,6 +1,8 @@
 package com.vajra.agent
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Typeface
@@ -10,6 +12,8 @@ import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.ImageView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -32,8 +36,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        agent = Agent(this, prefs) { line -> runOnUiThread { addLog(line) } }
+        agent = Agent.get(this)
         setContentView(buildUi())
+        LogBus.all().forEach { addLog(it) }
+        LogBus.listen(logListener)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
+        }
+    }
+
+    private val logListener: (String) -> Unit = { line -> addLog(line) }
+
+    override fun onDestroy() {
+        LogBus.unlisten(logListener)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -64,6 +80,15 @@ class MainActivity : Activity() {
             text = t; setOnClickListener { onClick() }
         }
 
+        col.addView(ImageView(this).apply {
+            setImageResource(R.drawable.vajra_logo)
+            adjustViewBounds = true
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, pad * 9))
+        col.addView(TextView(this).apply {
+            text = "Tip: tap the floating Vajra bubble in any app to give a command there."
+            setPadding(0, pad / 2, 0, 0)
+        })
+
         // --- Command ---
         col.addView(heading("Command"))
         commandBox = EditText(this).apply {
@@ -83,6 +108,15 @@ class MainActivity : Activity() {
         col.addView(serviceStatus)
         col.addView(button("Open accessibility settings") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+
+        col.addView(CheckBox(this).apply {
+            text = "Show the floating Vajra bubble over other apps"
+            isChecked = prefs.bubble
+            setOnCheckedChangeListener { _, on ->
+                prefs.bubble = on
+                VajraService.instance?.setBubbleVisible(on)
+            }
         })
 
         // --- On-device model ---
@@ -132,7 +166,7 @@ class MainActivity : Activity() {
             typeface = Typeface.MONOSPACE
         }
         col.addView(logView)
-        col.addView(button("Clear log") { logLines.clear(); logView.text = "" })
+        col.addView(button("Clear log") { LogBus.clear(); logLines.clear(); logView.text = "" })
 
         return ScrollView(this).apply {
             addView(col, ViewGroup.LayoutParams(
@@ -148,7 +182,7 @@ class MainActivity : Activity() {
                 toast("Download the on-device model, or set up the server")
             LocalModel.downloading -> toast("Wait for the model download to finish")
             VajraService.instance == null -> toast("Turn on the Vajra accessibility service first")
-            else -> agent.start(c)
+            else -> agent.start(c, goHome = true)
         }
     }
 
@@ -223,5 +257,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val VOICE_REQUEST = 42
+        private const val MIC_REQUEST = 43
     }
 }

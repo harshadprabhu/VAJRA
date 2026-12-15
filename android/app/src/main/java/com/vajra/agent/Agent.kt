@@ -8,11 +8,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The agent loop: read the screen, ask the model for the next action,
  * do it, repeat. Runs on a background thread.
  */
-class Agent(
-    private val context: Context,
-    private val prefs: Prefs,
-    private val log: (String) -> Unit,
-) {
+class Agent private constructor(private val context: Context) {
+    private val prefs = Prefs(context)
+    private fun log(line: String) = LogBus.log(line)
     private val llm = LlmClient(prefs)
     private val recipes = Recipes(context)
     private val stopped = AtomicBoolean(false)
@@ -25,7 +23,11 @@ class Agent(
         log("Stop requested.")
     }
 
-    fun start(command: String) {
+    /**
+     * Runs a command. From the floating panel, goHome = false so Vajra works on
+     * the app you are looking at; from the Vajra screen it starts at Home.
+     */
+    fun start(command: String, goHome: Boolean) {
         if (running) {
             log("Already running a command. Press Stop first.")
             return
@@ -37,27 +39,28 @@ class Agent(
         }
         stopped.set(false)
         running = true
-        service.onStop = { stop() }
         service.showOverlay()
         Thread {
             val result = try {
-                run(service, command)
+                run(service, command, goHome)
             } catch (e: Exception) {
                 "Error: ${e.message}"
             }
             log("Result: $result")
-            service.setStatus("Vajra: $result")
-            Thread.sleep(2500)
-            service.hideOverlay()
             running = false
+            service.finish(result)
         }.start()
     }
 
-    private fun run(service: VajraService, command: String): String {
+    private fun run(service: VajraService, command: String, goHome: Boolean): String {
         log("Command: $command")
-        // Leave the Vajra screen so the model starts from the home screen.
-        service.global("home")
-        Thread.sleep(1000)
+        if (goHome) {
+            // Leave the Vajra screen so the model starts from the home screen.
+            service.global("home")
+            Thread.sleep(1000)
+        } else {
+            Thread.sleep(400) // let the panel's keyboard close
+        }
 
         val history = ArrayList<String>()
         val doneSteps = ArrayList<String>()
@@ -261,6 +264,15 @@ class Agent(
     }
 
     companion object {
+        @Volatile
+        private var instance: Agent? = null
+
+        /** One agent for the whole app, shared by the screen and the overlay. */
+        fun get(context: Context): Agent =
+            instance ?: synchronized(this) {
+                instance ?: Agent(context.applicationContext).also { instance = it }
+            }
+
         private const val MAX_STEPS = 25
 
         private val KNOWN_TYPES = setOf(
