@@ -65,6 +65,7 @@ class Overlay(private val service: VajraService) {
             setImageResource(R.drawable.vajra_bubble)
             elevation = px(6).toFloat()
             contentDescription = "Vajra"
+            setPadding(px(4), px(4), px(4), px(4))
         }
         val lp = WindowManager.LayoutParams(
             size, size,
@@ -81,6 +82,23 @@ class Overlay(private val service: VajraService) {
         wm.addView(view, lp)
         bubble = view
         bubbleLp = lp
+        paintBubble()
+    }
+
+    /** Red ring = muted, blue ring = listening (brighter while you speak). */
+    private fun paintBubble(hearing: Boolean = false) {
+        val b = bubble ?: return
+        val color = when {
+            !listening -> Color.rgb(229, 57, 53)
+            hearing -> Color.rgb(120, 210, 255)
+            else -> service.getColor(R.color.vajra_accent)
+        }
+        b.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(20, 24, 28))
+            setStroke(px(if (hearing) 4 else 3), color)
+        }
+        b.alpha = if (listening) 1f else 0.85f
     }
 
     fun hideBubble() {
@@ -89,6 +107,7 @@ class Overlay(private val service: VajraService) {
     }
 
     fun destroy() {
+        if (listening) setListening(false)
         recognizer?.destroy(); recognizer = null
         hidePanel()
         hideBubble()
@@ -127,11 +146,24 @@ class Overlay(private val service: VajraService) {
         }
     }
 
+    private var lastTap = 0L
+    private val singleTap = Runnable { toggleListening() }
+
     private fun onBubbleTap() {
-        when (mode) {
-            Mode.HIDDEN, Mode.RESULT -> showInput()
-            Mode.INPUT -> hidePanel()
-            Mode.RUNNING, Mode.CONFIRM -> Unit // panel already shows progress
+        val b = bubble ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastTap < 300) {
+            // Double tap: type a command.
+            b.removeCallbacks(singleTap)
+            lastTap = 0
+            when (mode) {
+                Mode.INPUT -> hidePanel()
+                Mode.RUNNING, Mode.CONFIRM -> Unit
+                else -> showInput()
+            }
+        } else {
+            lastTap = now
+            b.postDelayed(singleTap, 300)
         }
     }
 
@@ -319,9 +351,116 @@ class Overlay(private val service: VajraService) {
         panel?.postDelayed({ if (mode == Mode.RESULT) hidePanel() }, 6000)
     }
 
-    // ---------------- voice ----------------
+    // ---------------- always-on listening ----------------
+
+    var listening = false
+        private set
+    private var loopRecognizer: SpeechRecognizer? = null
+    private val restart = Runnable { listenLoop() }
+
+    fun toggleListening() = setListening(!listening)
+
+    fun setListening(on: Boolean) {
+        if (on && service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            LogBus.log("Microphone not allowed yet: open Vajra and allow it.")
+            openApp()
+            return
+        }
+        if (on && !SpeechRecognizer.isRecognitionAvailable(service)) {
+            LogBus.log("No speech recogniser on this phone.")
+            return
+        }
+        listening = on
+        paintBubble()
+        if (on) {
+            ListenService.start(service)
+            LogBus.log("Listening on. Tap the bubble to mute.")
+            listenLoop()
+        } else {
+            bubble?.removeCallbacks(restart)
+            loopRecognizer?.cancel()
+            loopRecognizer?.destroy()
+            loopRecognizer = null
+            ListenService.stop(service)
+            LogBus.log("Muted.")
+        }
+    }
+
+    private fun scheduleRestart(delayMs: Long) {
+        val b = bubble ?: return
+        b.removeCallbacks(restart)
+        if (listening) b.postDelayed(restart, delayMs)
+    }
+
+    private fun listenLoop() {
+        if (!listening) return
+        val r = loopRecognizer ?: SpeechRecognizer.createSpeechRecognizer(service).also { loopRecognizer = it }
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() { paintBubble(hearing = true) }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { paintBubble() }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onError(error: Int) {
+                paintBubble()
+                if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_CLIENT
+                ) {
+                    loopRecognizer?.destroy(); loopRecognizer = null
+                    scheduleRestart(800)
+                } else scheduleRestart(250)
+            }
+            override fun onResults(results: Bundle?) {
+                paintBubble()
+                val said = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.trim().orEmpty()
+                if (said.isNotEmpty()) heard(said)
+                scheduleRestart(250)
+            }
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+        }
+        try {
+            r.startListening(intent)
+        } catch (e: Exception) {
+            scheduleRestart(1000)
+        }
+    }
+
+    /** Something was said while listening. */
+    private fun heard(raw: String) {
+        val agent = Agent.get(service)
+        val lower = raw.lowercase()
+        if (agent.running) {
+            if (Regex("\\b(stop|cancel|abort|wait|enough)\\b").containsMatchIn(lower)) agent.stop()
+            return // ignore other speech while a command is running
+        }
+        var command = raw
+        if (Prefs(service).wakeWord) {
+            val m = Regex("^(?:hey |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)[,.!]?\\s*(.*)$",
+                RegexOption.IGNORE_CASE).matchEntire(raw.trim()) ?: return
+            command = m.groupValues[1]
+            if (command.isBlank()) return
+        }
+        LogBus.log("Heard: $command")
+        agent.start(command, goHome = false)
+    }
+
+    // ---------------- voice (one-off, from the panel's mic button) ----------------
 
     private fun listen() {
+        if (listening) {
+            status.text = "Already listening: just say the command."
+            return
+        }
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {

@@ -40,9 +40,10 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         LogBus.all().forEach { addLog(it) }
         LogBus.listen(logListener)
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
-        }
+        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (android.os.Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), MIC_REQUEST)
     }
 
     private val logListener: (String) -> Unit = { line -> addLog(line) }
@@ -85,7 +86,7 @@ class MainActivity : Activity() {
             adjustViewBounds = true
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, pad * 9))
         col.addView(TextView(this).apply {
-            text = "Tip: tap the floating Vajra bubble in any app to give a command there."
+            text = "Tap the floating bubble to start or stop listening; double-tap it to type."
             setPadding(0, pad / 2, 0, 0)
         })
 
@@ -117,6 +118,16 @@ class MainActivity : Activity() {
                 prefs.bubble = on
                 VajraService.instance?.setBubbleVisible(on)
             }
+        })
+
+        col.addView(CheckBox(this).apply {
+            text = "Only act when I start with \"Vajra\" (ignores other talk around you)"
+            isChecked = prefs.wakeWord
+            setOnCheckedChangeListener { _, on -> prefs.wakeWord = on }
+        })
+        col.addView(TextView(this).apply {
+            text = "Bubble: tap = listen on/off (blue = listening, red = muted) · double-tap = type a command"
+            setPadding(0, pad / 2, 0, 0)
         })
 
         // --- On-device model ---

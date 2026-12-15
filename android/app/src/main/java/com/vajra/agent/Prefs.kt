@@ -28,6 +28,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("bubble", true)
         set(v) = sp.edit().putBoolean("bubble", v).apply()
 
+    /** Only act on speech that starts with "Vajra" (ignores other talk). */
+    var wakeWord: Boolean
+        get() = sp.getBoolean("wake_word", false)
+        set(v) = sp.edit().putBoolean("wake_word", v).apply()
+
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
 
