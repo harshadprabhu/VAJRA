@@ -20,8 +20,10 @@ accessibility), not screenshots or video.
 - `android/`: Kotlin; only dependency is Google LiteRT-LM (`LocalModel.kt`, on-device Gemma 4 E2B,
   downloaded at runtime). Build needs AGP 9 / Gradle 9.1 because LiteRT-LM ships Java 25 bytecode.
   `Agent.decide()` routes phone first, server fallback; `Recipes.kt` stores finished tasks. `VajraService` (accessibility:
-  snapshot, tap, type, scroll, launch, overlay with Stop/Allow/Deny), `Agent`
-  (loop), `LlmClient`, `MainActivity` (settings, command, voice, log).
+  snapshot of the app window skipping Vajra's own overlay, tap, type, scroll, launch), `Overlay`
+  (floating bubble + Bixby-style panel: command, mic via SpeechRecognizer, Stop, Allow/Deny),
+  `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (settings, log).
+  Brand assets in `docs/brand/`; icons in `res/mipmap-*`.
 - `.github/workflows/android.yml`: builds the APK and publishes it to the
   `latest` release. The phone installs from there.
 
