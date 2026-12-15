@@ -262,22 +262,73 @@ class VajraService : AccessibilityService() {
 
     fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
 
+    val apps by lazy { AppFinder(this) }
+
+    /** True when no app is open (home screen, or only Vajra itself). */
+    fun isOnHome(): Boolean {
+        val p = currentPackage()
+        return p.isEmpty() || p == packageName || p == apps.homePackage() ||
+            p == "com.sec.android.app.launcher" || p == "com.google.android.apps.nexuslauncher"
+    }
+
+    fun currentAppLabel(): String = currentPackage().let { if (it.isEmpty()) "" else apps.labelOf(it) }
+
+    /**
+     * Opens something INSIDE the app on screen: an album, folder, tab, chat or
+     * menu item whose label matches. Prefers an exact label, then one that starts
+     * with the words, then one that contains them.
+     */
+    fun openInApp(name: String): String {
+        val root = appRoot() ?: throw IllegalStateException("no app on screen")
+        val want = name.trim().lowercase()
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = 0
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            if (n.isVisibleToUser) {
+                for (raw in listOfNotNull(n.text?.toString(), n.contentDescription?.toString())) {
+                    val l = raw.trim().lowercase()
+                    if (l.isEmpty()) continue
+                    val score = when {
+                        l == want -> 3
+                        l.startsWith(want) -> 2
+                        l.contains(want) && l.length <= want.length + 25 -> 1
+                        else -> 0
+                    }
+                    if (score > bestScore) { best = n; bestScore = score }
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        val target = best ?: throw IllegalStateException("no \"$name\" on this screen")
+        var c: AccessibilityNodeInfo? = target
+        while (c != null) {
+            if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "opened \"$name\""
+            c = c.parent
+        }
+        val r = Rect()
+        target.getBoundsInScreen(r)
+        tap(r.exactCenterX(), r.exactCenterY(), 60L)
+        return "opened \"$name\""
+    }
+
     /**
      * Closes an app: opens Recents and swipes the app's card away, then goes Home.
      * With no name it closes the app currently on screen.
      */
     fun closeApp(appName: String?): String {
-        val current = appRoot()?.packageName?.toString().orEmpty()
-        val target = if (appName.isNullOrBlank()) current else findPackage(appName) ?: current
-        if (target.isEmpty() || target == packageName) {
+        val current = currentPackage()
+        val named = if (appName.isNullOrBlank()) null else apps.find(appName)
+        val target = named?.packageName ?: current
+        if (target.isEmpty() || target == packageName || isOnHome() && named == null) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return "nothing to close; went home"
         }
-        if (target != current) {
+        if (named != null && target != current) {
             // Bring the named app to the front first so its card is the focused one.
-            packageManager.getLaunchIntentForPackage(target)?.let {
-                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it); Thread.sleep(1200)
-            }
+            apps.launch(named); Thread.sleep(1200)
         }
         performGlobalAction(GLOBAL_ACTION_RECENTS)
         Thread.sleep(900)
@@ -285,7 +336,7 @@ class VajraService : AccessibilityService() {
         swipe(dm.widthPixels / 2f, dm.heightPixels * 0.5f, dm.widthPixels / 2f, dm.heightPixels * 0.05f)
         Thread.sleep(700)
         performGlobalAction(GLOBAL_ACTION_HOME)
-        return "closed ${labelOf(target)}"
+        return "closed ${apps.labelOf(target)}"
     }
 
     fun screenshot(): String {
@@ -300,34 +351,17 @@ class VajraService : AccessibilityService() {
         return "locked the screen"
     }
 
-    private fun labelOf(pkg: String): String = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-    } catch (_: Exception) { pkg }
-
-    private fun findPackage(appName: String): String? {
-        val pm = packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        val wanted = appName.trim().lowercase()
-        val match = apps.firstOrNull { it.loadLabel(pm).toString().lowercase() == wanted }
-            ?: apps.firstOrNull { it.loadLabel(pm).toString().lowercase().contains(wanted) }
-        return match?.activityInfo?.packageName
-    }
-
-    /** Opens an installed app by (part of) its name, e.g. "WhatsApp" or "camera". */
+    /**
+     * Opens any installed app by a spoken name, including Work-profile and
+     * Secure Folder apps (e.g. company apps).
+     */
     fun launch(appName: String): String {
-        val pm = packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        val wanted = appName.trim().lowercase()
-        val match = apps.firstOrNull { it.loadLabel(pm).toString().lowercase() == wanted }
-            ?: apps.firstOrNull { it.loadLabel(pm).toString().lowercase().contains(wanted) }
-            ?: throw IllegalArgumentException("No installed app called '$appName'")
-        val launch = pm.getLaunchIntentForPackage(match.activityInfo.packageName)
-            ?: throw IllegalStateException("'$appName' can't be opened")
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(launch)
-        return "opened ${match.loadLabel(pm)}"
+        val app = apps.find(appName)
+            ?: throw IllegalArgumentException(
+                "no installed app called '$appName' (closest: ${apps.suggestions(appName).joinToString()})"
+            )
+        apps.launch(app)
+        return "opened ${app.label}"
     }
 
     private fun tap(x: Float, y: Float, durationMs: Long) {
@@ -368,6 +402,23 @@ class VajraService : AccessibilityService() {
     fun hideOverlay() = main.post { overlay?.hidePanel() }
 
     fun setStatus(text: String) = main.post { overlay?.running(text) }
+
+    /**
+     * Shows text the user can edit, with Send / Cancel. Blocks the calling (background)
+     * thread; returns the final text, or null if cancelled.
+     */
+    fun askConfirmText(question: String, text: String): String? {
+        var ok = false
+        val latch = CountDownLatch(1)
+        main.post {
+            val o = overlay ?: Overlay(this).also { overlay = it }
+            o.onAnswer = { yes -> ok = yes; latch.countDown() }
+            o.confirmText(question, text)
+        }
+        val answered = latch.await(120, TimeUnit.SECONDS)
+        if (!answered) main.post { overlay?.onAnswer = null }
+        return if (answered && ok) overlay?.lastConfirmedText ?: text else null
+    }
 
     /** Blocks the calling (background) thread until the user taps Allow or Deny. */
     fun askConfirm(question: String): Boolean {

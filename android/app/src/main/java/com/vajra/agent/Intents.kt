@@ -14,6 +14,16 @@ object Intents {
         command.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and|after that)\\b\\s*", RegexOption.IGNORE_CASE))
             .map { it.trim().trim('.', '!', '?', ',') }
             .filter { it.isNotEmpty() }
+            .flatMap { splitOpenIn(it) }
+
+    /** "open camera folder in gallery" -> "open gallery app", "open camera folder". */
+    private fun splitOpenIn(clause: String): List<String> {
+        val m = Regex("^(?:open|show|show me|go to|find)(?: the| my)? (.+?) (?:in|inside|from|on) (?:the |my )?(.+?)(?: app| application)?$",
+            RegexOption.IGNORE_CASE).matchEntire(clause.trim()) ?: return listOf(clause)
+        val item = m.groupValues[1]; val app = m.groupValues[2]
+        if (app.split(" ").size > 3) return listOf(clause)
+        return listOf("open $app app", "open $item")
+    }
 
     private val polite = Regex(
         "^(?:(?:hey |ok |okay )?vajra[, ]*)?(?:please |can you |could you |would you |kindly |just )*",
@@ -66,14 +76,18 @@ object Intents {
             return act("wait", "seconds" to it.groupValues[1].toInt())
         }
 
-        // Opening apps: "open gallery", "launch the camera app", "start youtube"
-        Regex("^(?:open|launch|start|run|go to|show me|show)(?: the| my)? (.+?)(?: app| application)?$").matchEntire(c)?.let {
-            val app = it.groupValues[1].trim()
-            // Only treat it as an app name if it is short and not a thing inside an app
-            // ("open the first photo" must go to the model).
-            if (app.split(" ").size <= 3 && !Regex("\\b(?:first|second|third|last|latest|photo|video|message|chat|email|file|link|tab|folder|item|one)\\b").containsMatchIn(app)) {
-                return act("launch", "app" to (APP_ALIASES[app] ?: app))
-            }
+        // "open X": an app from the home screen, or something inside the current app.
+        // Saying "app" ("open camera app") always means the app.
+        Regex("^(?:open|launch|start|run|go to|show me|show)(?: the| my)? (.+?)$").matchEntire(c)?.let {
+            var name = it.groupValues[1].trim()
+            val explicit = Regex("\\s(?:app|application)$").containsMatchIn(name) ||
+                Regex("^(?:launch|start|run)\\b").containsMatchIn(c)
+            name = name.replace(Regex("\\s(?:app|application)$"), "").trim()
+            // Things like "the first photo" or "that message" need the model.
+            if (name.split(" ").size > 4 ||
+                Regex("\\b(?:first|second|third|last|latest|recent one|newest|oldest|that|this|it)\\b").containsMatchIn(name)
+            ) return null
+            return act("open", "name" to (APP_ALIASES[name] ?: name), "explicit_app" to explicit, "spoken" to name)
         }
         return null
     }

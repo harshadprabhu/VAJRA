@@ -107,6 +107,7 @@ class Agent private constructor(private val context: Context) {
         var escalated = prefs.mode == Prefs.MODE_SERVER_ONLY
         var phoneFailures = 0
         val recentSigs = ArrayList<String>()
+        var triedRecovery = false
 
         for (step in (instant + 1)..MAX_STEPS) {
             if (stopped.get()) return "Stopped by you."
@@ -129,7 +130,19 @@ class Agent private constructor(private val context: Context) {
             val (decision, source) = try {
                 decide(service, user, step, escalated, shot)
             } catch (e: Exception) {
-                return "Couldn't decide the next step: ${e.message}"
+                // Don't give up: try a sensible recovery first, then ask one clear question.
+                log("Step $step: stuck (${e.message}); trying a recovery")
+                val recovered = recover(service, command, triedRecovery)
+                triedRecovery = true
+                if (recovered != null) {
+                    log("Step $step [recovery]: $recovered")
+                    history.add("$step. $recovered")
+                    Thread.sleep(1800)
+                    continue
+                }
+                return "Question: I'm not sure how to do \"$command\" on this screen" +
+                    (service.currentAppLabel().takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") +
+                    ". Can you say it another way, or tell me which app to use?"
             }
             val secs = (System.currentTimeMillis() - t0) / 100 / 10.0
             if (source == "server") usedServer = true
@@ -195,11 +208,48 @@ class Agent private constructor(private val context: Context) {
         return "Stopped after $MAX_STEPS steps without finishing."
     }
 
+    /**
+     * When the model is stuck: if the command names an installed app that isn't open,
+     * open it (the next steps then happen inside it). Returns what was done, or null.
+     */
+    private fun recover(service: VajraService, command: String, alreadyTried: Boolean): String? {
+        if (alreadyTried) return null
+        val app = service.apps.findMentioned(command) ?: return null
+        if (service.currentPackage() == app.packageName) return null
+        service.apps.launch(app)
+        return "opened ${app.label} to continue there"
+    }
+
+    /**
+     * "open X": launch X from the home screen (or when "app" was said);
+     * inside an app, open the matching album/folder/tab/chat instead of switching apps.
+     */
+    private fun openSmart(service: VajraService, action: JSONObject): String {
+        val name = action.optString("name")
+        val spoken = action.optString("spoken", name)
+        if (action.optBoolean("explicit_app") || service.isOnHome()) {
+            return try {
+                service.launch(name)
+            } catch (e: Exception) {
+                if (service.isOnHome() || action.optBoolean("explicit_app")) throw e
+                service.openInApp(spoken)
+            }
+        }
+        return try {
+            service.openInApp(spoken)
+        } catch (e: Exception) {
+            throw IllegalStateException(
+                "\"$spoken\" isn't on this ${service.currentAppLabel()} screen (say \"open $spoken app\" to switch apps)"
+            )
+        }
+    }
+
     /** Performs one action on the phone and returns a short result. */
     private fun execute(service: VajraService, action: JSONObject, id: Int?): String {
         val type = action.optString("type")
         return when (type) {
             "launch" -> service.launch(action.getString("app"))
+            "open" -> openSmart(service, action)
             "tap" -> service.click(id ?: error("tap needs an id"))
             "long_press" -> service.click(id ?: error("long_press needs an id"), long = true)
             "type" -> service.type(id, action.getString("text"), action.optBoolean("enter"))
@@ -300,6 +350,7 @@ class Agent private constructor(private val context: Context) {
             "type" -> "type \"${action.optString("text")}\""
             "scroll" -> "scroll ${action.optString("direction", "down")}"
             "close_app" -> "close ${action.optString("app").ifBlank { "the app" }}"
+            "open" -> "open ${action.optString("spoken")}"
             else -> type
         }
     }
@@ -332,7 +383,7 @@ class Agent private constructor(private val context: Context) {
 
         private val KNOWN_TYPES = setOf(
             "launch", "tap", "long_press", "type", "scroll", "back", "home",
-            "recents", "notifications", "wait", "done", "ask", "close_app", "screenshot", "lock", "tap_xy",
+            "recents", "notifications", "wait", "done", "ask", "close_app", "screenshot", "lock", "tap_xy", "open",
         )
 
         private val RISKY_WORDS = listOf(
@@ -367,6 +418,9 @@ How people say things -> what to do:
 - "close this", "exit", "quit gallery", "get out of this app" -> close_app
 - "go back", "previous screen", "undo that screen" -> back
 - "go home", "minimise" -> home
+- When an app is already open, "open X" means X INSIDE that app (an album, folder, tab, chat,
+  menu item): tap it. Only launch a different app if the owner says "app" ("open camera app")
+  or is on the home screen. Never leave the current app unless asked.
 - "open the first photo/video/item" -> tap the first matching control on screen
 - "search for X" -> tap the search box or icon, then type X with "enter": true
 - "message/call/send" anything -> add "risky": true

@@ -50,11 +50,15 @@ class Overlay(private val service: VajraService) {
     private lateinit var confirmRow: LinearLayout
     private lateinit var allowBtn: Button
     private lateinit var denyBtn: Button
+    private lateinit var confirmEdit: EditText
+    private var confirmEditable = false
     private lateinit var stopBtn: Button
 
     private var mode = Mode.HIDDEN
     private var recognizer: SpeechRecognizer? = null
     var onAnswer: ((Boolean) -> Unit)? = null
+    @Volatile
+    var lastConfirmedText: String? = null
 
     // ---------------- bubble ----------------
 
@@ -234,6 +238,15 @@ class Overlay(private val service: VajraService) {
             LinearLayout.LayoutParams(px(64), LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(inputRow)
 
+        // Editable text for messages, shown above Allow / Deny
+        confirmEdit = EditText(service).apply {
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            maxLines = 5
+            visibility = View.GONE
+        }
+        root.addView(confirmEdit)
+
         // Allow / Deny for risky steps
         confirmRow = LinearLayout(service).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -283,9 +296,11 @@ class Overlay(private val service: VajraService) {
         // Only the input mode takes keyboard focus; otherwise the app underneath
         // stays the active window so Vajra can read and control it.
         val lp = panelLp ?: return
-        lp.flags = if (m == Mode.INPUT) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        confirmEdit.visibility = if (m == Mode.CONFIRM && confirmEditable) View.VISIBLE else View.GONE
+        val typing = m == Mode.INPUT || (m == Mode.CONFIRM && confirmEditable)
+        lp.flags = if (typing) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         panel?.let { wm.updateViewLayout(it, lp) }
-        if (m != Mode.INPUT) hideKeyboard()
+        if (!typing) hideKeyboard()
     }
 
     fun showInput() {
@@ -335,11 +350,28 @@ class Overlay(private val service: VajraService) {
     }
 
     fun confirm(question: String) {
+        confirmEditable = false
         setMode(Mode.CONFIRM)
         status.text = "Allow this?\n$question"
+        allowBtn.text = "Allow"
     }
 
+    /** Shows editable text (e.g. a message) with Send / Cancel. */
+    fun confirmText(question: String, text: String) {
+        confirmEditable = true
+        setMode(Mode.CONFIRM)
+        status.text = "$question\n(edit if you like)"
+        confirmEdit.setText(text)
+        confirmEdit.setSelection(text.length)
+        allowBtn.text = "Send"
+    }
+
+    /** The text as edited by the user. */
+    fun confirmedText(): String = confirmEdit.text.toString().trim()
+
     private fun answer(ok: Boolean) {
+        lastConfirmedText = if (confirmEditable) confirmedText() else null
+        confirmEditable = false
         setMode(Mode.RUNNING)
         onAnswer?.invoke(ok)
         onAnswer = null

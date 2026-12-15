@@ -95,37 +95,68 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     // ---------------- Messages (WhatsApp / SMS) ----------------
 
-    private val verbs = "(?:send (?:a )?(?:message|text|msg|whatsapp)(?: to)?|message|text|msg|whatsapp|ping|tell|ask)"
+    private val verb =
+        "(?:(?:write|send|drop|compose|type)(?: a| an)?(?: quick| short)? (?:message|msg|text|note|whatsapp|whatsapp message|sms)" +
+            "(?: to| for)?|message|text|msg|whatsapp|ping|tell|ask|remind)"
+    private val channelWord = "(?:whatsapp|sms|text|messages?)"
+    // Words that end a name and start what to say: "...to Harshad Prabhu about the dinner tomorrow"
+    private val joiner = "(?:about|regarding|re|that|if|whether|saying|to say|to ask|asking|telling|for|to|:|,)"
     private val withChannel = Regex(
-        "^$verbs (.+?) (?:on|via|through|over|by) (whatsapp|sms|text|messages?)\\b[,:]?\\s*(.*)$",
+        "^$verb (.+?) (?:on|via|through|over|by|in) ($channelWord)\\b(?:\\s*$joiner)?\\s*(.*)$",
         RegexOption.IGNORE_CASE
     )
-    private val noChannel = Regex("^$verbs ([\\p{L}.']+)\\b[,:]?\\s*(.+)$", RegexOption.IGNORE_CASE)
+    private val noChannel = Regex(
+        "^$verb (.+?)(?:\\s*,\\s*|\\s+)($joiner)\\s+(.+)$",
+        RegexOption.IGNORE_CASE
+    )
+    private val keepJoiner = setOf("about", "regarding", "re", "if", "whether", "asking", "to ask")
+    private val oneWordName = Regex("^$verb ([\\p{L}.']+)[,:]?\\s+(.+)$", RegexOption.IGNORE_CASE)
 
     private fun message(service: VajraService, c: String): String? {
         var name: String
         var channel = "whatsapp"
         var what: String
-        val m1 = withChannel.matchEntire(c)
-        if (m1 != null) {
-            name = m1.groupValues[1]; channel = m1.groupValues[2].lowercase(); what = m1.groupValues[3]
-        } else {
-            val m2 = noChannel.matchEntire(c) ?: return null
-            name = m2.groupValues[1]; what = m2.groupValues[2]
+        // A channel at the very end ("...at 5 on whatsapp") must not swallow the text into the name.
+        val m1 = withChannel.matchEntire(c)?.takeIf {
+            val n = it.groupValues[1]
+            n.split(" ").size <= 4 && !Regex("\\s($joiner)\\s", RegexOption.IGNORE_CASE).containsMatchIn(" $n ")
         }
-        name = name.removePrefix("to ").trim()
-        if (what.isBlank() || name.lowercase() in NOT_NAMES) return null
-        log("Skill: message $name on $channel")
+        val m2 = if (m1 == null) noChannel.matchEntire(c) else null
+        val m3 = if (m1 == null && m2 == null) oneWordName.matchEntire(c) else null
+        when {
+            m1 != null -> { name = m1.groupValues[1]; channel = m1.groupValues[2].lowercase(); what = m1.groupValues[3] }
+            m2 != null -> {
+                name = m2.groupValues[1]
+                val j = m2.groupValues[2].lowercase()
+                what = if (j in keepJoiner) "$j ${m2.groupValues[3]}" else m2.groupValues[3]
+            }
+            m3 != null -> { name = m3.groupValues[1]; what = m3.groupValues[2] }
+            else -> return null
+        }
+        if (channel.startsWith("message") || channel == "text") channel = "sms"
+        name = name.removePrefix("to ").trim().trim(',')
+        if (name.lowercase() in NOT_NAMES || name.split(" ").size > 4) return null
+        // The text may also say the channel: "...about dinner on whatsapp"
+        Regex("\\s+(?:on|via|over) ($channelWord)$", RegexOption.IGNORE_CASE).find(what)?.let {
+            channel = if (it.groupValues[1].lowercase() == "whatsapp") "whatsapp" else "sms"
+            what = what.removeRange(it.range)
+        }
+        if (what.isBlank()) what = "say hi"
+        log("Skill: message \"$name\" on $channel about: $what")
 
         if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             return "Allow Contacts access in the Vajra app so I can find $name."
         }
         val contact = findContact(name) ?: return "I couldn't find \"$name\" in your contacts."
         service.setStatus("Writing the message...")
-        val text = draft(service, contact.first, what)
+        val drafted = draft(service, contact.first, what)
 
-        val ok = service.askConfirm("Send to ${contact.first} (${contact.second}) on $channel:\n\"$text\"")
-        if (!ok) return "Cancelled: message not sent."
+        // Show the message so it can be checked and edited before anything is sent.
+        val text = service.askConfirmText(
+            "Send to ${contact.first} (${contact.second}) on ${if (channel == "whatsapp") "WhatsApp" else "SMS"}:",
+            drafted
+        ) ?: return "Cancelled: message not sent."
+        if (text.isBlank()) return "Cancelled: the message was empty."
 
         val number = normalise(contact.second)
         if (channel == "whatsapp") {
@@ -187,7 +218,10 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
         return if (d.length == 10) "91$d" else d
     }
 
-    /** Turns "if he is up for dinner at 8 PM" into "Hey Andy, are you up for dinner at 8 PM?". */
+    /**
+     * Writes the actual message: "about the dinner tomorrow" ->
+     * "Hey Harshad, are we still on for dinner tomorrow?". Uses the first name only.
+     */
     private fun draft(service: VajraService, contactName: String, request: String): String {
         val first = contactName.split(" ").first()
         if (LocalModel.isDownloaded(context)) {
@@ -195,17 +229,36 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
                 ensureLoaded(service)
                 val reply = LocalModel.chat(
                     DRAFT_PROMPT,
-                    "Recipient: $first\nWhat the owner wants to say or ask: $request",
+                    "Recipient's first name: $first\nWhat the owner wants: $request\nMessage:",
                     maxTokens = 120,
-                ).trim().trim('"').lines().first { it.isNotBlank() }
-                if (reply.length in 2..400) return reply
+                ).trim().trim('"').lines().firstOrNull { it.isNotBlank() }?.trim()?.trim('"') ?: ""
+                // Reject replies that are only a greeting or just repeat the name.
+                val words = reply.replace(Regex("(?i)\\b(hey|hi|hello)\\b|$first|${Regex.escape(contactName)}"), "")
+                    .split(Regex("\\W+")).filter { it.isNotBlank() }
+                if (words.size >= 3 && reply.length <= 400) return reply
             } catch (_: Exception) {
             }
         }
-        // Simple fallback without the model.
-        val r = request.replace(Regex("^(?:that |to |saying )", RegexOption.IGNORE_CASE), "")
-        return "Hey $first, " + r.replace(Regex("^(?:if|whether) (?:he|she|they) (?:is|are) ", RegexOption.IGNORE_CASE), "are you ")
-            .trimEnd('.', '?') + if (Regex("^(?:if|whether)", RegexOption.IGNORE_CASE).containsMatchIn(request)) "?" else ""
+        return fallbackDraft(first, request)
+    }
+
+    private fun fallbackDraft(first: String, request: String): String {
+        var r = request.trim().trimEnd('.', '?', '!')
+        val asking = Regex("^(?:if|whether|asking (?:if|whether)?)\\s+", RegexOption.IGNORE_CASE)
+        val about = Regex("^(?:about|regarding|re)\\s+", RegexOption.IGNORE_CASE)
+        return when {
+            asking.containsMatchIn(r) -> {
+                r = r.replace(asking, "")
+                    .replace(Regex("^(?:he|she|they) (?:is|are)\\b", RegexOption.IGNORE_CASE), "are you")
+                    .replace(Regex("^(?:he|she|they) (?:has|have)\\b", RegexOption.IGNORE_CASE), "have you")
+                    .replace(Regex("^(?:he|she|they) (?:can|will|would)\\b", RegexOption.IGNORE_CASE)) { m ->
+                        m.value.split(" ").last() + " you"
+                    }
+                "Hey $first, $r?"
+            }
+            about.containsMatchIn(r) -> "Hey $first, about ${r.replace(about, "")}: are we still on?"
+            else -> "Hey $first, " + r.replace(Regex("^(?:that|to say)\\s+", RegexOption.IGNORE_CASE), "")
+        }
     }
 
     // ---------------- helpers ----------------
@@ -245,11 +298,16 @@ Output only the Mermaid code, nothing else.
 """.trimIndent()
 
         private val DRAFT_PROMPT = """
-You write a short chat message that the phone's owner will send.
-Write in the owner's voice (first person), friendly and casual, one or two short sentences.
-Turn indirect requests into direct ones: "ask if he is free at 8" -> "Hey Andy, are you free at 8?"
-Do not add facts that were not given. No quotes, no emojis, no sign-off.
-Output only the message text.
+You write the chat message that the phone's owner will send to a friend or colleague.
+Write in the owner's voice (first person), natural and casual, one or two short sentences.
+Use only the recipient's first name. Make it a complete message about the topic, not just a greeting.
+Turn requests into direct messages. Examples:
+- Recipient Andy, wants: if he is up for dinner at 8 PM -> Hey Andy, are you up for dinner at 8 PM?
+- Recipient Harshad, wants: about the dinner tomorrow -> Hey Harshad, are we still on for dinner tomorrow?
+- Recipient Mom, wants: I'll be late -> Hi Mom, I'll be home a bit late today.
+- Recipient Riya, wants: to send the report by 5 -> Hey Riya, could you send the report by 5?
+Do not invent times, places or facts that were not given. No quotes, no emojis, no sign-off.
+Output only the message.
 """.trimIndent()
     }
 }
