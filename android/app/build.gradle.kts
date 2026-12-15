@@ -49,5 +49,5 @@ kotlin {
 
 dependencies {
     // Google's on-device LLM runtime (runs Gemma 4 E2B locally).
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.2")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
 }
