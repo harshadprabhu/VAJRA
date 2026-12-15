@@ -24,6 +24,10 @@ accessibility), not screenshots or video.
   (floating bubble + Bixby-style panel: command, mic via SpeechRecognizer, Stop, Allow/Deny),
   `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (settings, log).
   Brand assets in `docs/brand/`; icons in `res/mipmap-*`.
+  `Skills.kt`: Google Lens (screenshot → share to Google app), WhatsApp/SMS messaging (contacts lookup,
+  model-drafted text, Allow before send), diagram → Mermaid (`DiagramActivity`, bundled `assets/mermaid.min.js`).
+  `Intents.kt`: instant English rules (open/close/back/home/scroll...). Per-step screenshots go to the
+  on-device model only (`Prefs.vision`); `tap_xy` uses 0-1000 screen coordinates.
 - `.github/workflows/android.yml`: builds the APK and publishes it to the
   `latest` release. The phone installs from there.
 
@@ -35,6 +39,16 @@ accessibility), not screenshots or video.
 - The user can always stop the agent instantly.
 - Android builds happen only in CI (the user has no Android Studio). After
   changing `android/`, push and check the Actions run; fix failures from its log.
+
+## Privacy decisions
+
+- Screenshots never leave the phone. Sending them to our own server on fallback is undecided:
+  ask Harshad before adding it.
+
+## Later (server work, parked by Harshad)
+
+- Deploy the Modal server; switch it to a vision model (Qwen3-VL 8B) for long/complex tasks.
+- Fine-tune the on-device model (LoRA) on `training.jsonl` collected on the phone.
 
 ## Roadmap (see the project doc for detail)
 
