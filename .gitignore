@@ -1,0 +1,13 @@
+client/config.toml
+client/logs/
+client/.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/

@@ -1,0 +1,48 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Each CI build gets a higher version number so it installs over the last one.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+android {
+    namespace = "com.vajra.agent"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.vajra.agent"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = buildNumber
+        versionName = "0.1.$buildNumber"
+    }
+
+    // A fixed key so every build can update the installed app.
+    // Personal sideload builds only: replace before any public release.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("vajra-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+// No third-party libraries: the app uses only the Android SDK.
+dependencies {}
