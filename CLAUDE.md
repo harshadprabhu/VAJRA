@@ -17,7 +17,9 @@ accessibility), not screenshots or video.
   `/v1/chat/completions`, API key from Modal secret `vajra-api` (`VAJRA_API_KEY`).
 - `windows-client/vajra/`: Python. `agent.py` loop, `screen.py` UIA reader,
   `actions.py`, `safety.py` (confirm + Ctrl+Alt+J stop), `tasklog.py`.
-- `android/`: Kotlin, no third-party dependencies. `VajraService` (accessibility:
+- `android/`: Kotlin; only dependency is Google LiteRT-LM (`LocalModel.kt`, on-device Gemma 4 E2B,
+  downloaded at runtime). Build needs AGP 9 / Gradle 9.1 because LiteRT-LM ships Java 25 bytecode.
+  `Agent.decide()` routes phone first, server fallback; `Recipes.kt` stores finished tasks. `VajraService` (accessibility:
   snapshot, tap, type, scroll, launch, overlay with Stop/Allow/Deny), `Agent`
   (loop), `LlmClient`, `MainActivity` (settings, command, voice, log).
 - `.github/workflows/android.yml`: builds the APK and publishes it to the

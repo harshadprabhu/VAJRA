@@ -35,8 +35,16 @@ Every push that changes `android/` builds a new APK in GitHub Actions.
 1. On your phone, open the GitHub app (or github.com) → this repo → **Releases** → **latest**.
 2. Download `vajra-<number>.apk` and open it. Allow installs from that source when asked.
 3. Open Vajra → **Open accessibility settings** → Installed apps → **Vajra** → turn it on.
-4. Back in Vajra, fill in Server URL, API key, keep the model as is, tap **Save settings**.
-5. Type a command (or tap **Speak**) and tap **Run**.
+4. Back in Vajra, tap **Download on-device model** (about 2.6 GB, on Wi-Fi). Keep Vajra open until it finishes.
+5. Choose a mode: **Phone first, server if stuck** (default), **Phone only**, or **Server only**.
+6. Optional: fill in the server URL and API key (the fallback), then **Save settings**.
+7. Type a command (or tap **Speak**) and tap **Run**.
+
+How phone-first works: the on-device model (Gemma 4 E2B via Google LiteRT-LM)
+plans each step. If its answer is unusable, a step fails twice, or it repeats
+itself, the rest of the task goes to the server. Every finished task is saved
+on the phone as a recipe and reused next time the same command is given;
+recipes are marked unsynced until the central server exists (phase 2).
 
 A bar at the bottom of the screen shows each step, a **Stop** button, and
 **Allow / Deny** before anything that sends, deletes, pays, posts or calls.
