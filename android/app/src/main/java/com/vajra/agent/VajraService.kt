@@ -25,7 +25,7 @@ class VajraService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: VajraService? = null
-        private const val MAX_CONTROLS = 120
+        private const val MAX_CONTROLS = 70
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -38,6 +38,7 @@ class VajraService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         if (Prefs(this).bubble) setBubbleVisible(true)
+        Agent.get(this).preload()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -97,7 +98,7 @@ class VajraService : AccessibilityService() {
                     if (node.isScrollable) add("scroll")
                     if (node.isCheckable) add(if (node.isChecked) "on" else "off")
                 }.joinToString(",")
-                out.add("[$id] $kind: ${label.take(80)}" + if (flags.isNotEmpty()) " ($flags)" else "")
+                out.add("[$id] $kind: ${label.take(50)}" + if (flags.isNotEmpty()) " ($flags)" else "")
             }
         }
         for (i in 0 until node.childCount) walk(node.getChild(i), out)
@@ -178,6 +179,58 @@ class VajraService : AccessibilityService() {
         }
         performGlobalAction(action)
         return "pressed $name"
+    }
+
+    /**
+     * Closes an app: opens Recents and swipes the app's card away, then goes Home.
+     * With no name it closes the app currently on screen.
+     */
+    fun closeApp(appName: String?): String {
+        val current = appRoot()?.packageName?.toString().orEmpty()
+        val target = if (appName.isNullOrBlank()) current else findPackage(appName) ?: current
+        if (target.isEmpty() || target == packageName) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            return "nothing to close; went home"
+        }
+        if (target != current) {
+            // Bring the named app to the front first so its card is the focused one.
+            packageManager.getLaunchIntentForPackage(target)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it); Thread.sleep(1200)
+            }
+        }
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        Thread.sleep(900)
+        val dm = resources.displayMetrics
+        swipe(dm.widthPixels / 2f, dm.heightPixels * 0.5f, dm.widthPixels / 2f, dm.heightPixels * 0.05f)
+        Thread.sleep(700)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        return "closed ${labelOf(target)}"
+    }
+
+    fun screenshot(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) throw IllegalStateException("not supported")
+        performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+        return "took a screenshot"
+    }
+
+    fun lock(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) throw IllegalStateException("not supported")
+        performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+        return "locked the screen"
+    }
+
+    private fun labelOf(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) { pkg }
+
+    private fun findPackage(appName: String): String? {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        val wanted = appName.trim().lowercase()
+        val match = apps.firstOrNull { it.loadLabel(pm).toString().lowercase() == wanted }
+            ?: apps.firstOrNull { it.loadLabel(pm).toString().lowercase().contains(wanted) }
+        return match?.activityInfo?.packageName
     }
 
     /** Opens an installed app by (part of) its name, e.g. "WhatsApp" or "camera". */

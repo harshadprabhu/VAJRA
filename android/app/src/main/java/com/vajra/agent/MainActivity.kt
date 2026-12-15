@@ -222,7 +222,7 @@ class MainActivity : Activity() {
                 "Downloaded (Gemma 4 E2B). " + if (LocalModel.isLoaded)
                     "Loaded on ${LocalModel.backendName}." else "Loads on the first command."
             else -> "Not downloaded. Vajra will use the server only."
-        } + "\nSaved recipes: ${Recipes(this).count()}"
+        } + "\nSaved recipes: ${Recipes(this).count()}  ·  Training examples: ${Training.count(this)}"
     }
 
     private fun downloadModel() {
