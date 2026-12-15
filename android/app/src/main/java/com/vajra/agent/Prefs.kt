@@ -18,6 +18,17 @@ class Prefs(context: Context) {
         get() = sp.getString("model", "Qwen/Qwen3-8B") ?: "Qwen/Qwen3-8B"
         set(v) = sp.edit().putString("model", v.trim()).apply()
 
+    /** "local_first" (default), "local_only" or "server_only". */
+    var mode: String
+        get() = sp.getString("mode", MODE_LOCAL_FIRST) ?: MODE_LOCAL_FIRST
+        set(v) = sp.edit().putString("mode", v).apply()
+
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
+
+    companion object {
+        const val MODE_LOCAL_FIRST = "local_first"
+        const val MODE_LOCAL_ONLY = "local_only"
+        const val MODE_SERVER_ONLY = "server_only"
+    }
 }

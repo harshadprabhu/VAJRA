@@ -12,6 +12,8 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -24,12 +26,13 @@ class MainActivity : Activity() {
     private lateinit var serviceStatus: TextView
     private lateinit var commandBox: EditText
     private lateinit var logView: TextView
+    private lateinit var modelStatus: TextView
     private val logLines = ArrayDeque<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        agent = Agent(prefs) { line -> runOnUiThread { addLog(line) } }
+        agent = Agent(this, prefs) { line -> runOnUiThread { addLog(line) } }
         setContentView(buildUi())
     }
 
@@ -38,6 +41,7 @@ class MainActivity : Activity() {
         val on = VajraService.instance != null
         serviceStatus.text = if (on) "Accessibility service: ON" else
             "Accessibility service: OFF (tap the button below to turn it on)"
+        refreshModelStatus()
     }
 
     private fun buildUi(): ScrollView {
@@ -73,13 +77,42 @@ class MainActivity : Activity() {
         row.addView(button("Stop") { agent.stop() })
         col.addView(row)
 
-        // --- Setup ---
+        // --- Accessibility ---
         col.addView(heading("Setup"))
         serviceStatus = TextView(this)
         col.addView(serviceStatus)
         col.addView(button("Open accessibility settings") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
+
+        // --- On-device model ---
+        col.addView(heading("On-device model"))
+        modelStatus = TextView(this)
+        col.addView(modelStatus)
+        col.addView(button("Download on-device model (2.6 GB, use Wi-Fi)") { downloadModel() })
+        col.addView(button("Delete on-device model") {
+            if (agent.running) toast("Stop the current command first") else {
+                LocalModel.delete(this); refreshModelStatus(); toast("Deleted")
+            }
+        })
+        val modes = RadioGroup(this)
+        val choices = listOf(
+            Prefs.MODE_LOCAL_FIRST to "Phone first, server if stuck (recommended)",
+            Prefs.MODE_LOCAL_ONLY to "Phone only (fully offline)",
+            Prefs.MODE_SERVER_ONLY to "Server only",
+        )
+        choices.forEachIndexed { i, (value, label) ->
+            val rb = RadioButton(this).apply { id = 1000 + i; text = label }
+            modes.addView(rb)
+            if (prefs.mode == value) modes.check(rb.id)
+        }
+        modes.setOnCheckedChangeListener { _, checkedId ->
+            choices.getOrNull(checkedId - 1000)?.let { prefs.mode = it.first }
+        }
+        col.addView(modes)
+
+        // --- Setup ---
+        col.addView(heading("Server (fallback)"))
         val url = field("Server URL (ends in /v1)", prefs.baseUrl)
         val key = field("API key", prefs.apiKey, secret = true)
         val model = field("Model", prefs.model)
@@ -111,7 +144,9 @@ class MainActivity : Activity() {
         val c = command.trim()
         when {
             c.isEmpty() -> toast("Type or speak a command first")
-            !prefs.isConfigured -> toast("Fill in the server URL and API key, then Save")
+            !LocalModel.isDownloaded(this) && !prefs.isConfigured ->
+                toast("Download the on-device model, or set up the server")
+            LocalModel.downloading -> toast("Wait for the model download to finish")
             VajraService.instance == null -> toast("Turn on the Vajra accessibility service first")
             else -> agent.start(c)
         }
@@ -143,6 +178,39 @@ class MainActivity : Activity() {
                 runCommand(spoken)
             }
         }
+    }
+
+    private fun refreshModelStatus() {
+        if (!::modelStatus.isInitialized) return
+        modelStatus.text = when {
+            LocalModel.downloading -> "Downloading..."
+            LocalModel.isDownloaded(this) ->
+                "Downloaded (Gemma 4 E2B). " + if (LocalModel.isLoaded)
+                    "Loaded on ${LocalModel.backendName}." else "Loads on the first command."
+            else -> "Not downloaded. Vajra will use the server only."
+        } + "\nSaved recipes: ${Recipes(this).count()}"
+    }
+
+    private fun downloadModel() {
+        if (LocalModel.isDownloaded(this)) { toast("Already downloaded"); return }
+        if (LocalModel.downloading) { toast("Already downloading"); return }
+        addLog("Downloading the on-device model... keep Vajra open.")
+        Thread {
+            try {
+                LocalModel.download(this) { done, total ->
+                    val pct = if (total > 0) done * 100 / total else 0
+                    runOnUiThread {
+                        modelStatus.text = "Downloading: ${done / 1_000_000} MB of ${total / 1_000_000} MB ($pct%)"
+                    }
+                }
+                runOnUiThread { addLog("Model downloaded."); refreshModelStatus() }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    addLog("Download stopped: ${e.message}. Tap Download again to resume.")
+                    refreshModelStatus()
+                }
+            }
+        }.start()
     }
 
     private fun addLog(line: String) {

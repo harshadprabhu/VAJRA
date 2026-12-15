@@ -44,5 +44,7 @@ android {
     }
 }
 
-// No third-party libraries: the app uses only the Android SDK.
-dependencies {}
+dependencies {
+    // Google's on-device LLM runtime (runs Gemma 4 E2B locally).
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.2")
+}

@@ -96,6 +96,8 @@ class VajraService : AccessibilityService() {
         for (i in 0 until node.childCount) walk(node.getChild(i), out)
     }
 
+    fun hasControl(id: Int) = nodes.containsKey(id)
+
     fun label(id: Int): String {
         val n = nodes[id] ?: return ""
         return listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).joinToString(" ")

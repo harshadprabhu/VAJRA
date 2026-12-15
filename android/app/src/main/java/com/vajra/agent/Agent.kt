@@ -1,5 +1,6 @@
 package com.vajra.agent
 
+import android.content.Context
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -8,10 +9,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * do it, repeat. Runs on a background thread.
  */
 class Agent(
+    private val context: Context,
     private val prefs: Prefs,
     private val log: (String) -> Unit,
 ) {
     private val llm = LlmClient(prefs)
+    private val recipes = Recipes(context)
     private val stopped = AtomicBoolean(false)
     @Volatile
     var running = false
@@ -57,37 +60,48 @@ class Agent(
         Thread.sleep(1000)
 
         val history = ArrayList<String>()
+        val doneSteps = ArrayList<String>()
+        val recipe = recipes.find(command)
+        if (recipe != null) log("Found a saved recipe for this command (${recipe.size} steps).")
+        var usedServer = false
+        var escalated = prefs.mode == Prefs.MODE_SERVER_ONLY
+        var phoneFailures = 0
+        val recentSigs = ArrayList<String>()
+
         for (step in 1..MAX_STEPS) {
             if (stopped.get()) return "Stopped by you."
 
             val screen = service.snapshot()
             val user = buildString {
                 append("Command: ").append(command).append("\n\n")
+                if (recipe != null) {
+                    append("A previous successful run of this command took these steps:\n")
+                    append(recipe.joinToString("\n")).append("\n\n")
+                }
                 append("Steps so far:\n")
                 append(history.takeLast(8).joinToString("\n").ifEmpty { "(nothing yet)" })
                 append("\n\nCurrent screen:\n").append(screen)
             }
 
-            service.setStatus("Step $step: thinking...")
-            val decision = try {
-                parse(llm.chat(SYSTEM_PROMPT, user))
+            val (decision, source) = try {
+                decide(service, user, step, escalated)
             } catch (e: Exception) {
-                history.add("$step. model error: ${e.message}")
-                log("Step $step: model error: ${e.message}")
-                if (step >= 3 && history.all { it.contains("model error") }) {
-                    return "Can't reach the model server: ${e.message}"
-                }
-                continue
+                return "Couldn't decide the next step: ${e.message}"
             }
+            if (source == "server") usedServer = true
 
             val action = decision.optJSONObject("action") ?: JSONObject()
             val reason = decision.optString("reason", action.optString("type"))
             val type = action.optString("type")
-            log("Step $step: $reason")
+            log("Step $step [$source]: $reason")
             service.setStatus("Step $step: $reason")
 
             when (type) {
-                "done" -> return action.optString("summary", "Done.")
+                "done" -> {
+                    recipes.save(command, doneSteps, usedServer)
+                    return action.optString("summary", "Done.") +
+                        if (usedServer) " (used the server)" else " (phone only)"
+                }
                 "ask" -> return "Question: " + action.optString("question", "I need more information.")
             }
 
@@ -118,9 +132,118 @@ class Agent(
                 "failed: ${e.message}"
             }
             history.add("$step. $reason -> $result")
+            if (result.startsWith("failed") || result.startsWith("unknown")) {
+                if (source == "phone" && ++phoneFailures >= 2 && !escalated &&
+                    prefs.mode == Prefs.MODE_LOCAL_FIRST && prefs.isConfigured
+                ) {
+                    escalated = true
+                    log("Phone model is struggling; handing the rest of this task to the server.")
+                }
+            } else {
+                doneSteps.add(describe(action, target))
+            }
+            // The same step three times in a row usually means the model is going in circles.
+            val sig = "$type|${action.optString("app")}|$target|${action.optString("text")}"
+            recentSigs.add(sig)
+            if (recentSigs.size >= 3 && recentSigs.takeLast(3).toSet().size == 1) {
+                if (source == "phone" && !escalated && prefs.mode == Prefs.MODE_LOCAL_FIRST &&
+                    prefs.isConfigured
+                ) {
+                    escalated = true
+                    recentSigs.clear()
+                    log("Phone model is repeating itself; handing the rest of this task to the server.")
+                } else {
+                    return "Stopped: Vajra was repeating the same step. Try a more specific command."
+                }
+            }
             Thread.sleep(if (type == "launch") 2500 else 900)
         }
         return "Stopped after $MAX_STEPS steps without finishing."
+    }
+
+    /**
+     * Picks the next action: the phone's own model first, the server as fallback.
+     * Returns the decision and where it came from ("phone" or "server").
+     */
+    private fun decide(
+        service: VajraService, user: String, step: Int, escalated: Boolean,
+    ): Pair<JSONObject, String> {
+        val mode = prefs.mode
+        val phoneReady = LocalModel.isDownloaded(context)
+
+        if (!escalated && mode != Prefs.MODE_SERVER_ONLY && phoneReady) {
+            if (!LocalModel.isLoaded) {
+                service.setStatus("Loading the on-device model...")
+                log("Loading the on-device model...")
+                LocalModel.load(context)
+                log("On-device model ready (${LocalModel.backendName}).")
+            }
+            val tries = if (mode == Prefs.MODE_LOCAL_ONLY) 3 else 2
+            repeat(tries) { attempt ->
+                service.setStatus("Step $step: thinking on the phone...")
+                try {
+                    val d = parse(LocalModel.chat(SYSTEM_PROMPT, user))
+                    val problem = validate(d, service)
+                    if (problem == null) return d to "phone"
+                    log("Step $step [phone]: unusable answer ($problem), attempt ${attempt + 1}")
+                } catch (e: Exception) {
+                    log("Step $step [phone]: error ${e.message}, attempt ${attempt + 1}")
+                }
+            }
+            if (mode == Prefs.MODE_LOCAL_ONLY) {
+                throw IllegalStateException("the phone model couldn't find a valid next step")
+            }
+        }
+
+        if (mode == Prefs.MODE_LOCAL_ONLY) {
+            throw IllegalStateException("download the on-device model first (Setup section)")
+        }
+        if (!prefs.isConfigured) {
+            throw IllegalStateException(
+                if (phoneReady) "the phone model got stuck and no server is set up"
+                else "download the on-device model or set up the server"
+            )
+        }
+        service.setStatus("Step $step: asking the server...")
+        var lastError: Exception? = null
+        repeat(3) {
+            try {
+                val d = parse(llm.chat(SYSTEM_PROMPT, user))
+                if (validate(d, service) == null) return d to "server"
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw IllegalStateException("server didn't give a valid step: ${lastError?.message ?: "invalid answer"}")
+    }
+
+    /** Returns null if the decision is usable, otherwise what is wrong with it. */
+    private fun validate(d: JSONObject, service: VajraService): String? {
+        val action = d.optJSONObject("action") ?: return "no action"
+        val type = action.optString("type")
+        if (type !in KNOWN_TYPES) return "unknown action '$type'"
+        if (type == "tap" || type == "long_press") {
+            if (!action.has("id") || action.isNull("id")) return "$type without an id"
+            if (!service.hasControl(action.optInt("id"))) return "id ${action.optInt("id")} not on screen"
+        }
+        if (type == "type" && action.has("id") && !action.isNull("id") &&
+            !service.hasControl(action.optInt("id"))
+        ) return "id ${action.optInt("id")} not on screen"
+        if (type == "launch" && action.optString("app").isBlank()) return "launch without an app"
+        return null
+    }
+
+    /** A short, id-free description of a step, kept in recipes. */
+    private fun describe(action: JSONObject, target: String): String {
+        val type = action.optString("type")
+        return when (type) {
+            "launch" -> "open the app ${action.optString("app")}"
+            "tap" -> "tap \"${target.ifBlank { "a control" }}\""
+            "long_press" -> "long-press \"${target.ifBlank { "a control" }}\""
+            "type" -> "type \"${action.optString("text")}\""
+            "scroll" -> "scroll ${action.optString("direction", "down")}"
+            else -> type
+        }
     }
 
     private fun parse(reply: String): JSONObject {
@@ -139,6 +262,11 @@ class Agent(
 
     companion object {
         private const val MAX_STEPS = 25
+
+        private val KNOWN_TYPES = setOf(
+            "launch", "tap", "long_press", "type", "scroll", "back", "home",
+            "recents", "notifications", "wait", "done", "ask",
+        )
 
         private val RISKY_WORDS = listOf(
             "send", "delete", "remove", "pay", "purchase", "buy", "checkout", "order",
