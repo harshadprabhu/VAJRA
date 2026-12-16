@@ -467,10 +467,29 @@ class Overlay(private val service: VajraService) {
         }
     }
 
+    /** Pause the microphone while Vajra is talking, so it doesn't hear itself. */
+    fun onSpeaking(on: Boolean) {
+        if (!listening) return
+        if (on) {
+            bubble?.removeCallbacks(restart)
+            loopRecognizer?.cancel()
+        } else scheduleRestart(400)
+    }
+
     /** Something was said while listening. */
     private fun heard(raw: String) {
         val agent = Agent.get(service)
-        val lower = raw.lowercase()
+        val lower = raw.lowercase().trim()
+        if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 700) return
+        // Hands-free answers to "Allow this?" / "Send?"
+        if (mode == Mode.CONFIRM) {
+            when {
+                Regex("^(?:yes|yeah|yep|yup|ok|okay|sure|go ahead|do it|send|send it|allow|confirm|haan|ha|haa|theek hai|kar do|bhej do)\\b").containsMatchIn(lower) -> answer(true)
+                Regex("^(?:no|nope|nah|cancel|don't|do not|deny|stop|nahi|mat|ruk|ruko)\\b").containsMatchIn(lower) -> answer(false)
+            }
+            return
+        }
+        if (Regex("^(?:stop talking|shut up|quiet|be quiet|chup)").containsMatchIn(lower)) { Speaker.stop(); return }
         if (agent.running) {
             if (Regex("\\b(stop|cancel|abort|wait|enough)\\b").containsMatchIn(lower)) agent.stop()
             return // ignore other speech while a command is running

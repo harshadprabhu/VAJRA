@@ -40,8 +40,14 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         LogBus.all().forEach { addLog(it) }
         LogBus.listen(logListener)
-        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)
-        if (android.os.Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        val needed = mutableListOf(
+            Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALENDAR,
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            needed.add(Manifest.permission.READ_MEDIA_IMAGES)
+        } else needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), MIC_REQUEST)
     }
@@ -120,6 +126,11 @@ class MainActivity : Activity() {
             }
         })
 
+        col.addView(CheckBox(this).apply {
+            text = "Speak answers out loud"
+            isChecked = prefs.speak
+            setOnCheckedChangeListener { _, on -> prefs.speak = on }
+        })
         col.addView(CheckBox(this).apply {
             text = "Only act when I start with \"Vajra\" (ignores other talk around you)"
             isChecked = prefs.wakeWord

@@ -37,11 +37,23 @@ class VajraService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        Speaker.init(this)
+        Speaker.onSpeakingChanged = { on -> main.post { overlay?.onSpeaking(on) } }
         if (Prefs(this).bubble) setBubbleVisible(true)
         Agent.get(this).preload()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            val pkg = event.packageName?.toString() ?: return
+            if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
+            val n = event.parcelableData as? android.app.Notification
+            val title = n?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            val body = n?.extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+            val text = listOfNotNull(title, body).joinToString(": ").ifBlank { event.text.joinToString(" ") }
+            NotificationLog.add(try { apps.labelOf(pkg) } catch (_: Exception) { pkg }, text)
+        }
+    }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
@@ -178,6 +190,9 @@ class VajraService : AccessibilityService() {
             "home" -> GLOBAL_ACTION_HOME
             "recents" -> GLOBAL_ACTION_RECENTS
             "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+            "power" -> GLOBAL_ACTION_POWER_DIALOG
+            "split" -> GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN
+            "quick_settings" -> GLOBAL_ACTION_QUICK_SETTINGS
             else -> throw IllegalArgumentException("Unknown key $name")
         }
         performGlobalAction(action)
@@ -261,6 +276,63 @@ class VajraService : AccessibilityService() {
     }
 
     fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
+
+    /** All readable text on the current screen, top to bottom (for read aloud / summarise). */
+    fun screenText(): String {
+        val root = appRoot() ?: return ""
+        val out = StringBuilder()
+        val seen = HashSet<String>()
+        fun walkText(n: AccessibilityNodeInfo?) {
+            if (n == null || out.length > 6000) return
+            if (n.isVisibleToUser) {
+                val t = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
+                if (t.length > 1 && seen.add(t)) out.append(t).append('\n')
+            }
+            for (i in 0 until n.childCount) walkText(n.getChild(i))
+        }
+        walkText(root)
+        return out.toString().trim()
+    }
+
+    /**
+     * Turns a labelled switch on or off (e.g. the Wi-Fi switch in a settings panel).
+     * Returns true if it changed, false if it was already in that state, null if not found.
+     */
+    fun setSwitch(label: Regex, on: Boolean): Boolean? {
+        repeat(3) {
+            val root = appRoot()
+            val windowsRoots = try { windows.mapNotNull { it.root } } catch (_: Exception) { emptyList() }
+            for (r in listOfNotNull(root) + windowsRoots) {
+                val queue = ArrayDeque<AccessibilityNodeInfo>()
+                queue.add(r)
+                while (queue.isNotEmpty()) {
+                    val n = queue.removeFirst()
+                    if (n.isCheckable && n.isVisibleToUser) {
+                        // A switch's label is its own text or a nearby text in the same row.
+                        val texts = ArrayList<String>()
+                        listOfNotNull(n.text, n.contentDescription).forEach { texts.add(it.toString()) }
+                        n.parent?.let { p ->
+                            for (i in 0 until p.childCount) p.getChild(i)?.let { ch ->
+                                listOfNotNull(ch.text, ch.contentDescription).forEach { texts.add(it.toString()) }
+                            }
+                            listOfNotNull(p.text, p.contentDescription).forEach { texts.add(it.toString()) }
+                        }
+                        if (texts.any { label.containsMatchIn(it.trim()) }) {
+                            if (n.isChecked == on) return false
+                            var c: AccessibilityNodeInfo? = n
+                            while (c != null) {
+                                if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                                c = c.parent
+                            }
+                        }
+                    }
+                    for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+                }
+            }
+            Thread.sleep(700)
+        }
+        return null
+    }
 
     val apps by lazy { AppFinder(this) }
 

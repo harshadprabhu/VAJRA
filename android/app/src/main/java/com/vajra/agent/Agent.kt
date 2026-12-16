@@ -1,6 +1,7 @@
 package com.vajra.agent
 
 import android.content.Context
+import android.content.Intent
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -14,6 +15,9 @@ class Agent private constructor(private val context: Context) {
     private val llm = LlmClient(prefs)
     private val recipes = Recipes(context)
     private val skills = Skills(context) { log(it) }
+    private val everyday = Everyday(context) { log(it) }
+    @Volatile
+    private var lastCommand: String? = null
     private val stopped = AtomicBoolean(false)
     @Volatile
     var running = false
@@ -63,11 +67,22 @@ class Agent private constructor(private val context: Context) {
             log("Result: $result")
             running = false
             service.finish(result)
+            if (prefs.speak && !result.startsWith("Stopped")) Speaker.speak(result)
         }.start()
     }
 
-    private fun run(service: VajraService, fullCommand: String, goHome: Boolean): String {
-        log("Command: $fullCommand")
+    private fun run(service: VajraService, rawCommand: String, goHome: Boolean): String {
+        // Understand lazy / Hinglish phrasing first: "umm whatsapp kholo" -> "open WhatsApp".
+        var fullCommand = Lang.normalise(rawCommand)
+        if (Regex("^(?:again|do (?:it|that) again|repeat(?: that| the last(?: command)?| it)?|same again|one more time)$",
+                RegexOption.IGNORE_CASE).matches(fullCommand)) {
+            fullCommand = lastCommand ?: return "There's nothing to repeat yet."
+            log("Repeating: $fullCommand")
+        } else {
+            lastCommand = fullCommand
+        }
+        if (fullCommand.isBlank()) return "I didn't catch a command."
+        log("Command: $fullCommand" + if (fullCommand != rawCommand) "   (heard: $rawCommand)" else "")
         if (goHome) {
             // Leave the Vajra screen so the model starts from the home screen.
             service.global("home")
@@ -79,14 +94,26 @@ class Agent private constructor(private val context: Context) {
         val history = ArrayList<String>()
         val doneSteps = ArrayList<String>()
 
-        // 0) Built-in skills (Google Lens, diagram copy, WhatsApp/SMS messages).
+        // 0) Built-in skills on the whole command (messages and lists may contain "and").
         skills.tryRun(service, fullCommand)?.let { return it }
+        everyday.tryRun(service, fullCommand)?.let { return it }
 
         // 1) Everyday commands run instantly from built-in English rules.
         val parts = Intents.clauses(fullCommand)
         var instant = 0
         while (instant < parts.size) {
             if (stopped.get()) return "Stopped by you."
+            // An everyday skill for this part? ("set an alarm for 7 and open YouTube")
+            if (parts.size > 1) {
+                val r = everyday.tryRun(service, parts[instant])
+                if (r != null) {
+                    log("Step ${instant + 1} [skill]: ${parts[instant]} -> $r")
+                    history.add("${instant + 1}. ${parts[instant]} -> $r")
+                    instant++
+                    Thread.sleep(800)
+                    continue
+                }
+            }
             val action = Intents.parse(parts[instant]) ?: break
             val res = try { execute(service, action, null) } catch (e: Exception) { "failed: ${e.message}" }
             log("Step ${instant + 1} [instant]: ${parts[instant]} -> $res")
@@ -98,6 +125,8 @@ class Agent private constructor(private val context: Context) {
             Thread.sleep(if (action.optString("type") == "launch") 1800 else 600)
         }
         if (instant == parts.size) return "Done."
+        // A plain question with nothing to do on screen: just answer it.
+        if (instant == 0) answerQuestion(service, fullCommand)?.let { return it }
         // 2) Whatever is left goes to the AI model, with the instant steps as context.
         val command = if (instant == 0) fullCommand else parts.drop(instant).joinToString(" and ")
         val trainingPairs = ArrayList<Pair<String, String>>()
@@ -206,6 +235,32 @@ class Agent private constructor(private val context: Context) {
             Thread.sleep(if (type == "launch") 2500 else 900)
         }
         return "Stopped after $MAX_STEPS steps without finishing."
+    }
+
+    /**
+     * Answers general questions ("how many grams in a cup", "what does EMI mean") with the
+     * on-device model. Anything needing live facts goes to a web search instead.
+     */
+    private fun answerQuestion(service: VajraService, c: String): String? {
+        val q = Regex("^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|can|could|does|do|did|should|would|will|tell me|explain|define|meaning of)\\b",
+            RegexOption.IGNORE_CASE)
+        if (!q.containsMatchIn(c)) return null
+        // Questions about the screen or about doing something on the phone are actions, not trivia.
+        if (Regex("\\b(?:screen|this page|this app|my phone|open|tap|click|turn on|turn off|setting)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c)) return null
+        val live = Regex("\\b(?:today|tonight|now|current|latest|news|score|price|rate|weather|stock|share price|match|live|2026|this week|yesterday)\\b",
+            RegexOption.IGNORE_CASE).containsMatchIn(c)
+        if (live || !LocalModel.isDownloaded(context)) {
+            context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return "Here's what Google says."
+        }
+        if (!LocalModel.isLoaded) { service.setStatus("Loading the on-device model..."); LocalModel.load(context) }
+        service.setStatus("Thinking...")
+        val a = LocalModel.chat(
+            "You are Vajra, a helpful phone assistant. Answer in one to three short sentences, plainly, for someone listening. " +
+                "If you are not sure or it depends on recent events, say so briefly and suggest searching.",
+            c, maxTokens = 160
+        ).trim()
+        return a.ifBlank { null }
     }
 
     /**

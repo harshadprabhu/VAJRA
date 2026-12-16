@@ -38,6 +38,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("vision", true)
         set(v) = sp.edit().putBoolean("vision", v).apply()
 
+    /** Speak answers and results out loud. */
+    var speak: Boolean
+        get() = sp.getBoolean("speak", true)
+        set(v) = sp.edit().putBoolean("speak", v).apply()
+
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
 
