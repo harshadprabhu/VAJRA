@@ -483,6 +483,15 @@ home | create a diagram showing customer, order, payment and delivery | session:
 home | make a block diagram of an online shopping system | session:draw_start(kind=block, about=an online shopping system)
 home | draw a diagram in excalidraw | session:draw_start
 home | make a digital copy of this diagram | skill:diagram
+
+# ---------- tapping anywhere, sketches ----------
+home | click on cancel | inapp:tap && cancel
+home | tap ok | inapp:tap && ok
+home | draw a sheep | session:sketch(what=sheep)
+home | draw me a cute cat | session:sketch(what=cute cat)
+home | sketch a house | session:sketch(what=house)
+home | draw a box | !session:sketch
+home | draw a diagram | session:draw_start
 """.trimIndent()
 
     data class Case(val where: String, val said: String, val expect: String)

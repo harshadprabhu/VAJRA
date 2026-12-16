@@ -114,7 +114,8 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
         if (text.isBlank()) return "Cancelled: the message was empty."
         service.setStatus("Sending to ${contact.first}: $text")
 
-        val number = normalise(contact.second)
+        val number = if (channel == "whatsapp") Contacts.whatsAppNumber(context, contact.first) ?: normalise(contact.second)
+            else normalise(contact.second)
         if (channel == "whatsapp") {
             val url = "https://api.whatsapp.com/send?phone=$number&text=" + URLEncoder.encode(text, "UTF-8")
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -129,6 +130,10 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
         }
         // The chat opens with the message typed in; press its Send button.
         service.waitForSettle(2000, 300)
+        if (channel == "whatsapp" && service.visibleNodes().any { Regex("isn't on whatsapp|not on whatsapp", RegexOption.IGNORE_CASE).containsMatchIn((it.text ?: "").toString()) }) {
+            service.tapAnyLabel(listOf("cancel", "ok"), ocrFallback = false)
+            return "Couldn't send: ${contact.first}'s number ${contact.second} isn't on WhatsApp."
+        }
         if (service.pressSend(8000L)) return "Sent to ${contact.first}: \"$text\""
         return "Opened the chat with the message ready, but I couldn't press Send."
     }

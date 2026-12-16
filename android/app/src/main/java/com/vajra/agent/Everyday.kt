@@ -287,7 +287,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         if (!s.askConfirm("${if (video) "Video call" else "Call"} ${person.name} ($number)${if (whatsapp) " on WhatsApp" else ""}?"))
             return "Okay, not calling."
         if (whatsapp) {
-            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + Contacts.waNumber(number)))
+            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + (Contacts.whatsAppNumber(context, person.name) ?: Contacts.waNumber(number))))
                 .setPackage("com.whatsapp"))
             if (s.tapWhenReady(re(if (video) "^video call$" else "^(?:voice )?call$|^audio call$"), 6000L)) return "Calling ${person.name} on WhatsApp."
             return "Opened ${person.name}'s WhatsApp chat; tap the call button."

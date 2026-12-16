@@ -306,6 +306,23 @@ class VajraService : AccessibilityService() {
         return ok
     }
 
+    /** The whole screen in pixels (status and navigation bars included), as gestures use it. */
+    fun screenSize(): android.graphics.Point {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val b = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds
+            return android.graphics.Point(b.width(), b.height())
+        }
+        val dm = resources.displayMetrics
+        return android.graphics.Point(dm.widthPixels, dm.heightPixels)
+    }
+
+    /** A finger stroke through many points (drawing with a pencil tool). */
+    fun stroke(points: List<Pair<Float, Float>>, durationMs: Long = 500): Boolean {
+        if (points.size < 2) return false
+        val path = Path().apply { moveTo(points[0].first, points[0].second); points.drop(1).forEach { lineTo(it.first, it.second) } }
+        return gesture(path, durationMs)
+    }
+
     /** Press, move and lift: draws a shape in a drawing app, or drags an item. */
     fun drag(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 450): Boolean {
         val path = Path().apply { moveTo(x1, y1); lineTo((x1 + x2) / 2, (y1 + y2) / 2); lineTo(x2, y2) }
@@ -375,6 +392,11 @@ class VajraService : AccessibilityService() {
     }
 
     fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
+
+    private fun windowsPackages(): List<String> = try {
+        windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root?.packageName?.toString() }
+    } catch (_: Exception) { emptyList() }
 
     // ---------- working inside apps without the AI ----------
 
@@ -627,6 +649,23 @@ class VajraService : AccessibilityService() {
         return false
     }
 
+    /**
+     * Pastes text where the cursor is, for editors that don't take text from Android directly
+     * (Samsung Notes). The clipboard is restored afterwards.
+     */
+    fun pasteAtCursor(text: String): Boolean {
+        val target = appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        val cm = getSystemService(android.content.ClipboardManager::class.java)
+        val latch = CountDownLatch(1)
+        var old: android.content.ClipData? = null
+        main.post { try { old = cm.primaryClip } catch (_: Exception) {}; cm.setPrimaryClip(android.content.ClipData.newPlainText("vajra", text)); latch.countDown() }
+        latch.await(1, TimeUnit.SECONDS)
+        val ok = target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        Thread.sleep(150)
+        old?.let { o -> main.post { try { cm.setPrimaryClip(o) } catch (_: Exception) {} } }
+        return ok
+    }
+
     /** The text box the keyboard is typing into right now, if any. */
     fun focusedField(): AccessibilityNodeInfo? =
         appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && !it.isPassword }
@@ -718,7 +757,9 @@ class VajraService : AccessibilityService() {
     /** True when no app is open (home screen, or only Vajra itself). */
     fun isOnHome(): Boolean {
         val p = currentPackage()
-        return p.isEmpty() || p == packageName || p == apps.homePackage() ||
+        // Empty can mean a pop-up is in front for a moment: only "home" if no app window shows.
+        if (p.isEmpty()) return windowsPackages().none { it != packageName && it != apps.homePackage() && it != "com.android.systemui" }
+        return p == packageName || p == apps.homePackage() ||
             p == "com.sec.android.app.launcher" || p == "com.google.android.apps.nexuslauncher"
     }
 

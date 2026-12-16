@@ -178,11 +178,27 @@ class MainActivity : Activity() {
         col.addView(modes)
 
         // --- Setup ---
-        col.addView(heading("Server (fallback)"))
+        col.addView(heading("Cloud AI (backup when the phone gets stuck)"))
+        col.addView(TextView(this).apply {
+            text = "Free option: Google Gemini. Get a free key at aistudio.google.com/apikey, tap the button below, " +
+                "paste the key and Save. Note: on the free plan Google may use what's sent to improve its products. " +
+                "Only the command and the screen's text are sent, plus screenshots if you tick the box."
+            textSize = 13f
+        })
         val url = field("Server URL (ends in /v1)", prefs.baseUrl)
         val key = field("API key", prefs.apiKey, secret = true)
         val model = field("Model", prefs.model)
+        col.addView(button("Use free Google Gemini") {
+            url.setText("https://generativelanguage.googleapis.com/v1beta/openai")
+            model.setText("gemini-flash-latest")
+            toast("Now paste your Gemini key and tap Save")
+        })
         col.addView(url); col.addView(key); col.addView(model)
+        col.addView(CheckBox(this).apply {
+            text = "Send screenshots to the cloud AI (lets it see icons and pictures; off = they stay on the phone)"
+            isChecked = prefs.cloudScreenshots
+            setOnCheckedChangeListener { _, on -> prefs.cloudScreenshots = on }
+        })
         col.addView(button("Save settings") {
             prefs.baseUrl = url.text.toString()
             prefs.apiKey = key.text.toString()

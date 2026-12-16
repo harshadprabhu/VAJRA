@@ -176,6 +176,29 @@ object Contacts {
         return best?.first
     }
 
+    /**
+     * The number this contact actually uses on WhatsApp (WhatsApp adds its own entry to the
+     * contact), so a contact with several numbers isn't messaged on one that has no WhatsApp.
+     */
+    fun whatsAppNumber(ctx: Context, displayName: String): String? {
+        val mimes = arrayOf("vnd.android.cursor.item/vnd.com.whatsapp.profile", "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile")
+        for (mime in mimes) {
+            ctx.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data.DATA1),
+                "${ContactsContract.Data.MIMETYPE} = ? AND ${ContactsContract.Data.DISPLAY_NAME} = ?",
+                arrayOf(mime, displayName), null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val jid = c.getString(0) ?: continue
+                    val digits = jid.substringBefore("@").filter { it.isDigit() }
+                    if (digits.length >= 8) return digits
+                }
+            }
+        }
+        return null
+    }
+
     /** International digits for WhatsApp; assumes India (+91) for 10-digit numbers. */
     fun waNumber(number: String): String {
         var d = number.filter { it.isDigit() || it == '+' }

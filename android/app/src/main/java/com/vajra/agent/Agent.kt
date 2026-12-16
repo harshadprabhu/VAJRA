@@ -355,7 +355,7 @@ class Agent private constructor(private val context: Context) {
         }
         if (!service.isOnHome() && words <= 4) {
             val label = Rules.buttonName(c) ?: return null
-            service.tapAnyLabel(listOf(label))?.let { return "tapped \"$it\"" }
+            (service.tapAnyLabel(listOf(label)) ?: IconReader.tap(service, listOf(label)))?.let { return "tapped \"$it\"" }
         }
         return null
     }
@@ -528,9 +528,11 @@ class Agent private constructor(private val context: Context) {
         }
         service.setStatus("Step $step: asking the server...")
         var lastError: Exception? = null
+        // The cloud AI sees the screen too, only if you allowed screenshots to leave the phone.
+        val cloudShot = if (prefs.cloudScreenshots) shot ?: service.screenshotToFile() else null
         repeat(3) {
             try {
-                val d = parse(llm.chat(SYSTEM_PROMPT, user))
+                val d = parse(llm.chat(SYSTEM_PROMPT, user, cloudShot))
                 if (validate(d, service) == null) return d to "server"
             } catch (e: Exception) {
                 lastError = e

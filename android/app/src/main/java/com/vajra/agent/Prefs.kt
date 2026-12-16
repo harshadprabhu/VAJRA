@@ -44,6 +44,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voice_replies", false)
         set(v) = sp.edit().putBoolean("voice_replies", v).apply()
 
+    /** Let the cloud AI see screenshots (off: only text about the screen is sent). */
+    var cloudScreenshots: Boolean
+        get() = sp.getBoolean("cloud_screenshots", false)
+        set(v) = sp.edit().putBoolean("cloud_screenshots", v).apply()
+
     /** Ask before sending a message. Off: "send hi" / "message andy ..." just sends. */
     var confirmSend: Boolean
         get() = sp.getBoolean("confirm_send", false)

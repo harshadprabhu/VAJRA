@@ -25,7 +25,9 @@ object InApp {
             }
             "login" -> service.tapAnyLabel(Rules.SYNONYMS.getValue("login"))?.let { "Tapped \"$it\"." }
                 ?: "I don't see a login button here."
-            "tap" -> service.tapAnyLabel(cmd["names"].split("|"))?.let { l -> "Tapped \"$l\"." }
+            // You asked to tap something: look for it like a person would, words on the screen included.
+            "tap" -> (service.tapAnyLabel(cmd["names"].split("|")) ?: service.tapSeenText(cmd["names"].split("|"))
+                ?: IconReader.tap(service, cmd["names"].split("|")))?.let { l -> "Tapped \"$l\"." }
                 ?: if (cmd["strict"] == "true") null else "I don't see \"${cmd["what"]}\" on this screen."
             // e.g. "next" with no Next button: media "next song" can handle it
             "button" -> service.tapAnyLabel(cmd["names"].split("|"))?.let { "Tapped \"$it\"." }

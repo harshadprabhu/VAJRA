@@ -44,6 +44,13 @@ accessibility), not screenshots or video.
   `Sessions.kt`: ongoing modes. Notes ("take notes" / "take a list of groceries": opens Samsung Notes or
   Keep, then every utterance is appended until "stop"). Drawing ("create a block diagram of ..." in
   Excalidraw, opened at excalidraw.com if no app): rectangle tool + drag + double-tap + type, arrows by drag.
+  `IconReader.kt`: picture-only buttons: numbered boxes on a screenshot -> AI names them (cloud if
+  "send screenshots to the cloud AI" is on, else on-device vision) -> cached per app; used when a tap
+  by name/OCR fails and for drawing tools. `Sketches.kt`: line drawings (sheep, cat, house...) drawn
+  with the pencil tool by finger strokes; unknown things -> AI strokes. Excalidraw phone toolbar order:
+  hand, select, pencil, eraser, rectangle, arrow, text, more (positional fallback).
+  Cloud AI: free Google Gemini via its OpenAI-compatible endpoint (Harshad's own free key); screenshots
+  only if he ticks the box (default off).
   `Intents.kt`: instant English rules (open/close/back/home/scroll...).
   `Rules.kt`: ALL understanding for Skills/InApp/Everyday (pure Kotlin, no Android) + `Router.plan()`
   mirroring Agent.run. Skills/InApp/Everyday only execute the `Cmd`. Add every new phrasing to
@@ -64,8 +71,7 @@ accessibility), not screenshots or video.
 
 ## Privacy decisions
 
-- Screenshots never leave the phone. Sending them to our own server on fallback is undecided:
-  ask Harshad before adding it.
+- Screenshots stay on the phone unless Harshad ticks "Send screenshots to the cloud AI" (off by default).
 
 ## Later (server work, parked by Harshad)
 

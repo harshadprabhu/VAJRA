@@ -37,6 +37,12 @@ object Rules {
             if (it.groupValues[1].split(" ").size <= 3)
                 return cmd("notes_start", "title" to it.groupValues[1].trim(), "list" to (it.groupValues[2] != "note" && it.groupValues[2] != "notes"))
         }
+        // "draw a sheep", "sketch a house", "can you draw me a cat" (pictures, not diagrams)
+        re("^(?:draw|sketch|doodle|paint)(?: me| us)?(?: a| an| the| one| some)? (.+?)(?: (?:in|on|using) (?:excalidraw|chrome|the canvas|here))?$").matchEntire(c)?.let {
+            val what = it.groupValues[1].trim()
+            if (!re("\\b(?:diagram|flowchart|flow chart|chart|block|map|box|boxes|rectangle|arrow|line|table|graph)s?\\b").containsMatchIn(what) && what.split(" ").size <= 4)
+                return cmd("sketch", "what" to what)
+        }
         // "start creating a block diagram", "draw a flowchart of the login process", "draw a diagram in excalidraw"
         re("^(?:start |begin )?(?:draw|drawing|create|creating|make|making|build|building|sketch|design)(?: me| out)?(?: a| an| the| one)?(?: simple| quick| basic| new)? ?((?:block|flow|process|architecture|system|network|org|organi[sz]ation|mind) )?(diagram|flowchart|flow chart|chart|map|block diagram)s?(?: (?:in|on|using) excalidraw)?(?:\\s*(?:of|for|showing|about|on|with|that shows|explaining|:)\\s*(.*))?$").matchEntire(c)?.let {
             val kind = it.groupValues[1].trim().ifEmpty { if (it.groupValues[2].startsWith("flow")) "flow" else "block" }
@@ -231,8 +237,8 @@ object Rules {
     private val MUSIC_APPS = re("youtube|spotify|music|saavn|gaana|wynk|soundcloud|amazon\\.mp3")
 
     fun inApp(c: String, ctx: Ctx): Cmd? {
-        // Typing works anywhere, the home screen's search bar included.
-        if (ctx.onHome) return typing(c)
+        // Typing and "tap X" work anywhere: the home screen, pop-ups, dialogs.
+        if (ctx.onHome) return typing(c) ?: tapCmd(c)
         val app = ctx.app
 
         // Android's "Open with" picker: "chrome" / "open with chrome" picks that app.
@@ -297,13 +303,7 @@ object Rules {
             return cmd("play_nth", "n" to n)
         }
 
-        re("^(?:tap|click|press|hit|select|choose|touch|push)(?: on)?(?: the)? (.+?)(?: button| tab| icon| link| option| menu)?$").matchEntire(c)?.let {
-            val what = it.groupValues[1].trim().lowercase()
-            if (re("\\b(?:first|second|third|last|top)\\b").containsMatchIn(what) && re("video|song|result|item|post|photo|reel").containsMatchIn(what))
-                return cmd("play_first")
-            val names = SYNONYMS[what] ?: listOf(what)
-            return cmd("tap", "names" to names.joinToString("|"), "what" to what, "strict" to (names.size == 1))
-        }
+        tapCmd(c)?.let { return it }
 
         if (re("^(?:continue|proceed|submit|accept|agree|allow|skip|verify|get otp|resend|sign up|ok|okay|next|done|" +
                 "yes|no|cancel|close|dismiss|deny|don't allow|not now|later|maybe later|retry|try again|save|apply|confirm|got it|send)$").matches(c))
@@ -331,6 +331,20 @@ object Rules {
             .matchEntire(c)?.let { return fillCmd(it.groupValues[1], it.groupValues[2]) }
 
         return typing(c)
+    }
+
+    /** "tap continue", "click on cancel", "press the like button". */
+    private fun tapCmd(c: String): Cmd? {
+        re("^(?:tap|click|press|hit|select|choose|touch|push)(?: on)?(?: the)? (.+?)(?: button| tab| icon| link| option| menu)?$").matchEntire(c)?.let {
+            val what = it.groupValues[1].trim().lowercase()
+            // "click a pic" / "click a selfie" is the camera, not a button.
+            if (re("^(?:a |an |my |one )?(?:photo|picture|pic|selfie|snap|shot|photograph)s?$").matches(what)) return null
+            if (re("\\b(?:first|second|third|last|top)\\b").containsMatchIn(what) && re("video|song|result|item|post|photo|reel").containsMatchIn(what))
+                return cmd("play_first")
+            val names = SYNONYMS[what] ?: listOf(what)
+            return cmd("tap", "names" to names.joinToString("|"), "what" to what, "strict" to (names.size == 1))
+        }
+        return null
     }
 
     /** "type hello", "write good morning in the search box", "type pizza and search". */
