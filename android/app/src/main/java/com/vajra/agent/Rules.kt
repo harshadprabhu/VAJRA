@@ -22,6 +22,44 @@ object Rules {
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
     // =====================================================================
+    // Sessions: taking notes, drawing a diagram (Vajra keeps doing it as you talk)
+    // =====================================================================
+
+    fun session(c: String): Cmd? {
+        // "take notes", "new note", "start taking notes"
+        if (re("^(?:take|start taking|start|make|write|open|create)(?: some| a| new| my)? (?:notes?|new note)(?: down)?$|^(?:new|blank) note$|^note (?:this|it|these) down$|^take notes? for me$").matches(c))
+            return cmd("notes_start")
+        // "take a list of groceries", "make a shopping list", "note down a list of things to pack"
+        re("^(?:take|make|write|start|create|note)(?: down)?(?: a| my| the| new)? (?:list|note|checklist) (?:of|for|called|titled|named|about) (.+)$").matchEntire(c)?.let {
+            return cmd("notes_start", "title" to it.groupValues[1].trim(), "list" to c.contains("list", true))
+        }
+        re("^(?:make|start|create|take|write)(?: down)?(?: a| my| new)? (.+?) (list|checklist|note|notes)$").matchEntire(c)?.let {
+            if (it.groupValues[1].split(" ").size <= 3)
+                return cmd("notes_start", "title" to it.groupValues[1].trim(), "list" to (it.groupValues[2] != "note" && it.groupValues[2] != "notes"))
+        }
+        // "start creating a block diagram", "draw a flowchart of the login process", "draw a diagram in excalidraw"
+        re("^(?:start |begin )?(?:draw|drawing|create|creating|make|making|build|building|sketch|design)(?: me| out)?(?: a| an| the| one)?(?: simple| quick| basic| new)? ?((?:block|flow|process|architecture|system|network|org|organi[sz]ation|mind) )?(diagram|flowchart|flow chart|chart|map|block diagram)s?(?: (?:in|on|using) excalidraw)?(?:\\s*(?:of|for|showing|about|on|with|that shows|explaining|:)\\s*(.*))?$").matchEntire(c)?.let {
+            val kind = it.groupValues[1].trim().ifEmpty { if (it.groupValues[2].startsWith("flow")) "flow" else "block" }
+            return cmd("draw_start", "kind" to kind, "about" to it.groupValues[3].trim())
+        }
+        return null
+    }
+
+    /**
+     * Boxes and arrows from plain words: "user to login to dashboard", "A -> B -> C",
+     * "customer, order, payment and delivery". Null when the words don't list boxes.
+     */
+    fun diagramChain(text: String): List<String>? {
+        val t = text.trim().trim('.')
+        if (t.isEmpty()) return null
+        val parts = t.split(re("\\s*(?:->|→|=>|,|;)\\s*|\\s+(?:to|then|goes to|leads to|connects to|connected to|flows to|and then|and|se|phir)\\s+"))
+            .map { it.trim().trim('.').replace(re("^(?:a|an|the|box(?:es)?|step)\\s+"), "") }
+            .filter { it.isNotEmpty() }
+        if (parts.size < 2 || parts.any { it.split(" ").size > 5 }) return null
+        return parts.map { p -> p.replaceFirstChar { it.uppercase() } }
+    }
+
+    // =====================================================================
     // Skills: Google Lens, diagram -> digital copy, WhatsApp / SMS messages
     // =====================================================================
 
@@ -661,6 +699,7 @@ object Router {
     fun plan(raw: String, start: Ctx = Ctx()): List<String> {
         val full = Lang.normalise(raw)
         if (full.isBlank()) return listOf("empty")
+        Rules.session(full)?.let { return listOf("session:$it") }
         if (!Rules.splitIsBetter(full, start)) {
             Rules.skill(full)?.let { return listOf("skill:$it") }
             Rules.inApp(full, start)?.let { return listOf("inapp:$it") }

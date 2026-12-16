@@ -463,6 +463,26 @@ WhatsApp | typhoid | inapp:type(text=hi
 WhatsApp | typed hello there | inapp:type(text=hello there
 WhatsApp | send hello bro | inapp:type_send(text=hello bro
 YouTube | play the video | inapp:play_first
+
+# ---------- notes and drawing sessions ----------
+home | take notes | session:notes_start
+home | start taking notes | session:notes_start
+home | new note | session:notes_start
+home | take a list of groceries | session:notes_start(title=groceries, list=true)
+home | make a shopping list | session:notes_start(title=shopping, list=true)
+home | note down a list of things to pack | session:notes_start(title=things to pack, list=true)
+home | take a note that the wifi password is on the fridge | note_add || session && !list=true
+home | note that the wifi password is on the fridge | note_add(text=the wifi password is on the fridge)
+home | add milk to my shopping list | list_add(list=shopping, items=milk)
+home | what's on my shopping list | list_show(list=shopping)
+home | google excel draw | intent:open && excalidraw
+home | open excel draw | intent:open(explicit_app=true, name=excalidraw)
+home | start creating a block diagram | session:draw_start(kind=block, about=)
+home | draw a flowchart of user to login to dashboard | session:draw_start(kind=flow, about=user to login to dashboard)
+home | create a diagram showing customer, order, payment and delivery | session:draw_start && about=customer, order, payment and delivery
+home | make a block diagram of an online shopping system | session:draw_start(kind=block, about=an online shopping system)
+home | draw a diagram in excalidraw | session:draw_start
+home | make a digital copy of this diagram | skill:diagram
 """.trimIndent()
 
     data class Case(val where: String, val said: String, val expect: String)
@@ -476,8 +496,20 @@ YouTube | play the video | inapp:play_first
             Case(p[0].trim(), p[1].trim(), p[2].trim())
         }
 
+    /** Boxes Vajra must read from spoken diagram descriptions. */
+    val CHAINS = mapOf(
+        "user to login to dashboard" to listOf("User", "Login", "Dashboard"),
+        "customer, order, payment and delivery" to listOf("Customer", "Order", "Payment", "Delivery"),
+        "A -> B -> C" to listOf("A", "B", "C"),
+        "browser then web server then database" to listOf("Browser", "Web server", "Database"),
+    )
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
-    fun failures(): List<String> = cases.mapNotNull { c ->
+    fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
+        val got = Rules.diagramChain(said)
+        if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
+    } + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+        cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")
         val ok = c.expect.split(" && ").all { check ->

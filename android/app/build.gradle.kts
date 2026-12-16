@@ -52,6 +52,9 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
     // FileProvider, to share screenshots with Google Lens and other apps.
     implementation("androidx.core:core:1.15.0")
+    // On-device OCR (Vajra's "eyes"): the models are bundled in the APK, nothing is sent anywhere.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
 
     // Unit tests for how Vajra understands commands (src/test). org.json is real here,
     // because Android's own copy is only a stub in JVM tests.

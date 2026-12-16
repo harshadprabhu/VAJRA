@@ -144,6 +144,14 @@ object Intents {
         return null
     }
 
+    /** "Apps" that are websites: opened in Chrome when there's no app for them. */
+    val WEB_APPS = mapOf(
+        "excalidraw" to "https://excalidraw.com", "chatgpt" to "https://chatgpt.com", "claude" to "https://claude.ai",
+        "figma" to "https://www.figma.com", "canva" to "https://www.canva.com", "draw.io" to "https://app.diagrams.net",
+        "drawio" to "https://app.diagrams.net", "notion" to "https://www.notion.so", "google docs" to "https://docs.google.com",
+        "google sheets" to "https://sheets.google.com", "miro" to "https://miro.com",
+    )
+
     /** App names that are also things inside apps ("open camera" in Gallery = the Camera album). */
     private val IN_APP_TOO = setOf("camera", "photos", "settings", "files", "my files", "messages", "notes", "contacts",
         "calendar", "clock", "phone", "gallery", "maps", "x", "meet", "drive", "keep", "google")
@@ -159,6 +167,7 @@ object Intents {
         "google", "gemini", "chatgpt", "claude", "teams", "outlook", "zoom", "google meet", "meet", "slack",
         "notes", "samsung notes", "keep", "google keep", "drive", "google drive", "photos", "google photos", "files",
         "my files", "settings", "gallery", "messages", "phone", "marketwolf", "galaxy store", "bixby", "yt",
+        "excalidraw", "samsung notes", "figma", "canva", "notion", "miro",
     )
 
     /** Short readable form for logs and tests: open(name=Gallery, app) */

@@ -40,6 +40,7 @@ class Agent private constructor(private val context: Context) {
 
     fun stop() {
         stopped.set(true)
+        Sessions.stop()
         log("Stop requested.")
     }
 
@@ -71,7 +72,7 @@ class Agent private constructor(private val context: Context) {
             service.finish(result)
             // Never read out "done / opened / couldn't" style acknowledgements;
             // only real answers (time, maths, screen summaries), and only if voice is on.
-            if (prefs.speak && !isAck(result)) Speaker.speak(result)
+            if (prefs.speak && result.isNotBlank() && !isAck(result)) Speaker.speak(result)
         }.start()
     }
 
@@ -86,6 +87,10 @@ class Agent private constructor(private val context: Context) {
             lastCommand = fullCommand
         }
         if (fullCommand.isBlank()) return "I didn't catch a command."
+
+        // Taking notes / drawing: what you say goes into the note or the diagram until you say "stop".
+        Sessions.active?.let { s -> s.handle(service, fullCommand)?.let { return it } }
+        Rules.session(fullCommand)?.let { return Sessions.start(service, it) }
         sensitive = Regex("\\b(?:password|passcode|pin|otp|cvv)\\b", RegexOption.IGNORE_CASE).containsMatchIn(fullCommand)
         if (sensitive) {
             lastCommand = null
@@ -204,6 +209,12 @@ class Agent private constructor(private val context: Context) {
                 append("Steps so far:\n")
                 append(history.takeLast(8).joinToString("\n").ifEmpty { "(nothing yet)" })
                 append("\n\nCurrent screen:\n").append(screen)
+                // What the screen SHOWS (OCR), for pages and apps that don't describe their buttons:
+                // read on the phone; use tap_xy with these positions.
+                if (service.controlCount() < 15 || lastFailed) {
+                    val seen = Ocr.describe(service)
+                    if (seen.isNotBlank()) append("\n\nText seen on the screen (tap with tap_xy at these x,y):\n").append(seen)
+                }
             }
 
             val t0 = System.currentTimeMillis()
@@ -391,6 +402,8 @@ class Agent private constructor(private val context: Context) {
             return try {
                 service.launch(name)
             } catch (e: Exception) {
+                // Website "apps" (Excalidraw, ChatGPT...): open the site in Chrome.
+                Intents.WEB_APPS[name.lowercase()]?.let { return service.openWeb(it) }
                 if (service.isOnHome() || action.optBoolean("explicit_app")) throw e
                 service.openInApp(spoken)
             }

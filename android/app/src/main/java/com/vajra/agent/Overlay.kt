@@ -414,7 +414,7 @@ class Overlay(private val service: VajraService) {
         working = false
         (bubble ?: panel)?.removeCallbacks(showSlow)
         val failed = Regex("^(?:Couldn't|I couldn't|Could not|I can't|Can't|Error|Not found)").containsMatchIn(text)
-        val needsReading = !failed && (text.startsWith("Question") || text.startsWith("Allow") ||
+        val needsReading = !failed && text.isNotBlank() && (text.startsWith("Question") || text.startsWith("Allow") ||
             text.startsWith("Download") || text.startsWith("I need") || !Agent.isAck(text))
         if (!needsReading && !failed) {
             // Successful action: no text, no voice. Just a quick green flash on the bubble.
@@ -543,7 +543,8 @@ class Overlay(private val service: VajraService) {
             return // ignore other speech while a command is running
         }
         var command = raw
-        if (Prefs(service).wakeWord) {
+        // While taking notes or drawing, everything you say is for that: no "Vajra" needed.
+        if (Prefs(service).wakeWord && Sessions.active == null) {
             val m = Regex("^(?:hey |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)[,.!]?\\s*(.*)$",
                 RegexOption.IGNORE_CASE).matchEntire(raw.trim()) ?: return
             command = m.groupValues[1]

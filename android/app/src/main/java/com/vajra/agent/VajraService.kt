@@ -227,7 +227,8 @@ class VajraService : AccessibilityService() {
      * Takes a screenshot (Android 11+), scales it down and saves it as a JPEG in
      * Vajra's private cache. Never leaves the phone. Returns the file path or null.
      */
-    fun screenshotToFile(name: String = "screen.jpg", maxSide: Int = 896): String? {
+    /** A full-size screenshot (Android 11+, about one per second), kept on the phone. */
+    fun screenBitmap(): android.graphics.Bitmap? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         repeat(2) { attempt ->
             var bitmap: android.graphics.Bitmap? = null
@@ -237,9 +238,7 @@ class VajraService : AccessibilityService() {
                 object : TakeScreenshotCallback {
                     override fun onSuccess(result: ScreenshotResult) {
                         try {
-                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(
-                                result.hardwareBuffer, result.colorSpace
-                            )
+                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
                             bitmap = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
                             result.hardwareBuffer.close()
                         } catch (_: Exception) {
@@ -253,19 +252,89 @@ class VajraService : AccessibilityService() {
                 }
             )
             latch.await(3, TimeUnit.SECONDS)
-            val b = bitmap
-            if (b != null) {
-                val scale = maxSide.toFloat() / maxOf(b.width, b.height)
-                val small = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
-                    b, (b.width * scale).toInt(), (b.height * scale).toInt(), true
-                ) else b
-                val f = java.io.File(cacheDir, name)
-                f.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
-                return f.path
-            }
+            bitmap?.let { return it }
             if (attempt == 0) Thread.sleep(1100) // Android limits screenshots to about one per second
         }
         return null
+    }
+
+    fun screenshotToFile(name: String = "screen.jpg", maxSide: Int = 896): String? {
+        val b = screenBitmap() ?: return null
+        val scale = maxSide.toFloat() / maxOf(b.width, b.height)
+        val small = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+            b, (b.width * scale).toInt(), (b.height * scale).toInt(), true
+        ) else b
+        val f = java.io.File(cacheDir, name)
+        f.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        return f.path
+    }
+
+    // ---------------- seeing with OCR ----------------
+
+    /** Taps words SEEN on the screen (OCR), for things apps don't describe to Android. */
+    fun tapSeenText(names: List<String>, fresh: Boolean = true): String? {
+        for ((i, n) in names.withIndex()) {
+            val w = Ocr.find(this, n, fresh = fresh && i == 0) ?: continue
+            gesture(Path().apply { moveTo(w.x.toFloat(), w.y.toFloat()) }, 60L)
+            Ocr.forget()
+            LogBus.log("Seen on screen and tapped: \"${w.text}\"")
+            return w.text
+        }
+        return null
+    }
+
+    /** Runs a finger gesture and waits until it has finished. */
+    fun gesture(path: Path, durationMs: Long, startMs: Long = 0): Boolean {
+        val latch = CountDownLatch(1)
+        var ok = false
+        val sent = dispatchGesture(
+            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, startMs, durationMs)).build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(g: GestureDescription?) { ok = true; latch.countDown() }
+                override fun onCancelled(g: GestureDescription?) { latch.countDown() }
+            }, null
+        )
+        if (sent) latch.await(durationMs + startMs + 2000, TimeUnit.MILLISECONDS)
+        return ok
+    }
+
+    /** Press, move and lift: draws a shape in a drawing app, or drags an item. */
+    fun drag(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 450): Boolean {
+        val path = Path().apply { moveTo(x1, y1); lineTo((x1 + x2) / 2, (y1 + y2) / 2); lineTo(x2, y2) }
+        return gesture(path, durationMs)
+    }
+
+    fun tapPoint(x: Float, y: Float): Boolean = gesture(Path().apply { moveTo(x, y) }, 50L)
+
+    fun doubleTap(x: Float, y: Float) {
+        tapPoint(x, y); Thread.sleep(90); tapPoint(x, y)
+    }
+
+    /**
+     * Adds text at the end of a text box (a note, a message), keeping what's already there.
+     * Falls back to pasting when the app's box doesn't accept text from Android directly.
+     */
+    fun appendText(n: AccessibilityNodeInfo, add: String): Boolean {
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val shown = n.text?.toString().orEmpty()
+        val current = if (Build.VERSION.SDK_INT >= 26 && shown == n.hintText?.toString()) "" else shown
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, current + add)
+        }
+        if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+            // Cursor to the end, so the next words follow on.
+            val end = (current + add).length
+            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, end)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+            })
+            return true
+        }
+        val cm = getSystemService(android.content.ClipboardManager::class.java)
+        val latch = CountDownLatch(1)
+        main.post { cm.setPrimaryClip(android.content.ClipData.newPlainText("vajra", add)); latch.countDown() }
+        latch.await(1, TimeUnit.SECONDS)
+        return n.performAction(AccessibilityNodeInfo.ACTION_PASTE)
     }
 
     /** Taps a point given as 0-1000 fractions of the screen width and height. */
@@ -337,7 +406,7 @@ class VajraService : AccessibilityService() {
     }
 
     /** Taps the first button whose label matches any of the names, best match first. */
-    fun tapAnyLabel(names: List<String>): String? {
+    fun tapAnyLabel(names: List<String>, ocrFallback: Boolean = true): String? {
         val nodes = visibleNodes()
         for (name in names) {
             val want = name.lowercase()
@@ -354,6 +423,8 @@ class VajraService : AccessibilityService() {
                 return listOfNotNull(loose.text, loose.contentDescription).firstOrNull()?.toString() ?: name
             }
         }
+        // Not described to Android (web pages, games, drawing apps): look for the words on screen.
+        if (ocrFallback) return tapSeenText(names)
         return null
     }
 

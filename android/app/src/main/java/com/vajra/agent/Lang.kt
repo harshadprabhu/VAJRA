@@ -39,6 +39,10 @@ object Lang {
         "\\bblue tooth\\b" to "bluetooth",
         "\\bscreen shot\\b" to "screenshot",
         "^open up\\b" to "open",
+        // "Excalidraw" is heard as "excel draw" and friends
+        "\\b(?:excel ?draw(?:ing)?|excali ?draw|excalibur draw|excel raw|ex cali draw|escali draw|exca draw|excalidra)\\b" to "excalidraw",
+        "^(?:google|search|search for|find) excalidraw$" to "open excalidraw",
+        "\\b(?:samsung note|samsung notes app)\\b" to "samsung notes",
         // "type hi" is often heard as "typhoid"; "type" as "typed" / "tight" / "time" before words
         "^typhoid\\b" to "type hi",
         "^(?:typed|types|tipe|taip) " to "type ",
