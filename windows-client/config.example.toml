@@ -1,14 +1,15 @@
-# Copy this file to config.toml and fill in your values.
-# Never commit config.toml: it holds your API key.
+# Vajra keeps its settings in %APPDATA%\Vajra\config.toml (set them from the bubble's Settings).
+# Leave base_url empty to use only the built-in instant commands.
 
 [server]
-# Modal URL from `modal deploy`, with /v1 on the end.
-# For a model running on this PC with Ollama instead, use http://localhost:11434/v1
-base_url = "https://YOUR-WORKSPACE--vajra-model-serve.modal.run/v1"
-api_key = "the-same-key-you-put-in-the-modal-secret"
+# Your Modal server (ends in /v1), or Ollama on this PC: http://localhost:11434/v1
+base_url = ""
+api_key = ""
 model = "Qwen/Qwen3-8B"
 
 [agent]
-max_steps = 25        # give up after this many actions
-max_controls = 150    # how many on-screen controls to send per step
+max_steps = 25
+max_controls = 150
 stop_hotkey = "ctrl+alt+j"
+open_hotkey = "ctrl+alt+v"
+speak = true

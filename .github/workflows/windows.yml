@@ -1,0 +1,75 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows-client/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows-client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pytest
+
+      - name: Test command understanding
+        run: python -m pytest -q tests
+
+      - name: Check every module loads on Windows
+        run: python -c "import vajra.ui, vajra.agent, vajra.apps, vajra.skills, vajra.screen, vajra.actions; print('ok')"
+
+      - name: Check a few skills run for real
+        shell: pwsh
+        run: |
+          python -c "from vajra import skills; print(skills.run(skills.parse('what time is it'))); print(skills.run(skills.parse('15% of 2340'))); from vajra import apps; print(len(apps.installed()), 'apps found')"
+
+      - name: Build Vajra.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name Vajra
+          --icon vajra/assets/vajra.ico
+          --add-data "vajra/assets;assets"
+          --collect-submodules pywinauto
+          --collect-submodules pyttsx3
+          --hidden-import pyttsx3.drivers.sapi5
+          --hidden-import comtypes.stream
+          run_vajra.py
+
+      - name: Smoke-test the exe (one command, then exit)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\Vajra.exe -ArgumentList '"what time is it"' -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "Vajra.exe exited with $($p.ExitCode)" }
+          Get-Content "$env:APPDATA\Vajra\vajra.log" -Tail 5
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vajra-windows-${{ github.run_number }}
+          path: windows-client/dist/Vajra.exe
+
+      - name: Publish to the "windows-latest" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release delete windows-latest --yes --cleanup-tag 2>$null; $global:LASTEXITCODE = 0
+          gh release create windows-latest dist/Vajra.exe `
+            --title "Vajra for Windows, build ${{ github.run_number }}" `
+            --notes "Download Vajra.exe and run it. Windows may warn that the app is unrecognised: click More info, then Run anyway." `
+            --prerelease

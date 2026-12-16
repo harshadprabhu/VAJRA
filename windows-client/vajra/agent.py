@@ -4,12 +4,10 @@ The agent loop: read the screen, ask the model for the next action, do it, repea
 
 import json
 import re
+import time
 
-from openai import OpenAI
-
-from . import actions, safety
+from . import lang, safety, skills
 from .config import Config
-from .screen import Screen
 from .tasklog import TaskLog
 
 SYSTEM_PROMPT = """You are Vajra, an assistant that operates a Windows PC for its owner.
@@ -50,11 +48,24 @@ def _parse(reply: str) -> dict:
 
 
 class Agent:
-    def __init__(self, cfg: Config, stop: safety.StopFlag):
+    """
+    Runs one command: built-in skills first (instant), then the AI model for the rest.
+    confirm(question) -> bool and status(text) let the UI show approvals and progress.
+    """
+
+    def __init__(self, cfg: Config, stop: safety.StopFlag, confirm=None, status=None):
+        self.confirm = confirm or (lambda q: safety.confirm({"reason": q}))
+        self.status = status or (lambda t: print("  " + t))
+        self.last_command: str | None = None
         self.cfg = cfg
         self.stop = stop
-        self.client = OpenAI(base_url=cfg.base_url, api_key=cfg.api_key, timeout=120)
-        self.screen = Screen(cfg.max_controls)
+        self.client = None
+        self.screen = None
+        if cfg.has_model:
+            from openai import OpenAI
+            from .screen import Screen
+            self.client = OpenAI(base_url=cfg.base_url, api_key=cfg.api_key or "none", timeout=120)
+            self.screen = Screen(cfg.max_controls)
 
     def _ask_model(self, messages: list[dict]) -> dict:
         resp = self.client.chat.completions.create(
@@ -67,12 +78,63 @@ class Agent:
         )
         return _parse(resp.choices[0].message.content or "")
 
-    def run(self, command: str) -> str:
+    def run(self, raw: str) -> str:
         self.stop.clear()
+        command = lang.normalise(raw)
+        if re.fullmatch(r"again|do (?:it|that) again|repeat(?: that| it| the last(?: command)?)?|same again", command, re.I):
+            if not self.last_command:
+                return "There's nothing to repeat yet."
+            command = self.last_command
+        else:
+            self.last_command = command
+        if not command:
+            return "I didn't catch a command."
         log = TaskLog(self.cfg.log_dir, command)
         history: list[str] = []
 
-        for step in range(1, self.cfg.max_steps + 1):
+        # 1) Built-in skills: the whole command, then each part ("open chrome and search for cats").
+        whole = skills.parse(command)
+        if whole is not None:
+            return self._skill(whole, log)
+        parts = lang.clauses(command)
+        done = 0
+        results = []
+        for part in parts:
+            if self.stop.is_set:
+                return "Stopped by you."
+            sk = skills.parse(part)
+            if sk is None:
+                break
+            res = self._skill(sk, log)
+            results.append(res)
+            history.append(f"{done + 1}. {part} -> {res}")
+            if res.startswith("failed") or res.startswith("Couldn't"):
+                break
+            done += 1
+            time.sleep(1.2 if sk.kind in ("open", "url", "uri") else 0.3)
+        if done == len(parts):
+            return " ".join(results) if len(results) > 1 else (results[0] if results else "Done.")
+
+        # 2) The rest needs the AI model.
+        if self.client is None:
+            rest = " and ".join(parts[done:])
+            return (f"I can't do \"{rest}\" without a model yet. Add a model server in Settings "
+                    "(your Modal server, or Ollama on this PC).")
+        command = command if done == 0 else " and ".join(parts[done:])
+        return self._model_loop(command, history, log)
+
+    def _skill(self, sk, log) -> str:
+        self.status(sk.kind.replace("_", " ").capitalize() + "...")
+        try:
+            res = skills.run(sk, confirm=self.confirm)
+        except Exception as exc:
+            res = f"Couldn't do that: {exc}"
+        log.write({"event": "skill", "kind": sk.kind, "args": sk.args, "result": res})
+        return res
+
+    def _model_loop(self, command: str, history: list[str], log) -> str:
+        from . import actions
+        for step in range(len(history) + 1, self.cfg.max_steps + 1):
             if self.stop.is_set:
                 log.write({"event": "stopped", "step": step})
                 return "Stopped by you."
@@ -98,7 +160,7 @@ class Agent:
 
             action = decision.get("action", {})
             action.setdefault("reason", decision.get("reason", ""))
-            print(f"  {step}. {action.get('reason') or action}")
+            self.status(f"Step {step}: {action.get('reason') or action.get('type')}")
             log.write({"event": "decision", "step": step, "window": self.screen.window_title,
                        "action": action})
 
@@ -120,7 +182,7 @@ class Agent:
                     pass
 
             if safety.is_risky(action, label):
-                if not safety.confirm(action, label):
+                if not self.confirm(f"{action.get('reason') or action.get('type')} {label}".strip()):
                     log.write({"event": "declined", "step": step})
                     return "Cancelled: you declined a risky step."
 

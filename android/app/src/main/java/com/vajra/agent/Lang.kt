@@ -36,8 +36,8 @@ object Lang {
     ).map { (p, r) -> Regex("^$p$", RegexOption.IGNORE_CASE) to r }
 
     fun normalise(raw: String): String {
-        var c = raw.trim().replace(wake, "")
-        c = c.replace(fillers, " ").replace(Regex("\\s+"), " ").trim().trim(',', '.', '!')
+        var c = raw.trim().replace(fillers, " ").replace(Regex("\\s+"), " ").trim().trim(',', '.', '!')
+        c = c.replace(wake, "").trim()
         for ((re, rep) in hinglish) {
             if (re.matches(c)) { c = re.replace(c, rep); break }
         }
