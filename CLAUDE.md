@@ -25,7 +25,10 @@ accessibility), not screenshots or video.
   downloaded at runtime). Build needs AGP 9 / Gradle 9.1 because LiteRT-LM ships Java 25 bytecode.
   `Agent.decide()` routes phone first, server fallback; `Recipes.kt` stores finished tasks. `VajraService` (accessibility:
   snapshot of the app window skipping Vajra's own overlay, tap, type, scroll, launch), `Overlay`
-  (floating bubble + Bixby-style panel: command, mic via SpeechRecognizer, Stop, Allow/Deny),
+  (minimal: only the bubble. Ring = state: red muted, blue listening, spinning dots working, green done,
+  red flash error; short notes appear BESIDE the bubble only for answers/problems/questions with ✓/✕.
+  Tap = listen/mute or stop while working, double-tap = type, long-press = settings. Harshad
+  rejected the old bottom panel: don't bring it back),
   `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (settings, log).
   Brand assets in `docs/brand/`; icons in `res/mipmap-*`.
   `Skills.kt`: Google Lens (screenshot → share to Google app), WhatsApp/SMS messaging (contacts lookup,

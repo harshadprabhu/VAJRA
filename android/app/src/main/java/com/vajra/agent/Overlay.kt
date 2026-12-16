@@ -1,32 +1,41 @@
 package com.vajra.agent
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * The floating assistant: a Vajra bubble that stays on top of every app,
- * and a compact panel that slides up when you tap it (like Bixby or Gemini).
+ * The floating assistant, kept minimal: just the Vajra bubble.
+ *  - Ring: red = muted, blue = listening (brighter while you speak),
+ *    spinning dots = working, green = done, red flash = something went wrong.
+ *  - A small note appears BESIDE the bubble only when there's something to read
+ *    (an answer, a problem, a question). No panel at the bottom of the screen.
+ *  - Tap: mute / listen (while working: stop). Double-tap: type a command. Long-press: Vajra settings.
  * Runs inside the accessibility service, so it needs no extra permission.
  * All methods must be called on the main thread.
  */
@@ -34,89 +43,134 @@ class Overlay(private val service: VajraService) {
 
     private enum class Mode { HIDDEN, INPUT, RUNNING, CONFIRM, RESULT }
 
-    companion object {
-        /** Work shorter than this never shows the panel. */
-        private const val SLOW_MS = 1500L
-    }
-
     private val wm = service.getSystemService(WindowManager::class.java)
     private val dp = service.resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
 
-    private var bubble: ImageView? = null
+    private var bubble: BubbleView? = null
     private var bubbleLp: WindowManager.LayoutParams? = null
-    private var panel: LinearLayout? = null
-    private var panelLp: WindowManager.LayoutParams? = null
-
-    private lateinit var status: TextView
-    private lateinit var inputRow: LinearLayout
-    private lateinit var input: EditText
-    private lateinit var micBtn: Button
-    private lateinit var confirmRow: LinearLayout
-    private lateinit var allowBtn: Button
-    private lateinit var denyBtn: Button
-    private lateinit var confirmEdit: EditText
-    private var confirmEditable = false
-    private lateinit var stopBtn: Button
+    private var tip: LinearLayout? = null
+    private var tipLp: WindowManager.LayoutParams? = null
+    private var tipInput: EditText? = null
 
     private var mode = Mode.HIDDEN
     private var recognizer: SpeechRecognizer? = null
     var onAnswer: ((Boolean) -> Unit)? = null
     @Volatile
     var lastConfirmedText: String? = null
+    private var confirmEditable = false
 
-    // ---------------- bubble ----------------
+    // ---------------- the bubble ----------------
+
+    private enum class Ring { MUTED, LISTENING, HEARING, WORKING, DONE, ERROR }
+
+    /** The logo in a dark circle with a coloured ring; the ring spins as dots while working. */
+    private inner class BubbleView : View(service) {
+        var ring = Ring.MUTED
+            set(v) { field = v; animateIfNeeded(); invalidate() }
+        private val logo = service.getDrawable(R.drawable.vajra_bubble)
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 24, 28) }
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private var angle = 0f
+        private var spinner: ValueAnimator? = null
+        private val box = RectF()
+
+        private fun animateIfNeeded() {
+            if (ring == Ring.WORKING || ring == Ring.HEARING) {
+                if (spinner == null) spinner = ValueAnimator.ofFloat(0f, 360f).apply {
+                    duration = 1100; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
+                    addUpdateListener { angle = it.animatedValue as Float; invalidate() }
+                    start()
+                }
+            } else { spinner?.cancel(); spinner = null; angle = 0f }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val ringW = px(3).toFloat()
+            val r = minOf(w, h) / 2f - ringW
+            canvas.drawCircle(w / 2, h / 2, r, fill)
+            val inset = (r * 0.32f).toInt()
+            logo?.setBounds(inset + ringW.toInt(), inset + ringW.toInt(), (w - inset - ringW).toInt(), (h - inset - ringW).toInt())
+            logo?.draw(canvas)
+            box.set(ringW, ringW, w - ringW, h - ringW)
+            stroke.strokeWidth = ringW
+            stroke.pathEffect = null
+            when (ring) {
+                Ring.WORKING -> {
+                    // Spinning dots, like a loading hourglass.
+                    stroke.color = service.getColor(R.color.vajra_accent)
+                    stroke.strokeWidth = ringW * 1.3f
+                    val c = (Math.PI * box.width()).toFloat()
+                    stroke.pathEffect = DashPathEffect(floatArrayOf(c / 40f, c / 24f), 0f)
+                    canvas.save(); canvas.rotate(angle, w / 2, h / 2)
+                    canvas.drawArc(box, 0f, 360f, false, stroke)
+                    canvas.restore()
+                }
+                Ring.HEARING -> {
+                    stroke.color = Color.rgb(120, 210, 255)
+                    stroke.strokeWidth = ringW * (1.2f + 0.3f * kotlin.math.sin(Math.toRadians(angle * 2.0)).toFloat())
+                    canvas.drawArc(box, 0f, 360f, false, stroke)
+                }
+                else -> {
+                    stroke.color = when (ring) {
+                        Ring.MUTED -> Color.rgb(229, 57, 53)
+                        Ring.LISTENING -> service.getColor(R.color.vajra_accent)
+                        Ring.DONE -> Color.rgb(67, 200, 90)
+                        Ring.ERROR -> Color.rgb(244, 67, 54)
+                        else -> Color.GRAY
+                    }
+                    if (ring == Ring.DONE || ring == Ring.ERROR) stroke.strokeWidth = ringW * 1.4f
+                    canvas.drawArc(box, 0f, 360f, false, stroke)
+                }
+            }
+        }
+
+        override fun onDetachedFromWindow() { spinner?.cancel(); spinner = null; super.onDetachedFromWindow() }
+    }
 
     fun showBubble() {
         if (bubble != null) return
-        val size = px(56)
-        val view = ImageView(service).apply {
-            setImageResource(R.drawable.vajra_bubble)
-            elevation = px(6).toFloat()
-            contentDescription = "Vajra"
-            setPadding(px(4), px(4), px(4), px(4))
-        }
+        val size = px(58)
+        val view = BubbleView().apply { contentDescription = "Vajra"; elevation = px(6).toFloat() }
         val lp = WindowManager.LayoutParams(
             size, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = service.resources.displayMetrics.widthPixels - size - px(8)
             y = service.resources.displayMetrics.heightPixels / 3
         }
-        view.setOnTouchListener(BubbleDrag(lp, view))
+        view.setOnTouchListener(BubbleTouch(lp, view))
         wm.addView(view, lp)
         bubble = view
         bubbleLp = lp
         paintBubble()
     }
 
-    /** Red ring = muted, blue ring = listening (brighter while you speak). */
-    /** Bubble ring: red = muted, blue = listening, amber = working, green = done. */
     private var working = false
-    private var flashDone = false
+    private var flash: Ring? = null
 
     private fun paintBubble(hearing: Boolean = false) {
         val b = bubble ?: return
-        val color = when {
-            flashDone -> Color.rgb(76, 175, 80)
-            working -> Color.rgb(255, 183, 77)
-            !listening -> Color.rgb(229, 57, 53)
-            hearing -> Color.rgb(120, 210, 255)
-            else -> service.getColor(R.color.vajra_accent)
+        b.ring = flash ?: when {
+            working -> Ring.WORKING
+            !listening -> Ring.MUTED
+            hearing -> Ring.HEARING
+            else -> Ring.LISTENING
         }
-        b.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.rgb(20, 24, 28))
-            setStroke(px(if (hearing || working || flashDone) 4 else 3), color)
-        }
-        b.alpha = if (listening || working || flashDone) 1f else 0.85f
+        b.alpha = if (listening || working || flash != null) 1f else 0.85f
+    }
+
+    private fun flashRing(r: Ring, ms: Long) {
+        flash = r; paintBubble()
+        bubble?.postDelayed({ if (flash == r) { flash = null; paintBubble() } }, ms)
     }
 
     fun hideBubble() {
+        hideTip()
         bubble?.let { wm.removeView(it) }
         bubble = null
     }
@@ -128,33 +182,39 @@ class Overlay(private val service: VajraService) {
         hideBubble()
     }
 
-    /** Drag the bubble anywhere; a short tap opens or closes the panel. */
-    private inner class BubbleDrag(
+    /** Drag anywhere; tap = mute/listen (or stop while working); double-tap = type; long-press = settings. */
+    private inner class BubbleTouch(
         private val lp: WindowManager.LayoutParams, private val view: View,
     ) : View.OnTouchListener {
         private var startX = 0; private var startY = 0
         private var touchX = 0f; private var touchY = 0f
         private var moved = false
+        private var longPressed = false
+        private val longPress = Runnable { longPressed = true; openApp() }
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = lp.x; startY = lp.y
-                    touchX = e.rawX; touchY = e.rawY; moved = false
+                    touchX = e.rawX; touchY = e.rawY; moved = false; longPressed = false
+                    view.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong() + 150)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - touchX; val dy = e.rawY - touchY
-                    if (abs(dx) > px(6) || abs(dy) > px(6)) moved = true
+                    if (abs(dx) > px(6) || abs(dy) > px(6)) { moved = true; view.removeCallbacks(longPress) }
                     lp.x = startX + dx.toInt(); lp.y = startY + dy.toInt()
                     wm.updateViewLayout(view, lp)
+                    placeTip()
                 }
-                MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.removeCallbacks(longPress)
                     if (moved) {
                         // Snap to the nearest side of the screen.
                         val w = service.resources.displayMetrics.widthPixels
                         lp.x = if (lp.x + view.width / 2 < w / 2) px(8) else w - view.width - px(8)
                         wm.updateViewLayout(view, lp)
-                    } else onBubbleTap()
+                        placeTip()
+                    } else if (!longPressed && e.action == MotionEvent.ACTION_UP) onBubbleTap()
                 }
             }
             return true
@@ -162,271 +222,218 @@ class Overlay(private val service: VajraService) {
     }
 
     private var lastTap = 0L
-    private val singleTap = Runnable { toggleListening() }
+    private val singleTap = Runnable {
+        when {
+            working && mode != Mode.CONFIRM -> { Agent.get(service).stop(); flashRing(Ring.ERROR, 600) }
+            mode == Mode.RESULT -> hideTip()
+            else -> toggleListening()
+        }
+    }
 
     private fun onBubbleTap() {
         val b = bubble ?: return
         val now = System.currentTimeMillis()
         if (now - lastTap < 300) {
-            // Double tap: type a command.
             b.removeCallbacks(singleTap)
             lastTap = 0
-            when (mode) {
-                Mode.INPUT -> hidePanel()
-                Mode.RUNNING, Mode.CONFIRM -> Unit
-                else -> showInput()
-            }
+            if (mode == Mode.INPUT) hideTip() else if (mode != Mode.CONFIRM) showInput()
         } else {
             lastTap = now
             b.postDelayed(singleTap, 300)
         }
     }
 
-    // ---------------- panel ----------------
+    // ---------------- the note beside the bubble ----------------
 
-    private fun buildPanel(): LinearLayout {
-        val bg = GradientDrawable().apply {
-            setColor(service.getColor(R.color.vajra_panel))
-            cornerRadius = px(20).toFloat()
-        }
-        val root = LinearLayout(service).apply {
-            orientation = LinearLayout.VERTICAL
-            background = bg
-            setPadding(px(16), px(14), px(16), px(14))
-            elevation = px(10).toFloat()
-        }
-
-        val header = LinearLayout(service).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(ImageView(service).apply {
-            setImageResource(R.drawable.vajra_bubble)
-        }, LinearLayout.LayoutParams(px(28), px(28)))
-        status = TextView(service).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(px(10), 0, px(6), 0)
-            text = "What should I do?"
-        }
-        header.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(ImageButton(service).apply {
-            setImageResource(android.R.drawable.ic_menu_manage)
-            setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Settings"
-            setOnClickListener { openApp() }
-        }, LinearLayout.LayoutParams(px(40), px(40)))
-        header.addView(ImageButton(service).apply {
-            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
-            setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Close"
-            setOnClickListener { hidePanel() }
-        }, LinearLayout.LayoutParams(px(40), px(40)))
-        root.addView(header)
-
-        // Command box + mic + go
-        inputRow = LinearLayout(service).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, px(8), 0, 0)
-        }
-        input = EditText(service).apply {
-            hint = "Type a command..."
-            setHintTextColor(Color.argb(150, 255, 255, 255))
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            maxLines = 3
-            imeOptions = EditorInfo.IME_ACTION_GO
-            setSingleLine(false)
-            setOnEditorActionListener { _, id, _ ->
-                if (id == EditorInfo.IME_ACTION_GO) { submit(); true } else false
-            }
-        }
-        inputRow.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        micBtn = Button(service).apply { text = "🎤"; setOnClickListener { listen() } }
-        inputRow.addView(micBtn, LinearLayout.LayoutParams(px(56), LinearLayout.LayoutParams.WRAP_CONTENT))
-        inputRow.addView(Button(service).apply { text = "Go"; setOnClickListener { submit() } },
-            LinearLayout.LayoutParams(px(64), LinearLayout.LayoutParams.WRAP_CONTENT))
-        root.addView(inputRow)
-
-        // Editable text for messages, shown above Allow / Deny
-        confirmEdit = EditText(service).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            maxLines = 5
-            visibility = View.GONE
-        }
-        root.addView(confirmEdit)
-
-        // Allow / Deny for risky steps
-        confirmRow = LinearLayout(service).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, px(8), 0, 0)
-        }
-        allowBtn = Button(service).apply { text = "Allow"; setOnClickListener { answer(true) } }
-        denyBtn = Button(service).apply { text = "Deny"; setOnClickListener { answer(false) } }
-        confirmRow.addView(allowBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        confirmRow.addView(denyBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(confirmRow)
-
-        stopBtn = Button(service).apply {
-            text = "Stop"
-            setOnClickListener { Agent.get(service).stop() }
-        }
-        root.addView(stopBtn)
-        return root
+    private fun pill(): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.argb(235, 22, 26, 31))
+        cornerRadius = px(18).toFloat()
     }
 
-    private fun ensurePanel() {
-        if (panel != null) return
-        val view = buildPanel()
+    private fun roundButton(label: String, color: Int, onClick: () -> Unit) = TextView(service).apply {
+        text = label
+        textSize = 16f
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        setOnClickListener { onClick() }
+    }
+
+    /** Puts the note next to the bubble, on the side with room. */
+    private fun placeTip() {
+        val t = tip ?: return
+        val lp = tipLp ?: return
+        val b = bubbleLp ?: return
+        val w = service.resources.displayMetrics.widthPixels
+        val onRight = b.x + px(29) > w / 2
+        lp.gravity = Gravity.TOP or (if (onRight) Gravity.END else Gravity.START)
+        lp.x = if (onRight) w - b.x + px(6) else b.x + px(58) + px(6)
+        lp.y = b.y + px(4)
+        wm.updateViewLayout(t, lp)
+    }
+
+    private fun showTip(content: LinearLayout, focusable: Boolean) {
+        hideTip()
+        content.background = pill()
+        content.setPadding(px(14), px(10), px(10), px(10))
+        content.elevation = px(8).toFloat()
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            if (focusable) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.BOTTOM
-            y = px(12)
-            horizontalMargin = 0.03f
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        }
-        wm.addView(view, lp)
-        panel = view
-        panelLp = lp
+        ).apply { gravity = Gravity.TOP or Gravity.END }
+        wm.addView(content, lp)
+        tip = content
+        tipLp = lp
+        placeTip()
     }
 
-    private fun setMode(m: Mode) {
-        mode = m
-        ensurePanel()
-        inputRow.visibility = if (m == Mode.INPUT) View.VISIBLE else View.GONE
-        confirmRow.visibility = if (m == Mode.CONFIRM) View.VISIBLE else View.GONE
-        stopBtn.visibility = if (m == Mode.RUNNING || m == Mode.CONFIRM) View.VISIBLE else View.GONE
-
-        // Only the input mode takes keyboard focus; otherwise the app underneath
-        // stays the active window so Vajra can read and control it.
-        val lp = panelLp ?: return
-        confirmEdit.visibility = if (m == Mode.CONFIRM && confirmEditable) View.VISIBLE else View.GONE
-        val typing = m == Mode.INPUT || (m == Mode.CONFIRM && confirmEditable)
-        lp.flags = if (typing) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        panel?.let { wm.updateViewLayout(it, lp) }
-        if (!typing) hideKeyboard()
+    private fun hideTip() {
+        hideKeyboard()
+        tip?.let { wm.removeView(it) }
+        tip = null; tipLp = null; tipInput = null
+        if (mode != Mode.RUNNING) mode = Mode.HIDDEN
     }
+
+    /** Kept for callers: hides whatever note is showing. */
+    fun hidePanel() = hideTip()
+
+    private fun tipText(text: String, color: Int = Color.WHITE, lines: Int = 4) = TextView(service).apply {
+        this.text = text
+        setTextColor(color)
+        textSize = 14f
+        maxLines = lines
+        ellipsize = TextUtils.TruncateAt.END
+        maxWidth = px(250)
+    }
+
+    /** A short note beside the bubble that fades by itself; tap it to close (or open the log if cut short). */
+    private fun note(text: String, error: Boolean, ms: Long) {
+        val row = LinearLayout(service).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val tv = tipText(text.removePrefix("Question: "), if (error) Color.rgb(255, 138, 128) else Color.WHITE)
+        row.addView(tv)
+        row.setOnClickListener { if (tv.layout?.getEllipsisCount((tv.lineCount - 1).coerceAtLeast(0)) ?: 0 > 0) openApp() else hideTip() }
+        mode = Mode.RESULT
+        showTip(row, focusable = false)
+        val shown = tip
+        row.postDelayed({ if (tip === shown && mode == Mode.RESULT) hideTip() }, ms)
+    }
+
+    // ---------------- typing a command (double-tap) ----------------
 
     fun showInput() {
-        setMode(Mode.INPUT)
-        status.text = "What should I do?"
-        input.requestFocus()
-        input.postDelayed({
-            service.getSystemService(InputMethodManager::class.java)
-                ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-        }, 150)
-    }
-
-    fun hidePanel() {
-        hideKeyboard()
-        panel?.let { wm.removeView(it) }
-        panel = null
-        panelLp = null
-        mode = Mode.HIDDEN
+        val row = LinearLayout(service).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val et = EditText(service).apply {
+            hint = "Tell Vajra…"
+            setHintTextColor(Color.argb(140, 255, 255, 255))
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            background = null
+            minWidth = px(180); maxWidth = px(230)
+            imeOptions = EditorInfo.IME_ACTION_GO
+            isSingleLine = true
+            setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { submit(); true } else false }
+        }
+        row.addView(et)
+        row.addView(roundButton("➤", service.getColor(R.color.vajra_accent)) { submit() }, LinearLayout.LayoutParams(px(34), px(34)))
+        mode = Mode.INPUT
+        showTip(row, focusable = true)
+        tipInput = et
+        et.requestFocus()
+        et.postDelayed({ service.getSystemService(InputMethodManager::class.java)?.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT) }, 150)
     }
 
     private fun hideKeyboard() {
-        panel?.let {
-            service.getSystemService(InputMethodManager::class.java)
-                ?.hideSoftInputFromWindow(it.windowToken, 0)
-        }
+        tip?.let { service.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0) }
     }
 
     private fun submit() {
-        val text = input.text.toString().trim()
+        val text = tipInput?.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
-        input.setText("")
+        hideTip()
         Agent.get(service).start(text, goHome = false)
     }
 
     private fun openApp() {
-        hidePanel()
-        service.startActivity(
-            Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        hideTip()
+        service.startActivity(Intent(service, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     // ---------------- called by the agent ----------------
 
-    // Quick actions stay quiet: only the bubble glows. The panel appears only for
-    // confirmations, questions, or work that takes longer than a moment.
-    private var runStart = 0L
-    private var pendingStatus = ""
-    private val showSlow = Runnable {
-        if (working && mode != Mode.RUNNING && mode != Mode.CONFIRM) {
-            setMode(Mode.RUNNING); status.text = pendingStatus
-        }
-    }
-
     fun begin() {
-        runStart = System.currentTimeMillis()
-        working = true; flashDone = false
+        working = true; flash = null
+        if (mode == Mode.INPUT || mode == Mode.RESULT) hideTip()
+        mode = Mode.RUNNING
         paintBubble()
-        if (mode == Mode.INPUT || mode == Mode.RESULT) hidePanel()
-        (bubble ?: panel)?.postDelayed(showSlow, SLOW_MS)
     }
 
-    fun running(text: String) {
-        pendingStatus = text
-        if (mode == Mode.RUNNING || mode == Mode.CONFIRM) {
-            if (mode == Mode.RUNNING) status.text = text
-            return
-        }
-        if (System.currentTimeMillis() - runStart >= SLOW_MS) { setMode(Mode.RUNNING); status.text = text }
-    }
+    /** Progress text isn't shown (the spinning ring says "working"); it goes to the log only. */
+    fun running(text: String) {}
 
+    /** "Allow this?": a small question beside the bubble with ✓ and ✕ (or say yes / no). */
     fun confirm(question: String) {
         confirmEditable = false
-        setMode(Mode.CONFIRM)
-        status.text = "Allow this?\n$question"
-        allowBtn.text = "Allow"
+        val col = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tipText(question, lines = 5))
+        col.addView(yesNo())
+        mode = Mode.CONFIRM
+        showTip(col, focusable = false)
     }
 
-    /** Shows editable text (e.g. a message) with Send / Cancel. */
+    /** Editable text (e.g. a message) with ✓ / ✕; only used when "Ask me before sending" is on. */
     fun confirmText(question: String, text: String) {
         confirmEditable = true
-        setMode(Mode.CONFIRM)
-        status.text = "$question\n(edit if you like)"
-        confirmEdit.setText(text)
-        confirmEdit.setSelection(text.length)
-        allowBtn.text = "Send"
+        val col = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tipText(question, Color.argb(190, 255, 255, 255), 2))
+        val et = EditText(service).apply {
+            setText(text); setSelection(text.length)
+            setTextColor(Color.WHITE); textSize = 15f; maxLines = 5; maxWidth = px(250); minWidth = px(200)
+        }
+        col.addView(et)
+        col.addView(yesNo())
+        mode = Mode.CONFIRM
+        showTip(col, focusable = true)
+        tipInput = et
+    }
+
+    private fun yesNo() = LinearLayout(service).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.END
+        setPadding(0, px(8), 0, 0)
+        addView(roundButton("✕", Color.rgb(90, 40, 40)) { answer(false) }, LinearLayout.LayoutParams(px(36), px(36)).apply { marginEnd = px(10) })
+        addView(roundButton("✓", Color.rgb(46, 125, 50)) { answer(true) }, LinearLayout.LayoutParams(px(36), px(36)))
     }
 
     /** The text as edited by the user. */
-    fun confirmedText(): String = confirmEdit.text.toString().trim()
+    fun confirmedText(): String = tipInput?.text?.toString()?.trim().orEmpty()
 
     private fun answer(ok: Boolean) {
         lastConfirmedText = if (confirmEditable) confirmedText() else null
         confirmEditable = false
-        setMode(Mode.RUNNING)
+        hideTip()
+        mode = if (working) Mode.RUNNING else Mode.HIDDEN
         onAnswer?.invoke(ok)
         onAnswer = null
     }
 
     fun result(text: String) {
         working = false
-        (bubble ?: panel)?.removeCallbacks(showSlow)
-        val failed = Regex("^(?:Couldn't|I couldn't|Could not|I can't|Can't|Error|Not found)").containsMatchIn(text)
+        mode = Mode.HIDDEN
+        val failed = Regex("^(?:Couldn't|I couldn't|Could not|I can't|Can't|Error|Not found|Stopped|I don't see|I lost|No )").containsMatchIn(text) ||
+            text.contains("but I couldn't")
         val needsReading = !failed && text.isNotBlank() && (text.startsWith("Question") || text.startsWith("Allow") ||
             text.startsWith("Download") || text.startsWith("I need") || !Agent.isAck(text))
-        if (!needsReading && !failed) {
-            // Successful action: no text, no voice. Just a quick green flash on the bubble.
-            hidePanel()
-            flashDone = true; paintBubble()
-            bubble?.postDelayed({ flashDone = false; paintBubble() }, 900)
-            return
+        when {
+            failed -> { flashRing(Ring.ERROR, 1800); note(text, error = true, ms = 4000) }
+            needsReading -> {
+                flashRing(Ring.DONE, 900)
+                // Longer answers stay longer; tap to close.
+                note(text, error = false, ms = (3500L + text.length * 45L).coerceAtMost(12000L))
+            }
+            else -> { hideTip(); flashRing(Ring.DONE, 900) }
         }
-        setMode(Mode.RESULT)
-        status.text = text
-        paintBubble()
-        panel?.postDelayed({ if (mode == Mode.RESULT) hidePanel() }, if (failed) 3000 else 8000)
     }
 
     // ---------------- always-on listening ----------------
@@ -557,40 +564,35 @@ class Overlay(private val service: VajraService) {
     // ---------------- voice (one-off, from the panel's mic button) ----------------
 
     private fun listen() {
-        if (listening) {
-            status.text = "Already listening: just say the command."
-            return
-        }
+        if (listening) return
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            status.text = "Allow the microphone in the Vajra app first."
             openApp()
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(service)) {
-            status.text = "No speech recogniser on this phone."
+            note("No speech recogniser on this phone.", true, 3000)
             return
         }
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(service).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "Listening..." }
+            override fun onReadyForSpeech(params: Bundle?) { paintBubble(hearing = true) }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "Got it..." }
-            override fun onError(error: Int) { status.text = "Didn't catch that. Try again." }
+            override fun onEndOfSpeech() { paintBubble() }
+            override fun onError(error: Int) { paintBubble(); flashRing(Ring.ERROR, 800) }
             override fun onPartialResults(partialResults: Bundle?) {
                 partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.let { input.setText(it) }
+                    ?.firstOrNull()?.let { tipInput?.setText(it) }
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onResults(results: Bundle?) {
                 val said = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!said.isNullOrBlank()) {
-                    input.setText(said)
-                    submit()
-                } else status.text = "Didn't catch that. Try again."
+                    hideTip(); Agent.get(service).start(said, goHome = false)
+                } else flashRing(Ring.ERROR, 800)
             }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
