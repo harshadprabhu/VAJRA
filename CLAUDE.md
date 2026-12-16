@@ -36,7 +36,11 @@ accessibility), not screenshots or video.
   `Support.kt`: Speaker (TTS), NotificationLog (memory only), Notes, Contacts, Calc. `AppFinder.kt`: any
   installed app incl. Work profile, fuzzy names. Order in `Agent.run`: Lang → Skills → Everyday →
   per-clause Everyday/Intents → Q&A → model → recovery/question.
-  `Intents.kt`: instant English rules (open/close/back/home/scroll...). Per-step screenshots go to the
+  `Intents.kt`: instant English rules (open/close/back/home/scroll...).
+  `Rules.kt`: ALL understanding for Skills/InApp/Everyday (pure Kotlin, no Android) + `Router.plan()`
+  mirroring Agent.run. Skills/InApp/Everyday only execute the `Cmd`. Add every new phrasing to
+  `src/test/.../NluCorpus.kt`; CI runs `testDebugUnitTest` before building. Locally: kotlinc with a
+  tiny org.json stub runs the same corpus in seconds. Per-step screenshots go to the
   on-device model only (`Prefs.vision`); `tap_xy` uses 0-1000 screen coordinates.
 - `.github/workflows/android.yml`: builds the APK and publishes it to the
   `latest` release. The phone installs from there.
