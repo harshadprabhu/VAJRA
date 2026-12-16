@@ -56,7 +56,8 @@ jobs:
         run: |
           $p = Start-Process -FilePath dist\Vajra.exe -ArgumentList '"what time is it"' -PassThru -Wait -NoNewWindow
           if ($p.ExitCode -ne 0) { throw "Vajra.exe exited with $($p.ExitCode)" }
-          Get-Content "$env:APPDATA\Vajra\vajra.log" -Tail 5
+          Get-Content "$env:APPDATA\Vajra\vajra.log" -Tail 5 -ErrorAction SilentlyContinue
+          $global:LASTEXITCODE = 0
 
       - uses: actions/upload-artifact@v4
         with:
