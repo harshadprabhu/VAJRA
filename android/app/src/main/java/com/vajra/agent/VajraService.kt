@@ -162,6 +162,7 @@ class VajraService : AccessibilityService() {
         val target = if (id != null) node(id) else
             appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
                 ?: throw IllegalStateException("No text field is focused; give an id")
+        if (target.isPassword) throw IllegalStateException("password boxes are typed by you, not Vajra")
         target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -287,6 +288,145 @@ class VajraService : AccessibilityService() {
     }
 
     fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
+
+    // ---------- working inside apps without the AI ----------
+
+    /** Every visible node of the app on screen, top to bottom. */
+    fun visibleNodes(): List<AccessibilityNodeInfo> {
+        val root = appRoot() ?: return emptyList()
+        val out = ArrayList<AccessibilityNodeInfo>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty() && out.size < 800) {
+            val n = queue.removeFirst()
+            if (n.isVisibleToUser) out.add(n)
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return out
+    }
+
+    private fun labelOfNode(n: AccessibilityNodeInfo): String {
+        val parts = ArrayList<String>()
+        n.text?.let { parts.add(it.toString()) }
+        n.contentDescription?.let { parts.add(it.toString()) }
+        if (Build.VERSION.SDK_INT >= 26) n.hintText?.let { parts.add(it.toString()) }
+        n.viewIdResourceName?.substringAfterLast('/')?.replace('_', ' ')?.let { parts.add(it) }
+        return parts.joinToString(" ").lowercase()
+    }
+
+    fun tapNode(n: AccessibilityNodeInfo): Boolean {
+        var c: AccessibilityNodeInfo? = n
+        while (c != null) {
+            if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            c = c.parent
+        }
+        val r = Rect().also { n.getBoundsInScreen(it) }
+        if (r.isEmpty) return false
+        tap(r.exactCenterX(), r.exactCenterY(), 60L)
+        return true
+    }
+
+    /** Taps the first button whose label matches any of the names, best match first. */
+    fun tapAnyLabel(names: List<String>): String? {
+        val nodes = visibleNodes()
+        for (name in names) {
+            val want = name.lowercase()
+            val exact = nodes.firstOrNull { n ->
+                listOfNotNull(n.text, n.contentDescription).any { it.toString().trim().lowercase() == want }
+            }
+            val loose = exact ?: nodes.firstOrNull { n ->
+                listOfNotNull(n.text, n.contentDescription).any {
+                    val l = it.toString().trim().lowercase()
+                    l.length <= want.length + 20 && Regex("\\b${Regex.escape(want)}\\b").containsMatchIn(l)
+                }
+            }
+            if (loose != null && tapNode(loose)) {
+                return listOfNotNull(loose.text, loose.contentDescription).firstOrNull()?.toString() ?: name
+            }
+        }
+        return null
+    }
+
+    /**
+     * A text box: one whose hint/label matches, else the focused one, else the first one.
+     * Password boxes are only returned when asked for explicitly.
+     */
+    fun findField(hint: Regex? = null, password: Boolean = false): AccessibilityNodeInfo? {
+        val fields = visibleNodes().filter { it.isEditable && it.isPassword == password }
+        if (hint != null) {
+            fields.firstOrNull { hint.containsMatchIn(labelOfNode(it)) }?.let { return it }
+            // A label just above or beside the box ("Email" text, then the field)
+            val nodes = visibleNodes()
+            for ((i, n) in nodes.withIndex()) {
+                if (!n.isEditable && hint.containsMatchIn(labelOfNode(n))) {
+                    nodes.drop(i + 1).firstOrNull { it.isEditable && it.isPassword == password }?.let { return it }
+                }
+            }
+            if (password) return fields.firstOrNull()
+            return null
+        }
+        return appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && it.isPassword == password }
+            ?: fields.firstOrNull()
+    }
+
+    fun typeInto(n: AccessibilityNodeInfo, text: String, enter: Boolean): String {
+        if (n.isPassword) throw IllegalStateException("password boxes are typed by you, not Vajra")
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) throw IllegalStateException("that box doesn't accept text")
+        if (enter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        }
+        return "typed it"
+    }
+
+    /** Puts the cursor in a box (e.g. the password box) without typing anything. */
+    fun focusField(n: AccessibilityNodeInfo) {
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Uses the open app's own search: tap its search box or icon, type, press search. */
+    fun inAppSearch(query: String): Boolean {
+        val searchRe = Regex("search|find|look ?up|query", RegexOption.IGNORE_CASE)
+        var box = findField(searchRe)
+        if (box == null) {
+            val icon = visibleNodes().firstOrNull { n ->
+                !n.isEditable && searchRe.containsMatchIn(labelOfNode(n)) && (n.isClickable || n.parent?.isClickable == true)
+            } ?: return false
+            tapNode(icon)
+            waitForSettle(1200)
+            box = findField(searchRe) ?: findField()
+        }
+        val b = box ?: return false
+        typeInto(b, query, enter = true)
+        waitForSettle(2000)
+        return true
+    }
+
+    /** Taps the first video/song/post in a list (e.g. YouTube results or feed). */
+    fun tapFirstMedia(): String? {
+        val dm = resources.displayMetrics
+        val topLimit = dm.heightPixels * 0.12f
+        val media = Regex("\\b\\d{1,2}:\\d{2}\\b|\\bviews?\\b|\\bminutes?\\b|\\bseconds?\\b|\\bplay video\\b|\\bwatch\\b|\\bsong\\b|\\bepisode\\b|\\btrack\\b",
+            RegexOption.IGNORE_CASE)
+        val nodes = visibleNodes().filter { n ->
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            r.top > topLimit && (n.isClickable || n.parent?.isClickable == true)
+        }
+        val pick = nodes.filter { media.containsMatchIn(labelOfNode(it)) }
+            .minByOrNull { Rect().also { r -> it.getBoundsInScreen(r) }.top }
+            ?: nodes.filter { n ->
+                val r = Rect().also { n.getBoundsInScreen(it) }
+                n.isClickable && r.width() > dm.widthPixels * 0.6 && r.height() > dm.heightPixels * 0.08
+            }.minByOrNull { Rect().also { r -> it.getBoundsInScreen(r) }.top }
+            ?: return null
+        val label = listOfNotNull(pick.contentDescription, pick.text).firstOrNull()?.toString()?.take(60) ?: "the first item"
+        return if (tapNode(pick)) label else null
+    }
 
     /**
      * Waits until the screen has changed and then been still for a moment, instead of a
