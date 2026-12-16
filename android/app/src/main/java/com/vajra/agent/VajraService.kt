@@ -434,29 +434,122 @@ class VajraService : AccessibilityService() {
     /** Taps the first video/song/post in a list (e.g. YouTube results or feed). */
     fun tapFirstMedia(): String? = tapMedia(0)
 
-    /** Taps the n-th (0 = first) video/song/post on screen, top to bottom. */
+    /** A short fingerprint of what's on screen, to check that a tap actually did something. */
+    fun screenSignature(): String = currentPackage() + "|" +
+        visibleNodes().take(60).joinToString("|") { (it.text ?: it.contentDescription ?: "").toString().take(20) }
+
+    /** The on-screen controls, as text lines, for the debug log (never sent anywhere by Vajra). */
+    fun dumpScreen(max: Int = 80): String = visibleNodes().take(max).joinToString("\n") { n ->
+        val r = Rect().also { n.getBoundsInScreen(it) }
+        val id = n.viewIdResourceName?.substringAfterLast('/') ?: ""
+        val label = listOfNotNull(n.text, n.contentDescription).joinToString(" / ").replace("\n", " ").take(80)
+        "  ${if (n.isClickable) "*" else " "}${if (n.isEditable) "E" else " "} [$id] $label @${r.left},${r.top},${r.width()}x${r.height()}"
+    }
+
+    private val adLike = Regex("\\bsponsored\\b|\\bad\\s*[·•]|^ad\\b|\\binstall\\b|\\bshop now\\b|\\bfilter|\\bshorts\\b|\\bmix\\b.*\\bplaylist|\\bchips?\\b", RegexOption.IGNORE_CASE)
+    private val mediaLike = Regex("\\b\\d{1,2}:\\d{2}\\b|\\bviews?\\b|\\b\\d+ (?:minutes?|seconds?|hours?)\\b|\\bplay video\\b|\\bwatch\\b|\\bsong\\b|\\bepisode\\b|\\btrack\\b|\\bago\\b",
+        RegexOption.IGNORE_CASE)
+
+    private fun clickableCard(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var c: AccessibilityNodeInfo? = n
+        var depth = 0
+        while (c != null && depth < 6) { if (c.isClickable) return c; c = c.parent; depth++ }
+        return null
+    }
+
+    /**
+     * Opens the n-th (0 = first) video/song/post on screen, top to bottom, the way a person does:
+     * a real finger tap on its thumbnail, then a check that the screen changed (else a click).
+     * Already watching? "play the video" presses the player's Play button.
+     */
     fun tapMedia(index: Int): String? {
         val dm = resources.displayMetrics
-        val topLimit = dm.heightPixels * 0.12f
-        val media = Regex("\\b\\d{1,2}:\\d{2}\\b|\\bviews?\\b|\\bminutes?\\b|\\bseconds?\\b|\\bplay video\\b|\\bwatch\\b|\\bsong\\b|\\bepisode\\b|\\btrack\\b",
-            RegexOption.IGNORE_CASE)
-        val nodes = visibleNodes().filter { n ->
-            val r = Rect().also { n.getBoundsInScreen(it) }
-            r.top > topLimit && (n.isClickable || n.parent?.isClickable == true)
+        val all = visibleNodes()
+        // On a paused player: its Play button.
+        if (index == 0) all.firstOrNull { n ->
+            val l = listOfNotNull(n.contentDescription, n.text).joinToString(" ").trim().lowercase()
+            l == "play" || l == "play video" || l == "resume" || l.startsWith("play (")
+        }?.let { if (tapNode(it)) return "pressed Play" }
+
+        val topLimit = dm.heightPixels * 0.10f
+        fun bounds(n: AccessibilityNodeInfo) = Rect().also { n.getBoundsInScreen(it) }
+        val seen = HashSet<String>()
+        val cards = ArrayList<AccessibilityNodeInfo>()
+        // 1. Cards whose words look like a video/song ("4:32", "1M views", "2 days ago").
+        // 2. Then any big tappable card (thumbnail + title).
+        val byWords = all.filter { mediaLike.containsMatchIn(labelOfNode(it)) && !adLike.containsMatchIn(labelOfNode(it)) }
+            .mapNotNull { clickableCard(it) ?: it }
+        val bigOnes = all.filter { n ->
+            val r = bounds(n)
+            n.isClickable && r.width() > dm.widthPixels * 0.45 && r.height() > dm.heightPixels * 0.09 &&
+                !adLike.containsMatchIn(labelOfNode(n)) && !n.isEditable
         }
-        fun top(n: AccessibilityNodeInfo) = Rect().also { r -> n.getBoundsInScreen(r) }.top
-        // One entry per row: several labels of the same card sit within a few pixels of each other.
-        fun rows(list: List<AccessibilityNodeInfo>) = list.sortedBy { top(it) }
-            .fold(ArrayList<AccessibilityNodeInfo>()) { acc, n -> if (acc.isEmpty() || top(n) - top(acc.last()) > dm.heightPixels * 0.06) acc.add(n); acc }
-        val byLabel = rows(nodes.filter { media.containsMatchIn(labelOfNode(it)) })
-        val big = rows(nodes.filter { n ->
-            val r = Rect().also { n.getBoundsInScreen(it) }
-            n.isClickable && r.width() > dm.widthPixels * 0.6 && r.height() > dm.heightPixels * 0.08
-        })
-        val pick = byLabel.getOrNull(index) ?: big.getOrNull(index) ?: return null
-        val label = listOfNotNull(pick.contentDescription, pick.text).firstOrNull()?.toString()?.take(60) ?: "the first item"
-        return if (tapNode(pick)) label else null
+        for (n in byWords + bigOnes) {
+            val r = bounds(n)
+            if (r.top < topLimit || r.height() < dm.heightPixels * 0.04 || r.width() < dm.widthPixels * 0.3) continue
+            val key = "${r.top / 40}"
+            if (seen.add(key)) cards.add(n)
+        }
+        cards.sortBy { bounds(it).top }
+        val pick = cards.getOrNull(index)
+        if (pick == null) {
+            LogBus.log("No video found. Screen:\n" + dumpScreen())
+            return null
+        }
+        val label = listOfNotNull(pick.contentDescription, pick.text).firstOrNull()?.toString()?.take(60)
+            ?: all.firstOrNull { val r = bounds(it); bounds(pick).contains(r) && !it.text.isNullOrBlank() }?.text?.toString()?.take(60)
+            ?: "the video"
+        val before = screenSignature()
+        val r = bounds(pick)
+        // A finger tap on the thumbnail (upper part of the card) is what apps respond to best.
+        tap(r.exactCenterX(), r.top + r.height() * 0.35f, 60L)
+        waitForSettle(1500, 200)
+        if (screenSignature() == before) {
+            if (!pick.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(r.exactCenterX(), r.exactCenterY(), 60L)
+            waitForSettle(1500, 200)
+            if (screenSignature() == before) {
+                LogBus.log("Tapped \"$label\" but nothing changed. Screen:\n" + dumpScreen())
+                return null
+            }
+        }
+        return label
     }
+
+    /**
+     * Presses a chat's Send button (WhatsApp, Messages, Telegram...) and checks it went:
+     * the message box empties. Returns false if no Send button was found or nothing happened.
+     */
+    fun pressSend(timeoutMs: Long = 6000): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        val sendRe = Regex("^(?:send|send message|send sms|send mms)$", RegexOption.IGNORE_CASE)
+        while (System.currentTimeMillis() < end) {
+            val btn = visibleNodes().firstOrNull { n ->
+                n.viewIdResourceName?.substringAfterLast('/')?.lowercase() in setOf("send", "send_button", "send_message_button", "sendbutton", "conversation_send_button") ||
+                    listOfNotNull(n.contentDescription, n.text).any { sendRe.matches(it.toString().trim()) }
+            }
+            if (btn != null) {
+                val box = findField()
+                val hadText = box?.text?.toString().orEmpty()
+                if (!(clickableCard(btn) ?: btn).performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    val r = Rect().also { btn.getBoundsInScreen(it) }; tap(r.exactCenterX(), r.exactCenterY(), 60L)
+                }
+                Thread.sleep(600)
+                val now = findField()?.text?.toString().orEmpty()
+                if (hadText.isEmpty() || now.isEmpty() || now != hadText) return true
+                // Still there: a real finger tap.
+                val r = Rect().also { btn.getBoundsInScreen(it) }; tap(r.exactCenterX(), r.exactCenterY(), 60L)
+                Thread.sleep(600)
+                return findField()?.text?.toString().orEmpty() != hadText
+            }
+            Thread.sleep(200)
+        }
+        LogBus.log("No Send button found. Screen:\n" + dumpScreen())
+        return false
+    }
+
+    /** The text box the keyboard is typing into right now, if any. */
+    fun focusedField(): AccessibilityNodeInfo? =
+        appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && !it.isPassword }
 
     /**
      * Waits until the screen has changed and then been still for a moment, instead of a

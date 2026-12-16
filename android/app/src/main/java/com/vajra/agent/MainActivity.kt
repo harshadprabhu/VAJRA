@@ -132,6 +132,11 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.speak = on }
         })
         col.addView(CheckBox(this).apply {
+            text = "Ask me before sending a message"
+            isChecked = prefs.confirmSend
+            setOnCheckedChangeListener { _, on -> prefs.confirmSend = on }
+        })
+        col.addView(CheckBox(this).apply {
             text = "Only act when I start with \"Vajra\" (ignores other talk around you)"
             isChecked = prefs.wakeWord
             setOnCheckedChangeListener { _, on -> prefs.wakeWord = on }
@@ -194,6 +199,13 @@ class MainActivity : Activity() {
         }
         col.addView(logView)
         col.addView(button("Clear log") { LogBus.clear(); logLines.clear(); logView.text = "" })
+        col.addView(button("Share debug log") {
+            // Text only: commands, steps and the on-screen buttons Vajra saw (no screenshots).
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Vajra debug log")
+                .putExtra(android.content.Intent.EXTRA_TEXT, LogBus.all().joinToString("\n").takeLast(60000))
+            startActivity(android.content.Intent.createChooser(send, "Share debug log"))
+        })
 
         return ScrollView(this).apply {
             addView(col, ViewGroup.LayoutParams(

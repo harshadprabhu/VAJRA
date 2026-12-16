@@ -39,6 +39,9 @@ object Lang {
         "\\bblue tooth\\b" to "bluetooth",
         "\\bscreen shot\\b" to "screenshot",
         "^open up\\b" to "open",
+        // "type hi" is often heard as "typhoid"; "type" as "typed" / "tight" / "time" before words
+        "^typhoid\\b" to "type hi",
+        "^(?:typed|types|tipe|taip) " to "type ",
         "\\bgo back (?:twice|two times|2 times)\\b" to "go back and go back",
         "^back back$" to "go back and go back",
     ).map { (p, r) -> Regex(p, RegexOption.IGNORE_CASE) to r }
@@ -88,9 +91,20 @@ object Lang {
     fun normalise(raw: String): String {
         var c = raw.trim().replace(Regex("[\u2019\u2018`]"), "'")
         c = c.replace(wake, "").trim().trim(',', '.', '!', ' ')
-        c = c.replace(fillers, " ").replace(Regex("\\s+"), " ").trim().trim(',', '.', '!', ' ')
+        // Filler words only at the start and end: inside a message they are the message ("send hello bro").
+        val lead = Regex("^(?:(?:" + fillers.pattern + ")[,.!]?\\s+)+", RegexOption.IGNORE_CASE)
+        val tail = Regex("(?:[,.!]?\\s+(?:" + fillers.pattern + "))+[,.!?]*$", RegexOption.IGNORE_CASE)
         for ((re, rep) in slips) c = c.replace(re, rep)
-        repeat(2) { c = c.replace(wantTo, "").trim() }
+        repeat(3) {
+            c = c.replace(lead, "")
+            // After "send / tell / type ..." the end of the sentence is the message: only "please" goes.
+            c = if (Regex("^(?:send|tell|message|text|reply|say|type|write|ask|wish|note|remind|ping|sms)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c))
+                c.replace(Regex("(?:[,.!]?\\s+(?:please|pls|plz))+[,.!?]*$", RegexOption.IGNORE_CASE), "")
+            else c.replace(tail, "")
+            c = c.trim().trim(',', '.', '!', ' ')
+            c = c.replace(wantTo, "").trim()
+        }
+        c = c.replace(Regex("\\s+"), " ")
         for ((re, rep) in hinglish) {
             if (re.matches(c)) { c = re.replace(c, rep); break }
         }

@@ -327,6 +327,14 @@ class Agent private constructor(private val context: Context) {
         val c = clause.trim().lowercase().trimEnd('.', '!', '?')
         if (RISKY_WORDS.any { c.contains(it) } || Rules.isQuestion(c)) return null
         val words = c.split(" ").size
+        // The keyboard is up in a text box: words that aren't a command are typed, like dictation.
+        service.focusedField()?.let { box ->
+            val shown = box.text?.toString().orEmpty()
+            val current = if (shown == box.hintText?.toString()) "" else shown
+            val spoken = clause.trim()
+            service.typeInto(box, if (current.isBlank()) spoken.replaceFirstChar { it.uppercase() } else "$current $spoken", enter = false)
+            return "typed \"$spoken\""
+        }
         if (words <= 3) {
             val name = c.replace(Regex("\\s(?:app|application)$"), "")
             val hit = service.apps.findScored(name)

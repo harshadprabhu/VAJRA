@@ -34,11 +34,10 @@ object InApp {
             "shutter" -> if (service.pressShutter(cmd["video"] == "true")) "Done." else null
             "type_send" -> {
                 val box = service.findOrOpenField() ?: return "I don't see a message box here."
-                // Sending always gets a quick look first (the text can be edited there).
-                val text = service.askConfirmText("Send in this chat:", cmd["text"]) ?: return "Okay, not sent."
+                val text = if (Prefs(service).confirmSend) service.askConfirmText("Send in this chat:", cmd["text"]) ?: return "Okay, not sent."
+                    else cmd["text"]
                 service.typeInto(box, text, enter = false)
-                service.waitForSettle(600)
-                if (service.tapAnyLabel(listOf("send", "send message")) != null) "Sent." else "Typed it; tap Send."
+                if (service.pressSend()) "Sent: $text" else "Typed it, but I couldn't press Send."
             }
             "play_search" -> {
                 if (!service.inAppSearch(cmd["q"])) return null

@@ -457,6 +457,12 @@ Open with | chrome | inapp:pick_app(name=chrome)
 Open with | open with chrome | inapp:pick_app(name=chrome)
 home | search for cheap flights on chrome | site_search(site=google, q=cheap flights, browser=chrome)
 home | search cricket score | web_search(q=cricket score)
+
+# ---------- speech slips seen on the phone ----------
+WhatsApp | typhoid | inapp:type(text=hi
+WhatsApp | typed hello there | inapp:type(text=hello there
+WhatsApp | send hello bro | inapp:type_send(text=hello bro
+YouTube | play the video | inapp:play_first
 """.trimIndent()
 
     data class Case(val where: String, val said: String, val expect: String)

@@ -96,15 +96,23 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
             return "Allow Contacts access in the Vajra app so I can find $name."
         }
         val contact = findContact(name) ?: return "I couldn't find \"$name\" in your contacts."
-        service.setStatus("Writing the message...")
-        val drafted = draft(service, contact.first, what)
-
-        // Show the message so it can be checked and edited before anything is sent.
-        val text = service.askConfirmText(
-            "Send to ${contact.first} (${contact.second}) on ${if (channel == "whatsapp") "WhatsApp" else "SMS"}:",
-            drafted
-        ) ?: return "Cancelled: message not sent."
+        // Words you said are sent as you said them; only instructions ("ask if he's free",
+        // "about the meeting", "say hi") are written into a message.
+        val literal = !Regex("^(?:if|whether|about|regarding|re|asking|to ask|ask|tell|say|saying|that (?:he|she|they|we)|to (?:say|tell|ask|bring|come|call|check|send|get|buy|meet))\\b",
+            RegexOption.IGNORE_CASE).containsMatchIn(what.trim())
+        val greetName = greetingName(contact.first, name)
+        val drafted = if (literal) what.trim().replaceFirstChar { it.uppercase() } else {
+            service.setStatus("Writing the message...")
+            draft(service, greetName, what)
+        }
+        val text = if (Prefs(context).confirmSend) {
+            service.askConfirmText(
+                "Send to ${contact.first} (${contact.second}) on ${if (channel == "whatsapp") "WhatsApp" else "SMS"}:",
+                drafted
+            ) ?: return "Cancelled: message not sent."
+        } else drafted
         if (text.isBlank()) return "Cancelled: the message was empty."
+        service.setStatus("Sending to ${contact.first}: $text")
 
         val number = normalise(contact.second)
         if (channel == "whatsapp") {
@@ -120,8 +128,9 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
             context.startActivity(i)
         }
         // The chat opens with the message typed in; press its Send button.
-        if (service.tapWhenReady(Regex("^(?:send|send message|send sms)$", RegexOption.IGNORE_CASE), 6000L)) return "Sent to ${contact.first}: \"$text\""
-        return "Opened the chat with the message ready. Tap Send to finish."
+        service.waitForSettle(2000, 300)
+        if (service.pressSend(8000L)) return "Sent to ${contact.first}: \"$text\""
+        return "Opened the chat with the message ready, but I couldn't press Send."
     }
 
     /** Best contact match for a spoken name: (display name, phone number). */
@@ -165,6 +174,19 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
      * Writes the actual message: "about the dinner tomorrow" ->
      * "Hey Harshad, are we still on for dinner tomorrow?". Uses the first name only.
      */
+    /**
+     * The name to greet someone by: the name you said if it's part of the contact
+     * ("prajwal" in "NJL Prajwal Bakshi"), else the first word that isn't a tag like "NJL".
+     */
+    private fun greetingName(contactName: String, spoken: String): String {
+        val words = contactName.split(Regex("\\s+")).filter { it.isNotBlank() }
+        spoken.split(" ").firstOrNull { s -> words.any { it.equals(s, true) } }?.let { s ->
+            return words.first { it.equals(s, true) }.lowercase().replaceFirstChar { it.uppercase() }
+        }
+        return words.firstOrNull { w -> !(w.length <= 4 && w == w.uppercase() && w.any { it.isLetter() }) && w.any { it.isLetter() } }
+            ?: words.firstOrNull() ?: contactName
+    }
+
     private fun draft(service: VajraService, contactName: String, request: String): String {
         val first = contactName.split(" ").first()
         if (LocalModel.isDownloaded(context)) {

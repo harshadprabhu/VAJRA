@@ -44,6 +44,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voice_replies", false)
         set(v) = sp.edit().putBoolean("voice_replies", v).apply()
 
+    /** Ask before sending a message. Off: "send hi" / "message andy ..." just sends. */
+    var confirmSend: Boolean
+        get() = sp.getBoolean("confirm_send", false)
+        set(v) = sp.edit().putBoolean("confirm_send", v).apply()
+
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
 

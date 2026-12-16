@@ -12,7 +12,7 @@ object LogBus {
     @Synchronized
     fun log(line: String) {
         lines.addLast(line)
-        while (lines.size > 300) lines.removeFirst()
+        while (lines.size > 1500) lines.removeFirst()
         val copy = listeners.toList()
         main.post { copy.forEach { it(line) } }
     }
