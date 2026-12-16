@@ -53,18 +53,26 @@ Note: Speak uses the phone's own speech recogniser. Vajra asks for offline
 recognition, but some phones still send audio to Google. A local wake word and
 speech-to-text replace this later in the plan.
 
-## 3. Windows client
+## 3. Windows app
 
-```
-cd windows-client
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy config.example.toml config.toml   # then fill in URL and key
-python -m vajra
-```
+Every push that changes `windows-client/` builds **Vajra.exe** and publishes it to the
+**windows-latest** release.
 
-Stop with Ctrl+Alt+J. Vajra asks before risky actions.
+1. Download `Vajra.exe` from Releases → **windows-latest** and run it. If Windows says the app is
+   unrecognised, click **More info → Run anyway** (it isn't code-signed yet).
+2. A round Vajra bubble appears at the right edge of the screen. Click it (or press **Ctrl+Alt+V**)
+   to open the command box. Press **Ctrl+Alt+J** to stop.
+3. Type a command, or click 🎤 to use Windows voice typing, then press Enter.
+4. Right-click the bubble for Settings (optional model server, voice replies) and Quit.
+
+Instant commands (no model needed): open or close any app ("open market wolf", "close notepad"),
+volume and media keys, show desktop, minimise/maximise, screenshots, lock, task manager, settings
+pages ("open bluetooth settings"), folders ("open downloads"), web/YouTube/Amazon/Maps searches,
+directions, translate, notes and lists, time, date, battery, maths. For anything else, add a model
+server in Settings: your Modal server or Ollama on the PC (`http://localhost:11434/v1`).
+
+Run from source instead: `cd windows-client && pip install -r requirements.txt && python -m vajra`
+(`--cli` for a console prompt).
 
 ### Phase 1 test (the gate): 15 of 20 must pass
 

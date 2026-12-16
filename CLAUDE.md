@@ -15,8 +15,12 @@ accessibility), not screenshots or video.
 
 - `server/modal_app.py`: vLLM serving Qwen/Qwen3-8B on a Modal L4, OpenAI-compatible
   `/v1/chat/completions`, API key from Modal secret `vajra-api` (`VAJRA_API_KEY`).
-- `windows-client/vajra/`: Python. `agent.py` loop, `screen.py` UIA reader,
-  `actions.py`, `safety.py` (confirm + Ctrl+Alt+J stop), `tasklog.py`.
+- `windows-client/vajra/`: Python. `ui.py` floating bubble + panel (tkinter), `agent.py` (lang →
+  skills → model loop), `skills.py` instant skills (pure `parse()` + Windows `run()`), `apps.py`
+  (Start menu + Store apps, fuzzy names), `lang.py`, `calc.py`, `config.py` (%APPDATA%\Vajra),
+  `screen.py` UIA reader, `actions.py`, `safety.py`, `tasklog.py`. Tests in `windows-client/tests`.
+  `.github/workflows/windows.yml` tests, builds Vajra.exe (PyInstaller), smoke-runs it, publishes
+  to the `windows-latest` release.
 - `android/`: Kotlin; only dependency is Google LiteRT-LM (`LocalModel.kt`, on-device Gemma 4 E2B,
   downloaded at runtime). Build needs AGP 9 / Gradle 9.1 because LiteRT-LM ships Java 25 bytecode.
   `Agent.decide()` routes phone first, server fallback; `Recipes.kt` stores finished tasks. `VajraService` (accessibility:
