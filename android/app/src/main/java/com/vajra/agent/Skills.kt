@@ -172,12 +172,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
             context.startActivity(i)
         }
         // The chat opens with the message typed in; press its Send button.
-        repeat(6) {
-            Thread.sleep(1000)
-            if (service.clickByLabel(Regex("^(?:send|send message|send sms)$", RegexOption.IGNORE_CASE))) {
-                return "Sent to ${contact.first}: \"$text\""
-            }
-        }
+        if (service.tapWhenReady(Regex("^(?:send|send message|send sms)$", RegexOption.IGNORE_CASE), 6000L)) return "Sent to ${contact.first}: \"$text\""
         return "Opened the chat with the message ready. Tap Send to finish."
     }
 
@@ -273,7 +268,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
     /** Screenshot without Vajra's own panel in it. */
     private fun capture(service: VajraService, name: String, maxSide: Int): String? {
         service.hideOverlay()
-        Thread.sleep(450)
+        Thread.sleep(200) // let the panel disappear before the screenshot
         val path = service.screenshotToFile(name, maxSide)
         service.setStatus("Working...")
         return path

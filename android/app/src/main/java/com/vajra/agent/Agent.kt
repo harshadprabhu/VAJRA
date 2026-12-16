@@ -86,9 +86,9 @@ class Agent private constructor(private val context: Context) {
         if (goHome) {
             // Leave the Vajra screen so the model starts from the home screen.
             service.global("home")
-            Thread.sleep(1000)
+            service.waitForSettle(800)
         } else {
-            Thread.sleep(400) // let the panel's keyboard close
+            Thread.sleep(120) // let the panel's keyboard close
         }
 
         val history = ArrayList<String>()
@@ -97,6 +97,32 @@ class Agent private constructor(private val context: Context) {
         // 0) Built-in skills on the whole command (messages and lists may contain "and").
         skills.tryRun(service, fullCommand)?.let { return it }
         everyday.tryRun(service, fullCommand)?.let { return it }
+
+        val recipeActions = ArrayList<JSONObject>()
+        // Done this exact command before? Replay the remembered steps without the AI.
+        run {
+            val saved = recipes.findActions(fullCommand)
+            if (saved != null && saved.isNotEmpty()) {
+                log("Replaying ${saved.size} remembered steps")
+                service.setStatus("Doing it the way that worked last time...")
+                var ok = true
+                for ((k, a) in saved.withIndex()) {
+                    if (stopped.get()) return "Stopped by you."
+                    if (isRisky(a, a.optString("label"), a.optString("label")) &&
+                        !service.askConfirm(describe(a, a.optString("label")))
+                    ) return "Cancelled: you declined a risky step."
+                    val r = try { executeByLabel(service, a) } catch (e: Exception) { "failed: ${e.message}" }
+                    log("Memory ${k + 1}: ${describe(a, a.optString("label"))} -> $r")
+                    history.add("${k + 1}. ${describe(a, a.optString("label"))} -> $r")
+                    if (r.startsWith("failed")) { ok = false; break }
+                    recipeActions.add(a)
+                    service.waitForSettle(if (a.optString("type") in setOf("launch", "open")) 2000 else 1000)
+                }
+                if (ok) return "Done (from memory)."
+                log("The screen has changed since last time; the AI will take over.")
+                recipeActions.clear()
+            }
+        }
 
         // 1) Everyday commands run instantly from built-in English rules.
         val parts = Intents.clauses(fullCommand)
@@ -110,7 +136,7 @@ class Agent private constructor(private val context: Context) {
                     log("Step ${instant + 1} [skill]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
                     instant++
-                    Thread.sleep(800)
+                    service.waitForSettle(1200)
                     continue
                 }
             }
@@ -121,8 +147,9 @@ class Agent private constructor(private val context: Context) {
             history.add("${instant + 1}. ${parts[instant]} -> $res")
             if (res.startsWith("failed")) break
             doneSteps.add(describe(action, ""))
+            recipeActions.add(action)
             instant++
-            Thread.sleep(if (action.optString("type") == "launch") 1800 else 600)
+            service.waitForSettle(if (action.optString("type") in setOf("launch", "open")) 2000 else 800)
         }
         if (instant == parts.size) return "Done."
         // A plain question with nothing to do on screen: just answer it.
@@ -137,6 +164,8 @@ class Agent private constructor(private val context: Context) {
         var phoneFailures = 0
         val recentSigs = ArrayList<String>()
         var triedRecovery = false
+        var lastFailed = false
+
 
         for (step in (instant + 1)..MAX_STEPS) {
             if (stopped.get()) return "Stopped by you."
@@ -155,7 +184,10 @@ class Agent private constructor(private val context: Context) {
 
             val t0 = System.currentTimeMillis()
             // Let the phone's model see the screen too (the picture stays on the phone).
-            val shot = if (prefs.vision && LocalModel.hasVision && !escalated) service.screenshotToFile() else null
+            // Only when it helps: few readable controls, the last step failed, or the command is visual.
+            val needEyes = service.controlCount() < 8 || lastFailed ||
+                Regex("\\b(?:photo|image|picture|icon|colou?r|logo|looks?|see|video|map|game)\\b", RegexOption.IGNORE_CASE).containsMatchIn(command)
+            val shot = if (prefs.vision && LocalModel.hasVision && !escalated && needEyes) service.screenshotToFile() else null
             val (decision, source) = try {
                 decide(service, user, step, escalated, shot)
             } catch (e: Exception) {
@@ -166,7 +198,7 @@ class Agent private constructor(private val context: Context) {
                 if (recovered != null) {
                     log("Step $step [recovery]: $recovered")
                     history.add("$step. $recovered")
-                    Thread.sleep(1800)
+                    service.waitForSettle(2000)
                     continue
                 }
                 return "Question: I'm not sure how to do \"$command\" on this screen" +
@@ -184,7 +216,7 @@ class Agent private constructor(private val context: Context) {
 
             when (type) {
                 "done" -> {
-                    recipes.save(fullCommand, doneSteps, usedServer)
+                    recipes.save(fullCommand, doneSteps, usedServer, recipeActions)
                     Training.save(context, SYSTEM_PROMPT, trainingPairs + (user to decision.toString()))
                     return action.optString("summary", "Done.") +
                         if (usedServer) " (used the server)" else " (phone only)"
@@ -207,7 +239,8 @@ class Agent private constructor(private val context: Context) {
                 "failed: ${e.message}"
             }
             history.add("$step. $reason -> $result")
-            if (result.startsWith("failed") || result.startsWith("unknown")) {
+            lastFailed = result.startsWith("failed") || result.startsWith("unknown")
+            if (lastFailed) {
                 if (source == "phone" && ++phoneFailures >= 2 && !escalated &&
                     prefs.mode == Prefs.MODE_LOCAL_FIRST && prefs.isConfigured
                 ) {
@@ -217,6 +250,7 @@ class Agent private constructor(private val context: Context) {
             } else {
                 doneSteps.add(describe(action, target))
                 trainingPairs.add(user to decision.toString())
+                recipeActions.add(toRecipeAction(action, target))
             }
             // The same step three times in a row usually means the model is going in circles.
             val sig = "$type|${action.optString("app")}|$target|${action.optString("text")}"
@@ -232,7 +266,24 @@ class Agent private constructor(private val context: Context) {
                     return "Stopped: Vajra was repeating the same step. Try a more specific command."
                 }
             }
-            Thread.sleep(if (type == "launch") 2500 else 900)
+            // Follow-up steps the model already planned ("tap Search, type X, press enter"),
+            // done without asking it again while the screen matches.
+            if (!result.startsWith("failed")) {
+                val more = decision.optJSONArray("next")
+                if (more != null) for (k in 0 until minOf(more.length(), 3)) {
+                    if (stopped.get()) return "Stopped by you."
+                    val a = more.optJSONObject(k) ?: break
+                    service.waitForSettle(if (type == "launch") 2000 else 900)
+                    if (isRisky(a, a.optString("label"), a.optString("label"))) break // let the model ask
+                    val r = try { executeByLabel(service, a) } catch (e: Exception) { "failed: ${e.message}" }
+                    log("Step $step+${k + 1} [planned]: ${describe(a, a.optString("label"))} -> $r")
+                    history.add("$step+${k + 1}. ${describe(a, a.optString("label"))} -> $r")
+                    if (r.startsWith("failed")) break
+                    recipeActions.add(a)
+                    doneSteps.add(describe(a, a.optString("label")))
+                }
+            }
+            service.waitForSettle(if (type == "launch") 2500 else 1200)
         }
         return "Stopped after $MAX_STEPS steps without finishing."
     }
@@ -299,6 +350,31 @@ class Agent private constructor(private val context: Context) {
         }
     }
 
+    /** A remembered step uses labels, not ids (ids change every time). */
+    private fun toRecipeAction(action: JSONObject, target: String): JSONObject {
+        val a = JSONObject(action.toString())
+        a.remove("id"); a.remove("reason"); a.remove("x"); a.remove("y")
+        if (target.isNotBlank()) a.put("label", target.trim().take(60))
+        return a
+    }
+
+    /** Runs a planned or remembered step, finding its target by label on the current screen. */
+    private fun executeByLabel(service: VajraService, a: JSONObject): String {
+        return when (a.optString("type")) {
+            "tap", "long_press" -> {
+                val label = a.optString("label")
+                if (label.isBlank()) "failed: no label" else service.openInApp(label)
+            }
+            "type" -> {
+                val label = a.optString("label")
+                if (label.isNotBlank()) try { service.openInApp(label) } catch (_: Exception) {}
+                service.type(null, a.getString("text"), a.optBoolean("enter"))
+            }
+            "tap_xy" -> "failed: position taps aren't replayed"
+            else -> execute(service, a, null)
+        }
+    }
+
     /** Performs one action on the phone and returns a short result. */
     private fun execute(service: VajraService, action: JSONObject, id: Int?): String {
         val type = action.optString("type")
@@ -344,7 +420,7 @@ class Agent private constructor(private val context: Context) {
             repeat(tries) { attempt ->
                 service.setStatus("Step $step: thinking on the phone...")
                 try {
-                    val d = parse(LocalModel.chat(SYSTEM_PROMPT, user, shot))
+                    val d = parse(LocalModel.chat(SYSTEM_PROMPT, user, shot, maxTokens = 160))
                     val problem = validate(d, service)
                     if (problem == null) return d to "phone"
                     log("Step $step [phone]: unusable answer ($problem), attempt ${attempt + 1}")
@@ -453,8 +529,11 @@ You see the screen as a list of controls: [id] type: label @x,y (x,y = centre, 0
 You may also get a screenshot of the screen. Ignore Vajra's own dark panel at the bottom.
 Do the owner's command one action at a time. Be brief.
 
-Reply with ONE JSON object only:
-{"reason": "<short: what you are doing>", "action": <one action>}
+Reply with ONE JSON object only, as short as possible:
+{"reason":"<max 6 words>","action":<one action>,"next":[<optional follow-up actions>]}
+"next" (optional, max 3): steps you are sure come right after, written with "label" instead of "id",
+e.g. after tapping a search icon: "next":[{"type":"type","text":"lofi music","enter":true}]
+or {"type":"tap","label":"Camera"}. Leave it out if unsure.
 
 Actions:
 {"type":"launch","app":"<app name>"}            open an app

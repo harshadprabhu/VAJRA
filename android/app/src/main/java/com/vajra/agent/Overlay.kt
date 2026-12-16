@@ -34,6 +34,11 @@ class Overlay(private val service: VajraService) {
 
     private enum class Mode { HIDDEN, INPUT, RUNNING, CONFIRM, RESULT }
 
+    companion object {
+        /** Work shorter than this never shows the panel. */
+        private const val SLOW_MS = 1500L
+    }
+
     private val wm = service.getSystemService(WindowManager::class.java)
     private val dp = service.resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
@@ -90,9 +95,15 @@ class Overlay(private val service: VajraService) {
     }
 
     /** Red ring = muted, blue ring = listening (brighter while you speak). */
+    /** Bubble ring: red = muted, blue = listening, amber = working, green = done. */
+    private var working = false
+    private var flashDone = false
+
     private fun paintBubble(hearing: Boolean = false) {
         val b = bubble ?: return
         val color = when {
+            flashDone -> Color.rgb(76, 175, 80)
+            working -> Color.rgb(255, 183, 77)
             !listening -> Color.rgb(229, 57, 53)
             hearing -> Color.rgb(120, 210, 255)
             else -> service.getColor(R.color.vajra_accent)
@@ -100,9 +111,9 @@ class Overlay(private val service: VajraService) {
         b.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.rgb(20, 24, 28))
-            setStroke(px(if (hearing) 4 else 3), color)
+            setStroke(px(if (hearing || working || flashDone) 4 else 3), color)
         }
-        b.alpha = if (listening) 1f else 0.85f
+        b.alpha = if (listening || working || flashDone) 1f else 0.85f
     }
 
     fun hideBubble() {
@@ -344,9 +355,31 @@ class Overlay(private val service: VajraService) {
 
     // ---------------- called by the agent ----------------
 
+    // Quick actions stay quiet: only the bubble glows. The panel appears only for
+    // confirmations, questions, or work that takes longer than a moment.
+    private var runStart = 0L
+    private var pendingStatus = ""
+    private val showSlow = Runnable {
+        if (working && mode != Mode.RUNNING && mode != Mode.CONFIRM) {
+            setMode(Mode.RUNNING); status.text = pendingStatus
+        }
+    }
+
+    fun begin() {
+        runStart = System.currentTimeMillis()
+        working = true; flashDone = false
+        paintBubble()
+        if (mode == Mode.INPUT || mode == Mode.RESULT) hidePanel()
+        (bubble ?: panel)?.postDelayed(showSlow, SLOW_MS)
+    }
+
     fun running(text: String) {
-        if (mode != Mode.RUNNING && mode != Mode.CONFIRM) setMode(Mode.RUNNING)
-        status.text = text
+        pendingStatus = text
+        if (mode == Mode.RUNNING || mode == Mode.CONFIRM) {
+            if (mode == Mode.RUNNING) status.text = text
+            return
+        }
+        if (System.currentTimeMillis() - runStart >= SLOW_MS) { setMode(Mode.RUNNING); status.text = text }
     }
 
     fun confirm(question: String) {
@@ -378,9 +411,21 @@ class Overlay(private val service: VajraService) {
     }
 
     fun result(text: String) {
+        working = false
+        (bubble ?: panel)?.removeCallbacks(showSlow)
+        val quick = System.currentTimeMillis() - runStart < SLOW_MS && panel == null
+        val needsReading = text.startsWith("Question") || text.length > 70 ||
+            Regex("^(?:Couldn't|I couldn't|I can't|Error|Allow|Download|I need)").containsMatchIn(text)
+        if (quick && !needsReading) {
+            // Done in a blink: flash the bubble green (the answer is also spoken).
+            flashDone = true; paintBubble()
+            bubble?.postDelayed({ flashDone = false; paintBubble() }, 900)
+            return
+        }
         setMode(Mode.RESULT)
         status.text = text
-        panel?.postDelayed({ if (mode == Mode.RESULT) hidePanel() }, 6000)
+        paintBubble()
+        panel?.postDelayed({ if (mode == Mode.RESULT) hidePanel() }, if (needsReading) 8000 else 3500)
     }
 
     // ---------------- always-on listening ----------------
@@ -458,7 +503,9 @@ class Overlay(private val service: VajraService) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            // Act soon after you stop talking.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
         }
         try {
             r.startListening(intent)

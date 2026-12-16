@@ -43,7 +43,15 @@ class VajraService : AccessibilityService() {
         Agent.get(this).preload()
     }
 
+    /** When the screen of another app last changed (used to wait only as long as needed). */
+    @Volatile
+    private var lastChangeAt = 0L
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null && event.packageName?.toString() != packageName &&
+            (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        ) lastChangeAt = System.currentTimeMillis()
         if (event?.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             val pkg = event.packageName?.toString() ?: return
             if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
@@ -120,6 +128,9 @@ class VajraService : AccessibilityService() {
     }
 
     fun hasControl(id: Int) = nodes.containsKey(id)
+
+    /** How many readable controls the last snapshot found. */
+    fun controlCount() = nodes.size
 
     fun label(id: Int): String {
         val n = nodes[id] ?: return ""
@@ -277,6 +288,31 @@ class VajraService : AccessibilityService() {
 
     fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
 
+    /**
+     * Waits until the screen has changed and then been still for a moment, instead of a
+     * fixed pause. Returns quickly for fast apps; never longer than maxMs.
+     */
+    fun waitForSettle(maxMs: Long = 1500, quietMs: Long = 140) {
+        val start = System.currentTimeMillis()
+        while (true) {
+            val now = System.currentTimeMillis()
+            if (now - start >= maxMs) return
+            val last = lastChangeAt
+            if (last > start && now - last >= quietMs) return
+            Thread.sleep(30)
+        }
+    }
+
+    /** Taps a labelled button as soon as it appears (e.g. WhatsApp's Send), up to timeoutMs. */
+    fun tapWhenReady(label: Regex, timeoutMs: Long = 6000): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            if (clickByLabel(label)) return true
+            Thread.sleep(150)
+        }
+        return false
+    }
+
     /** All readable text on the current screen, top to bottom (for read aloud / summarise). */
     fun screenText(): String {
         val root = appRoot() ?: return ""
@@ -329,7 +365,7 @@ class VajraService : AccessibilityService() {
                     for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
                 }
             }
-            Thread.sleep(700)
+            Thread.sleep(400)
         }
         return null
     }
@@ -400,13 +436,13 @@ class VajraService : AccessibilityService() {
         }
         if (named != null && target != current) {
             // Bring the named app to the front first so its card is the focused one.
-            apps.launch(named); Thread.sleep(1200)
+            apps.launch(named); waitForSettle(1500)
         }
         performGlobalAction(GLOBAL_ACTION_RECENTS)
-        Thread.sleep(900)
+        waitForSettle(900, 200)
         val dm = resources.displayMetrics
         swipe(dm.widthPixels / 2f, dm.heightPixels * 0.5f, dm.widthPixels / 2f, dm.heightPixels * 0.05f)
-        Thread.sleep(700)
+        Thread.sleep(400)
         performGlobalAction(GLOBAL_ACTION_HOME)
         return "closed ${apps.labelOf(target)}"
     }
@@ -465,7 +501,7 @@ class VajraService : AccessibilityService() {
 
     /** Called by the agent when a command starts. */
     fun showOverlay() = main.post {
-        (overlay ?: Overlay(this).also { overlay = it }).running("Starting...")
+        (overlay ?: Overlay(this).also { overlay = it }).begin()
     }
 
     /** Called by the agent with the final result. */

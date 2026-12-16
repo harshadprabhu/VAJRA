@@ -159,6 +159,9 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         }
         // "play arijit singh on spotify", "play lofi music on youtube", "play shape of you"
         re("^play (.+?)(?: (?:on|in) (youtube|spotify|youtube music|yt music|jiosaavn|saavn|gaana|wynk))?$").matchEntire(c)?.let {
+            // "play 2048 on chrome", "play a game", "play chess online" aren't music.
+            if (re("\\b(?:game|games|chess|ludo|puzzle|online|chrome|browser|website|level)\\b|\\b(?:on|in) (?!youtube|spotify|yt|jio|saavn|gaana|wynk)\\w+$").containsMatchIn(it.groupValues[1] + " " + it.groupValues[0].substringAfter(it.groupValues[1])))
+                return null
             val what = it.groupValues[1].replace(re("\\b(?:song|songs|music)$"), "").trim().ifEmpty { it.groupValues[1] }
             when (it.groupValues[2].lowercase()) {
                 "spotify" -> start(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(what))))
@@ -233,10 +236,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         if (whatsapp) {
             start(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + Contacts.waNumber(number)))
                 .setPackage("com.whatsapp"))
-            repeat(6) {
-                Thread.sleep(1000)
-                if (s.clickByLabel(re(if (video) "^video call$" else "^(?:voice )?call$|^audio call$"))) return "Calling ${person.name} on WhatsApp."
-            }
+            if (s.tapWhenReady(re(if (video) "^video call$" else "^(?:voice )?call$|^audio call$"), 6000L)) return "Calling ${person.name} on WhatsApp."
             return "Opened ${person.name}'s WhatsApp chat; tap the call button."
         }
         if (has(Manifest.permission.CALL_PHONE)) start(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number))))
@@ -276,10 +276,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
             .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, edited))
-        repeat(6) {
-            Thread.sleep(1000)
-            if (s.clickByLabel(re("^send$"))) return "Email sent to $address."
-        }
+        if (s.tapWhenReady(re("^send$"), 6000L)) return "Email sent to $address."
         return "The email is ready; tap Send."
     }
 
@@ -348,10 +345,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, cal.timeInMillis)
             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, cal.timeInMillis + 3600_000L)
             .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay))
-        repeat(5) {
-            Thread.sleep(1000)
-            if (s.clickByLabel(re("^(?:save|done)$"))) return "Added \"$title\" on $whenText."
-        }
+        if (s.tapWhenReady(re("^(?:save|done)$"), 5000L)) return "Added \"$title\" on $whenText."
         return "The event is filled in; tap Save."
     }
 
@@ -446,10 +440,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .putExtra("jid", Contacts.waNumber(person.phone ?: "") + "@s.whatsapp.net")
             .setPackage("com.whatsapp")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        repeat(6) {
-            Thread.sleep(1000)
-            if (s.clickByLabel(re("^send$"))) return "Sent to ${person.name}."
-        }
+        if (s.tapWhenReady(re("^send$"), 6000L)) return "Sent to ${person.name}."
         return "The photo is ready in ${person.name}'s chat; tap Send."
     }
 
@@ -466,8 +457,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
         start(i)
         if (qr) return "Camera open: point it at the code."
-        Thread.sleep(2200)
-        val pressed = s.clickByLabel(re(if (video) "^(?:record|start recording|record video)$" else "^(?:take picture|shutter|capture|take photo|camera shutter)$"))
+        val pressed = s.tapWhenReady(re(if (video) "^(?:record|start recording|record video)$" else "^(?:take picture|shutter|capture|take photo|camera shutter)$"), 3500L)
         return when {
             pressed && video -> "Recording. Say \"stop\" or tap the button to finish."
             pressed -> "Photo taken."
@@ -582,7 +572,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         try { start(intent) } catch (e: Exception) { start(Intent(Settings.ACTION_SETTINGS)) }
         val name = thing.replaceFirstChar { it.uppercase() }
         if (want == null) return "Opened $name settings."
-        Thread.sleep(1500)
+        s.waitForSettle(1200)
         return when (s.setSwitch(re(label), want)) {
             true -> "$name ${if (want) "on" else "off"}."
             false -> "$name is already ${if (want) "on" else "off"}."
