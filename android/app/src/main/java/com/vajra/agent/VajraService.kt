@@ -570,21 +570,91 @@ class VajraService : AccessibilityService() {
         val current = currentPackage()
         val named = if (appName.isNullOrBlank()) null else apps.find(appName)
         val target = named?.packageName ?: current
-        if (target.isEmpty() || target == packageName || isOnHome() && named == null) {
+        if (target.isEmpty() || target == packageName || (isOnHome() && named == null)) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return "nothing to close; went home"
         }
-        if (named != null && target != current) {
-            // Bring the named app to the front first so its card is the focused one.
-            apps.launch(named); waitForSettle(1500)
-        }
+        val label = apps.labelOf(target)
+
+        // Open Recents and swipe away THIS app's card, found by its name
+        // (the card in the middle is often a different app).
         performGlobalAction(GLOBAL_ACTION_RECENTS)
-        waitForSettle(900, 200)
+        waitForSettle(1000, 200)
         val dm = resources.displayMetrics
-        swipe(dm.widthPixels / 2f, dm.heightPixels * 0.5f, dm.widthPixels / 2f, dm.heightPixels * 0.05f)
-        Thread.sleep(400)
+        var swiped = false
+        repeat(2) { attempt ->
+            if (swiped) return@repeat
+            val card = recentsCard(label)
+            if (card != null) {
+                val r = Rect().also { card.getBoundsInScreen(it) }
+                val x = r.exactCenterX().coerceIn(dm.widthPixels * 0.1f, dm.widthPixels * 0.9f)
+                val y = r.exactCenterY().coerceIn(dm.heightPixels * 0.3f, dm.heightPixels * 0.7f)
+                swipe(x, y, x, dm.heightPixels * 0.02f)
+                swiped = true
+                Thread.sleep(450)
+            } else if (attempt == 0) {
+                // The card may be off to one side: scroll the Recents list once and look again.
+                swipe(dm.widthPixels * 0.2f, dm.heightPixels * 0.5f, dm.widthPixels * 0.8f, dm.heightPixels * 0.5f)
+                Thread.sleep(500)
+            }
+        }
         performGlobalAction(GLOBAL_ACTION_HOME)
-        return "closed ${apps.labelOf(target)}"
+        // Also stop it in the background, so it's really closed even if no card was found.
+        Thread.sleep(300)
+        try {
+            getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(target)
+        } catch (_: Exception) {
+        }
+        return "closed $label"
+    }
+
+    /** The Recents card for an app, found by the app name the launcher puts on it. */
+    private fun recentsCard(label: String): AccessibilityNodeInfo? {
+        val want = label.lowercase()
+        val roots = (listOfNotNull(rootInActiveWindow) + try { windows.mapNotNull { it.root } } catch (_: Exception) { emptyList() })
+        val dm = resources.displayMetrics
+        for (root in roots) {
+            val queue = ArrayDeque<AccessibilityNodeInfo>()
+            queue.add(root)
+            while (queue.isNotEmpty()) {
+                val n = queue.removeFirst()
+                val l = listOfNotNull(n.text, n.contentDescription).joinToString(" ").lowercase()
+                if (n.isVisibleToUser && l.isNotEmpty() && (l == want || l.startsWith(want) || l.contains(want))) {
+                    // Walk up to the big card that holds the app name.
+                    var card: AccessibilityNodeInfo = n
+                    var p = n.parent
+                    while (p != null) {
+                        val r = Rect().also { p!!.getBoundsInScreen(it) }
+                        if (r.height() > dm.heightPixels * 0.3f && r.width() < dm.widthPixels) { card = p; break }
+                        p = p.parent
+                    }
+                    return card
+                }
+                for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            }
+        }
+        return null
+    }
+
+    /** Presses the camera's shutter (or record) button. */
+    fun pressShutter(video: Boolean): Boolean {
+        val dm = resources.displayMetrics
+        val want = if (video) Regex("record|start recording|video", RegexOption.IGNORE_CASE)
+        else Regex("shutter|take (?:a )?(?:picture|photo)|capture|camera button", RegexOption.IGNORE_CASE)
+        val end = System.currentTimeMillis() + 4000
+        while (System.currentTimeMillis() < end) {
+            val hit = visibleNodes().filter { n ->
+                want.containsMatchIn(labelOfNode(n)) && (n.isClickable || n.parent?.isClickable == true)
+            }.maxByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.let { it.width() * it.height() } }
+            if (hit != null && tapNode(hit)) return true
+            Thread.sleep(200)
+        }
+        // Most camera apps put the shutter at the bottom centre.
+        if (currentPackage().contains("camera", ignoreCase = true)) {
+            tap(dm.widthPixels / 2f, dm.heightPixels * 0.87f, 60L)
+            return true
+        }
+        return false
     }
 
     fun screenshot(): String {

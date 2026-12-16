@@ -34,7 +34,8 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
     private val notes = Notes(context)
     private fun enc(s: String) = URLEncoder.encode(s.trim(), "UTF-8")
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
-    private fun start(i: Intent) = context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    // Start screens from the accessibility service when possible: Android allows it to open apps.
+    private fun start(i: Intent) = (VajraService.instance ?: context).startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     private fun has(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     fun tryRun(service: VajraService, c: String): String? {
@@ -447,17 +448,22 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
     // ---------------- camera ----------------
 
     private fun camera(s: VajraService, c: String): String? {
-        val selfie = re("^(?:take|click|capture|snap) (?:a )?selfie$").matches(c)
-        val photo = re("^(?:take|click|capture|snap) (?:a )?(?:photo|picture|pic)$").matches(c)
-        val video = re("^(?:record|take|start)(?: a)? video$").matches(c)
+        val selfie = re("^(?:take|click|capture|snap|shoot) (?:a |my )?selfie$").matches(c)
+        val photo = re("^(?:take|click|capture|snap|shoot)(?: a| the| one)? (?:photo|picture|pic|snap|shot)(?: now)?$|^(?:say )?cheese$|^(?:photo|picture) (?:lo|le lo|click karo)$").matches(c)
+        val video = re("^(?:record|take|start|shoot)(?: a)? video$|^start recording$").matches(c)
         val qr = re("^scan (?:a |the |this )?(?:qr|qr code|barcode|code)$").matches(c)
         if (!selfie && !photo && !video && !qr) return null
-        val i = Intent(if (video) MediaStore.INTENT_ACTION_VIDEO_CAMERA else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        if (selfie) i.putExtra("android.intent.extras.CAMERA_FACING", 1).putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
-            .putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
-        start(i)
+        // If the camera is already open, just press the button; otherwise open it first.
+        val alreadyOpen = s.currentPackage().contains("camera", ignoreCase = true) && !selfie
+        if (!alreadyOpen) {
+            val i = Intent(if (video) MediaStore.INTENT_ACTION_VIDEO_CAMERA else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+            if (selfie) i.putExtra("android.intent.extras.CAMERA_FACING", 1).putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
+                .putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
+            start(i)
+            s.waitForSettle(2500, 400) // give the camera a moment to be ready
+        }
         if (qr) return "Camera open: point it at the code."
-        val pressed = s.tapWhenReady(re(if (video) "^(?:record|start recording|record video)$" else "^(?:take picture|shutter|capture|take photo|camera shutter)$"), 3500L)
+        val pressed = s.pressShutter(video)
         return when {
             pressed && video -> "Recording. Say \"stop\" or tap the button to finish."
             pressed -> "Photo taken."
