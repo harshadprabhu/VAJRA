@@ -52,4 +52,9 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
     // FileProvider, to share screenshots with Google Lens and other apps.
     implementation("androidx.core:core:1.15.0")
+
+    // Unit tests for how Vajra understands commands (src/test). org.json is real here,
+    // because Android's own copy is only a stub in JVM tests.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

@@ -26,6 +26,10 @@ jobs:
         with:
           gradle-version: "9.1.0"
 
+      - name: Test how Vajra understands commands
+        working-directory: android
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon --stacktrace

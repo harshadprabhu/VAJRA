@@ -8,20 +8,67 @@ package com.vajra.agent
 object Lang {
 
     private val fillers = Regex(
-        "\\b(?:umm+|uhh*|hmm+|erm|like|basically|actually|just|quickly|real quick|right now|for me|" +
-            "bro|bhai|yaar|dude|na|naa|please|pls|plz|kindly|jaldi|zara|thoda)\\b",
+        // ("like" is NOT a filler: "like this video")
+        "\\b(?:umm+|uhh*|hmm+|erm|basically|actually|just|quickly|real quick|right now|for me|" +
+            "bro|bhai|yaar|dude|na|naa|please|pls|plz|kindly|jaldi|zara|thoda|abhi)\\b",
         RegexOption.IGNORE_CASE
     )
-    private val wake = Regex("^(?:hey |hi |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)[,.!]?\\s*", RegexOption.IGNORE_CASE)
+    /** "I want to open X", "can you open X", "let's open X" -> "open X". */
+    private val wantTo = Regex(
+        "^(?:(?:i )?(?:want to|wanna|need to|would like to|'d like to|wish to)|i'd like to|let'?s|help me|go ahead and|" +
+            "can you|could you|would you|will you|can u|could u|you should|try to|i said)\\s+",
+        RegexOption.IGNORE_CASE
+    )
+    /** Common speech-to-text and typing slips, fixed word by word. */
+    private val slips = listOf(
+        "\\b(?:opn|oepn|opne|ope|oen|opem)\\b" to "open",
+        "\\b(?:clsoe|cloes|colse|clos)\\b" to "close",
+        "\\b(?:what's app|whats app|watsapp|whatsap|watsap|whatsaap|whtsapp|watsaap|whatapp)\\b" to "WhatsApp",
+        "\\b(?:you tube|utube|youtub|yutube)\\b" to "YouTube",
+        "\\binsta gram\\b" to "Instagram",
+        "\\bflash light\\b" to "flashlight",
+        "\\b(?:whats|wats|wat's|wat is|wht is|whts)\\b" to "what's",
+        "\\b(?:hows)\\b" to "how's",
+        "\\bwhere's\\b" to "where is",
+        "\\b(?:tmrw|tmr|tomm?or?row|tomorow)\\b" to "tomorrow",
+        "\\b(?:msg)\\b" to "message",
+        "\\b(?:pic)\\b" to "photo",
+        "\\b(?:mins?)\\b" to "minutes",
+        "\\b(?:secs?)\\b" to "seconds",
+        "\\bwi fi\\b" to "wifi",
+        "\\bblue tooth\\b" to "bluetooth",
+        "\\bscreen shot\\b" to "screenshot",
+        "^open up\\b" to "open",
+        "\\bgo back (?:twice|two times|2 times)\\b" to "go back and go back",
+        "^back back$" to "go back and go back",
+    ).map { (p, r) -> Regex(p, RegexOption.IGNORE_CASE) to r }
+
+    private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay|yo|oye|arre|listen)[,]? )?(?:vajra|vajr|bajra|wajra|vadra|vajara)[,.!]?\\s*", RegexOption.IGNORE_CASE)
 
     /** Hinglish phrases rewritten to English. Order matters: longer phrases first. */
     private val hinglish = listOf(
+        "(?:band karo|band kar do|bandh karo|close karo)" to "close this",
+        "(wi-?fi|bluetooth|mobile data|data|internet|hotspot|torch|flashlight|location|gps|dark mode|silent mode|dnd|do not disturb|nfc|airplane mode|flight mode) (?:on|chalu|start|shuru) (?:karo|kar do|kardo|kar)" to "turn on $1",
+        "(wi-?fi|bluetooth|mobile data|data|internet|hotspot|torch|flashlight|location|gps|dark mode|silent mode|dnd|do not disturb|nfc|airplane mode|flight mode) (?:off|band|bandh) (?:karo|kar do|kardo|kar)" to "turn off $1",
+        "(?:gaana|gana|song|music|video|gaane) (?:band|rok|ruk|pause) (?:karo|kar do|kardo|do)" to "pause",
+        "(?:gaana|gana|song|music|gaane) (?:bajao|chalao|lagao)" to "play music",
+        "(?:awaaz|awaz|volume|sound) (?:badhao|tez karo|badha do|up karo|zyada karo)" to "volume up",
+        "(?:awaaz|awaz|volume|sound) (?:kam karo|dheere karo|kam kar do|down karo|ghatao)" to "volume down",
+        "(?:brightness|roshni) (?:badhao|zyada karo|badha do|up karo)" to "brightness up",
+        "(?:brightness|roshni) (?:kam karo|ghatao|kam kar do|down karo)" to "brightness down",
+        "(?:photo|pic|picture|foto) (?:khicho|khich lo|lo|le lo|lelo|click karo|nikalo)" to "take a photo",
+        "selfie (?:lo|le lo|lelo|khicho|click karo)" to "take a selfie",
+        "(.+?) (?:pe|par|mein|me) (.+?) (?:search karo|dhundo|dhoondo|khojo)" to "search for $2 on $1",
+        "(.+?) (?:pe|par|mein|me) (.+?) (?:bajao|chalao|lagao|play karo)" to "play $2 on $1",
+        "(\\d{1,2}(?::\\d{2})?) baje (?:utha dena|uthana|jaga dena|jagana)" to "wake me up at $1",
         "(.+?) ko call karo" to "call $1",
         "(.+?) ko phone karo" to "call $1",
         "(.+?) ko message (?:karo|bhejo|kar do)(?: ki)? (.+)" to "message $1 $2",
+        "(.+?) ko (?:message|msg) (?:karo|bhejo|kar do)" to "message $1",
+        "(.+?) ko video call karo" to "video call $1",
         "(.+?) ko (?:bolo|batao) ki (.+)" to "tell $1 that $2",
-        "(.+?) (?:kholo|khol do|open karo|chalu karo)" to "open $1",
-        "(.+?) (?:band karo|band kar do|close karo)" to "close $1",
+        "(.+?) (?:kholo|khol do|kholna|open karo|open kar|open kar do|open kardo|chalu karo|chalu kar|start karo|start kar)" to "open $1",
+        "(.+?) (?:band karo|band kar do|bandh karo|close karo)" to "close $1",
         "(.+?) (?:dhundo|search karo|dhoondo)" to "search for $1",
         "(.+?) (?:bajao|chalao|play karo)" to "play $1",
         "(?:peeche|wapas) (?:jao|chalo)" to "go back",
@@ -31,21 +78,22 @@ object Lang {
         "awaaz (?:badhao|tez karo)" to "volume up",
         "awaaz (?:kam karo|dheere karo)" to "volume down",
         "(\\d+) baje (?:ka )?alarm (?:lagao|laga do|set karo)" to "set an alarm for $1",
-        "(?:kitne baje hai|time kya hua|time kya hai)" to "what time is it",
+        "(?:kitne baje hai|kitne baje|time kya hua|time kya hai|kya time hua|kya time hai|time batao)" to "what time is it",
+        "(?:aaj (?:ki )?date kya hai|date kya hai|aaj kya date hai|aaj kaun sa din hai)" to "what's the date",
+        "(?:battery kitni hai|kitni battery hai|battery kitna hai)" to "how much battery",
         "screenshot (?:lo|le lo|lelo)" to "take a screenshot",
     ).map { (p, r) -> Regex("^$p$", RegexOption.IGNORE_CASE) to r }
 
     fun normalise(raw: String): String {
-        var c = raw.trim().replace(fillers, " ").replace(Regex("\\s+"), " ").trim().trim(',', '.', '!')
-        c = c.replace(wake, "").trim()
+        var c = raw.trim().replace(Regex("[\u2019\u2018`]"), "'")
+        c = c.replace(wake, "").trim().trim(',', '.', '!', ' ')
+        c = c.replace(fillers, " ").replace(Regex("\\s+"), " ").trim().trim(',', '.', '!', ' ')
+        for ((re, rep) in slips) c = c.replace(re, rep)
+        repeat(2) { c = c.replace(wantTo, "").trim() }
         for ((re, rep) in hinglish) {
             if (re.matches(c)) { c = re.replace(c, rep); break }
         }
-        // Speech-to-text slips
-        c = c.replace(Regex("\\bwhat's app\\b|\\bwhats app\\b|\\bwatsapp\\b", RegexOption.IGNORE_CASE), "WhatsApp")
-            .replace(Regex("\\byou tube\\b", RegexOption.IGNORE_CASE), "YouTube")
-            .replace(Regex("\\bflash light\\b", RegexOption.IGNORE_CASE), "flashlight")
-        return c.trim()
+        return c.replace(Regex("\\s+"), " ").trim().trim(',', ' ')
     }
 
     // Spoken numbers for timers and alarms
@@ -95,7 +143,8 @@ object Lang {
             ampm == "pm" && h < 12 -> h += 12
             ampm == "am" && h == 12 -> h = 0
             ampm.isEmpty() && h in 1..11 && Regex("\\b(?:evening|tonight|night)\\b").containsMatchIn(t) -> h += 12
-            ampm.isEmpty() && h in 1..11 && h <= nowHour && !Regex("\\bmorning\\b").containsMatchIn(t) -> h += 12
+            ampm.isEmpty() && h in 1..11 && Regex("\\b(?:morning|wake me|wake up)\\b").containsMatchIn(t) -> {}
+            ampm.isEmpty() && h in 1..11 && h <= nowHour -> h += 12
         }
         return h.coerceIn(0, 23) to min
     }

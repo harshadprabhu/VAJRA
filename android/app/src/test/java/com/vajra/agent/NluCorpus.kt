@@ -1,0 +1,474 @@
+package com.vajra.agent
+
+/**
+ * How real people talk to Vajra, and what Vajra must understand.
+ * Each line: where the phone is ("home" or the app on screen) | what was said | what must happen.
+ * "what must happen" is matched against Router.plan(); several checks can be joined with " && ",
+ * and a check starting with "!" must NOT appear. Runs in CI (NluTest) and on a computer.
+ */
+object NluCorpus {
+
+    val CASES = """
+# ---------- opening apps ----------
+home | open whatsapp | intent:open(explicit_app=true, name=WhatsApp)
+home | whatsapp kholo | intent:open(explicit_app=true, name=WhatsApp)
+home | WhatsApp kholo na | intent:open(explicit_app=true, name=WhatsApp)
+home | hey vajra open youtube | intent:open(explicit_app=true, name=youtube)
+home | Vajra, open YouTube. | intent:open(explicit_app=true, name=youtube)
+home | can you open instagram please | intent:open(explicit_app=true, name=instagram)
+home | open insta | name=Instagram
+home | umm open whatsapp | name=WhatsApp
+home | bro just open youtube quickly | name=youtube
+home | opn whatsapp | name=WhatsApp
+home | open whats app | name=WhatsApp
+home | open watsapp | name=WhatsApp
+home | open you tube | name=YouTube
+home | yt kholo | name=YouTube
+home | i want to open whatsapp | name=WhatsApp
+home | i wanna open spotify | name=spotify
+home | let's open chrome | name=chrome
+home | take me to whatsapp | intent:open && name=WhatsApp && !navigate
+home | go to youtube | intent:open && !navigate
+home | switch to instagram | intent:open
+home | whatsapp | intent:open(explicit_app=true, name=WhatsApp)
+home | youtube | intent:open
+home | camera | intent:open && name=Camera
+home | gpay | intent:open
+home | open marketwolf | intent:open && name=marketwolf
+home | open krt app | intent:open(explicit_app=true, name=krt)
+home | open the settings app | explicit_app=true && name=Settings
+home | open play store | name=Play Store
+home | launch spotify | explicit_app=true
+home | start camera | intent:open && name=Camera
+home | can you please open gallery for me | intent:open && name=gallery
+home | show me my photos | name=Gallery
+home | open camera folder in gallery | name=gallery && name=camera folder
+home | open chrome and go to google.com | name=chrome && intent:url(url=google.com)
+home | open amazon.in | intent:url(url=amazon.in)
+home | marketwolf | intent:open && name=marketwolf
+home | krt | maybe:app?
+
+# ---------- opening things inside an app ----------
+Gallery | open camera | intent:open(explicit_app=false, name=Camera)
+Gallery | open camera folder | intent:open(explicit_app=false, name=camera folder)
+Gallery | show screenshots | intent:open(explicit_app=false
+WhatsApp | open andy chat | intent:open(explicit_app=false, name=andy)
+WhatsApp | open chat with andy | name=andy && !chat with
+WhatsApp | open andy's chat | name=andy
+YouTube | open shorts | intent:open(explicit_app=false, name=shorts)
+YouTube | open whatsapp | intent:open(explicit_app=true, name=WhatsApp)
+YouTube | open library | intent:open(explicit_app=false, name=library)
+MarketWolf | open portfolio | intent:open(explicit_app=false, name=portfolio)
+
+# ---------- closing ----------
+YouTube | close this | intent:close_app
+YouTube | close youtube | intent:close_app(app=youtube)
+YouTube | close the app | intent:close_app && !app=
+YouTube | exit | intent:close_app
+YouTube | kill this app | intent:close_app
+YouTube | band karo | intent:close_app
+YouTube | youtube band karo | intent:close_app(app=youtube)
+Gallery | close gallery | intent:close_app(app=gallery)
+home | close all apps | intent:close_all
+home | clear recent apps | intent:close_all
+home | clear all | intent:close_all
+home | close everything | intent:close_all
+
+# ---------- navigation ----------
+YouTube | go back | intent:back
+YouTube | back | intent:back
+YouTube | peeche jao | intent:back
+YouTube | go home | intent:home
+home | home screen | intent:home
+YouTube | scroll down | intent:scroll(direction=down)
+YouTube | scroll down a bit | direction=down
+YouTube | swipe up | direction=up
+YouTube | go to top | direction=up
+Gallery | next photo | direction=next
+Gallery | previous photo | direction=previous
+Gallery | swipe left | direction=next
+home | open recent apps | intent:recents
+home | open notifications | intent:notifications
+home | take a screenshot | intent:screenshot
+home | screenshot lo | intent:screenshot
+home | lock the phone | intent:lock
+YouTube | go back and scroll down | intent:back && intent:scroll(direction=down)
+
+# ---------- torch ----------
+home | turn on torch | torch(on=true)
+home | torch on | torch(on=true)
+home | on torch | torch(on=true)
+home | switch on the flashlight | torch(on=true)
+home | flashlight on karo | torch(on=true)
+home | torch band karo | torch(on=false)
+home | turn the torch off | torch(on=false)
+home | lights on | torch(on=true)
+home | flash light off | torch(on=false)
+
+# ---------- settings toggles ----------
+home | turn on wifi | setting(thing=wifi, want=on)
+home | wifi on | setting(thing=wifi, want=on)
+home | wi fi off | setting(thing=wifi, want=off)
+home | wifi chalu karo | setting(thing=wifi, want=on)
+home | bluetooth band karo | setting(thing=bluetooth, want=off)
+home | switch on bluetooth | setting(thing=bluetooth, want=on)
+home | turn bluetooth off | setting(thing=bluetooth, want=off)
+home | turn on hotspot | setting(thing=hotspot, want=on)
+home | enable dark mode | setting(thing=dark mode, want=on)
+home | turn on airplane mode | setting(thing=airplane mode, want=on)
+home | turn on location | setting(thing=location, want=on)
+home | open wifi settings | setting(thing=wifi, want=)
+home | open settings | settings_home
+home | settings | settings_home
+home | restart phone | power_menu
+home | switch off my phone | power_menu
+
+# ---------- brightness ----------
+home | increase brightness | brightness(step=up)
+home | brightness up | brightness(step=up)
+home | make the screen brighter | brightness(step=up)
+home | reduce brightness | brightness(step=down)
+home | brightness kam karo | brightness(step=down)
+home | set brightness to 50 | brightness(pct=50)
+home | brightness 30% | brightness(pct=30)
+home | full brightness | brightness(pct=100)
+
+# ---------- volume and sound ----------
+home | volume up | volume_up
+home | increase the volume | volume_up
+home | make it louder | volume_up
+home | louder | volume_up
+home | awaaz badhao | volume_up
+home | volume down | volume_down
+home | lower the volume | volume_down
+home | reduce volume | volume_down
+home | too loud | volume_down
+home | volume 50 | volume_set(pct=50)
+home | set volume to 30 percent | volume_set(pct=30)
+home | full volume | volume_max
+home | mute | mute
+home | silent mode | ringer(mode=silent)
+home | put phone on vibrate | ringer(mode=vibrate)
+home | silent mode on karo | ringer(mode=silent) || setting
+
+# ---------- time, date, battery, maths ----------
+home | what time is it | everyday:time
+home | whats the time | everyday:time
+home | ok vajra whats the time | everyday:time
+home | time kya hua | everyday:time
+home | kitne baje hai | everyday:time
+home | can you tell me the time | everyday:time
+home | time | everyday:time
+home | what's the date today | everyday:date
+home | aaj ki date kya hai | everyday:date
+home | battery | everyday:battery
+home | how much battery is left | everyday:battery
+home | battery kitni hai | everyday:battery
+home | what is 15% of 2340 | calc(value=351)
+home | 234 times 12 | calc(value=2,808)
+home | what's 25 plus 17 | calc(value=42)
+home | whats 2+2 | calc(value=4)
+home | what is 100 divided by 4 | calc(value=25)
+home | how much is 12 x 12 | calc(value=144)
+
+# ---------- alarms, timers, reminders ----------
+home | set an alarm for 7 am | alarm(hour=7, minute=0
+home | wake me up at 6:30 | alarm(hour=6, minute=30
+home | wake me at 7 | alarm(hour=7, minute=0
+home | set alarm 6 am | alarm(hour=6, minute=0
+home | alarm for 7 in the morning | alarm(hour=7, minute=0
+home | 7 baje ka alarm lagao | everyday:alarm
+home | 6 baje utha dena | alarm(hour=6, minute=0
+home | set alarm for 9 pm | alarm(hour=21, minute=0
+home | set an alarm | everyday:ask
+home | cancel my alarm | alarms_show(cancel=true)
+home | show my alarms | everyday:alarms_show
+home | set a timer for 10 minutes | timer(seconds=600
+home | 10 minute timer | timer(seconds=600
+home | timer for 5 mins | timer(seconds=300
+home | set timer 30 sec | timer(seconds=30
+home | one hour timer | timer(seconds=3600
+home | half an hour timer | timer(seconds=1800
+home | remind me in 20 minutes to check the oven | timer(seconds=1200, label=check the oven)
+home | remind me in 1 hour to drink water | timer(seconds=3600, label=drink water)
+home | remind me to drink water in 30 minutes | timer(seconds=1800, label=drink water)
+home | remind me at 6 pm to call mom | alarm(hour=18, minute=0, label=call mom)
+home | remind me to call mom at 6 pm | alarm(hour=18, minute=0, label=call mom)
+home | remind me tomorrow to pay rent | calendar_add(title=Reminder: pay rent
+home | remind me to pay rent tomorrow at 9 am | calendar_add(title=Reminder: pay rent
+home | remind me to drink water | everyday:ask
+home | remind andy to bring the charger | skill:message(name=andy
+
+# ---------- calls ----------
+home | call mom | call(who=mom, video=false, whatsapp=false)
+home | mummy ko call karo | call(who=mummy
+home | call papa | call(who=papa
+home | call 9820012345 | call(who=9820012345
+home | call mom on speaker | call(who=mom,
+home | ring andy | call(who=andy
+home | call andy on whatsapp | call(who=andy, video=false, whatsapp=true)
+home | whatsapp call andy | call(who=andy, video=false, whatsapp=true)
+home | video call andy | call(who=andy, video=true, whatsapp=true)
+home | andy ko video call karo | call(who=andy, video=true
+home | give mom a call | call(who=mom
+WhatsApp | call him | inapp:tap && call
+WhatsApp | video call her | inapp:tap && video call
+
+# ---------- messages ----------
+home | message andy on whatsapp if he is up for dinner at 8 pm | message(name=andy, channel=whatsapp, what=if he is up for dinner at 8 pm)
+home | whatsapp andy that i will be late | message(name=andy, channel=whatsapp, what=i will be late)
+home | tell mom i'm on my way | message(name=mom, channel=whatsapp, what=i'm on my way
+home | text riya saying call me | message(name=riya
+home | send a message to harshad prabhu about the meeting | message(name=harshad prabhu
+home | andy ko message karo ki dinner pe chal | message(name=andy, channel=whatsapp, what=dinner pe chal
+home | send hi to andy | message(name=andy, channel=whatsapp, what=hi)
+home | say good night to mom | message(name=mom, channel=whatsapp, what=good night)
+home | send andy a message saying hi | message(name=andy, channel=whatsapp, what=hi)
+home | reply to andy ok | message(name=andy, channel=whatsapp, what=ok)
+home | message mom | message(name=mom
+home | text andy | message(name=andy
+home | message mom hi | message(name=mom, channel=whatsapp, what=hi
+home | ask andy if he is free | message(name=andy, channel=whatsapp, what=if he is free)
+home | tell riya to call me | message(name=riya
+home | ping andy on whatsapp | message(name=andy
+home | send whatsapp to andy hello | message(name=andy, channel=whatsapp, what=hello
+home | sms mom that i reached | message(name=mom, channel=sms
+home | message harshad prabhu | message(name=harshad && name2=harshad prabhu
+home | send my last photo to andy | share_photo(who=andy && !skill:message
+home | share my latest screenshot with riya | share_photo(who=riya, screenshot=true)
+home | open whatsapp and message andy hi | intent:open && skill:message(name=andy
+
+# ---------- messaging inside a chat ----------
+WhatsApp | send hi | inapp:type_send(text=hi)
+WhatsApp | reply ok | inapp:type_send(text=ok)
+WhatsApp | type hi and send | inapp:type_send(text=hi)
+WhatsApp | type hello | inapp:type(text=hello
+WhatsApp | search andy | inapp:app_search(q=andy)
+
+# ---------- music and video ----------
+home | play arijit singh | play_media(what=arijit singh, where=youtube)
+home | play shape of you on spotify | play_media(what=shape of you, where=spotify)
+home | play lofi on youtube | play_media(what=lofi, where=youtube)
+home | play some music | media_key(key=play)
+home | play music | media_key(key=play)
+home | gaana bajao | media_key(key=play)
+home | play kesariya on jiosaavn | open_and_play(app=jiosaavn, q=kesariya)
+home | youtube pe lofi bajao | play_media(what=lofi, where=youtube)
+home | pause | media_key(key=pause)
+home | pause the music | media_key(key=pause)
+home | gaana band karo | media_key(key=pause)
+home | resume | media_key(key=play)
+home | next song | media_key(key=next)
+home | skip | media_key(key=next)
+home | previous song | media_key(key=previous)
+home | play 2048 on chrome | !play_media
+home | play chess online | !play_media
+YouTube | play any video | inapp:play_first
+YouTube | play the first video | inapp:play_first || inapp:play_nth(n=0)
+YouTube | play a video | inapp:play_first
+YouTube | play something | inapp:play_first
+YouTube | play the second video | inapp:play_nth(n=1)
+YouTube | open the third result | inapp:play_nth(n=2)
+YouTube | play arijit singh | inapp:play_search(q=arijit singh)
+YouTube | search for lofi music | inapp:app_search(q=lofi music)
+YouTube | search lofi | inapp:app_search(q=lofi)
+YouTube | like this video | inapp:tap && like
+YouTube | like the video | inapp:tap && like
+YouTube | subscribe | inapp:tap && subscribe
+YouTube | skip ad | inapp:tap && skip ad
+YouTube | skip the ad | inapp:tap && skip ad
+YouTube | full screen | inapp:tap && full screen
+YouTube | share this video | inapp:tap && share
+YouTube | next video | media_key(key=next)
+YouTube | pause the video | media_key(key=pause)
+YouTube | tap on subscribe | inapp:tap(names=subscribe
+home | open youtube and play any video | intent:open && inapp:play_first
+home | open youtube and search for lofi | intent:open && inapp:app_search(q=lofi)
+home | open spotify and play arijit singh | intent:open && inapp:play_search(q=arijit singh)
+
+# ---------- logging in and forms ----------
+MarketWolf | login | inapp:login
+MarketWolf | log in | inapp:login
+MarketWolf | tap login | inapp:tap && login
+MarketWolf | click on login button | inapp:tap && login
+MarketWolf | enter my email harshad@gmail.com | inapp:fill(field=email, hint=e-?mail, value=harshad@gmail.com)
+MarketWolf | enter my mobile number 9820012345 | inapp:fill(field=mobile number
+MarketWolf | my number is 9820012345 | inapp:fill(field=number
+MarketWolf | my email is harshad@gmail.com | inapp:fill(field=email
+MarketWolf | type my password | inapp:secret_field(code=false)
+MarketWolf | enter password | inapp:secret_field(code=false)
+MarketWolf | enter the otp | inapp:secret_field(code=true)
+MarketWolf | continue | inapp:button && continue
+MarketWolf | tap continue | inapp:tap && continue
+MarketWolf | press next | inapp:tap && next
+MarketWolf | submit | inapp:button && submit
+MarketWolf | get otp | inapp:button && get otp
+MarketWolf | accept | inapp:button && accept
+MarketWolf | skip | inapp:button && skip
+MarketWolf | ok | inapp:button && ok
+MarketWolf | yes | inapp:button && yes
+MarketWolf | no | inapp:button && no
+MarketWolf | cancel | inapp:button && cancel
+MarketWolf | not now | inapp:button && not now
+MarketWolf | search reliance | inapp:app_search(q=reliance)
+MarketWolf | add to watchlist | maybe:app?/button?add to watchlist
+MarketWolf | buy reliance | model:
+
+# ---------- camera ----------
+home | take a photo | camera(mode=photo)
+home | click a pic | camera(mode=photo)
+home | take a picture | camera(mode=photo)
+home | photo khicho | camera(mode=photo)
+home | take a selfie | camera(mode=selfie)
+home | selfie lo | camera(mode=selfie)
+home | record a video | camera(mode=video)
+home | scan qr code | camera(mode=qr)
+home | open camera and take a photo | intent:open && camera(mode=photo)
+Camera | take photo | camera(mode=photo)
+Camera | click | inapp:shutter(video=false)
+Camera | capture | inapp:shutter(video=false)
+Camera | stop recording | inapp:shutter(video=true)
+Camera | switch camera | inapp:tap && switch camera
+Camera | front camera | inapp:tap && switch camera
+Gallery | open the first photo | inapp:play_nth(n=0)
+Gallery | share this | inapp:tap && share
+
+# ---------- maps ----------
+home | navigate to office | navigate(place=office)
+home | take me home | navigate(place=home)
+home | directions to andheri station | navigate(place=andheri station)
+home | go to office | navigate(place=office)
+home | petrol pump near me | nearby(what=petrol pump)
+home | find the nearest atm | nearby(what=atm)
+home | where am i | where_am_i
+home | how far is pune | route(place=pune)
+
+# ---------- searching ----------
+home | search for iphone 16 on amazon | site_search(site=amazon, q=iphone 16)
+home | search biryani on zomato | open_and_search(app=zomato, q=biryani)
+home | search reliance in marketwolf | open_and_search(app=marketwolf, q=reliance)
+home | search for lofi on youtube | site_search(site=youtube, q=lofi)
+home | youtube pe lofi search karo | site_search(site=youtube, q=lofi)
+home | google who is the pm of india | web_search(q=who is the pm of india)
+home | search for weather in mumbai | app_or_web_search(app=mumbai, q=weather, full=weather in mumbai)
+home | what's the weather | everyday:weather
+home | will it rain today | everyday:weather
+home | install swiggy app | install(q=swiggy)
+home | install swiggy | install(q=swiggy)
+home | download zomato | install(q=zomato)
+home | download this file | !install
+home | translate good morning to hindi | translate_text(text=good morning, lang=hindi)
+
+# ---------- questions ----------
+home | who is the prime minister of india | question
+home | what does emi mean | question
+home | how many grams in a cup | question
+
+# ---------- lists, notes, notifications, screen ----------
+home | add milk and eggs to shopping list | list_add(list=shopping, items=milk|eggs)
+home | add bread to my grocery list | list_add(list=grocery, items=bread)
+home | what's on my shopping list | list_show(list=shopping)
+home | note that the wifi password is on the fridge | note_add(text=the wifi password is on the fridge)
+home | read my notes | notes_show
+home | read my notifications | everyday:notifications
+home | any new messages | everyday:notifications
+home | what did andy say | notifications(who=andy)
+home | read this | screen(mode=read)
+home | summarise this page | screen(mode=summarise)
+home | what's on my screen | screen(mode=summarise)
+home | what is this | skill:lens
+home | google lens this | skill:lens
+home | make a digital copy of this diagram | skill:diagram
+
+# ---------- calendar and email ----------
+home | what's on my calendar today | calendar_read(day=today)
+home | do i have any meetings tomorrow | calendar_read(day=tomorrow)
+home | add a meeting with andy tomorrow at 5 pm | calendar_add(title=Meeting with andy)
+home | email riya about the report | email(who=riya, topic=the report)
+
+# ---------- second round (found by blind testing) ----------
+home | yo vajra open up whatsapp | intent:open(explicit_app=true, name=WhatsApp)
+home | whatsapp open kar | intent:open && name=WhatsApp && !message
+home | youtube open please | intent:open && name=youtube
+home | check my email | name=Gmail
+home | check my mails | name=Gmail
+home | play some old hindi songs | play_media(what=old hindi
+home | play the next one | media_key(key=next)
+home | play next | media_key(key=next)
+home | volume full | volume_max
+home | increase volume to max | volume_max
+home | screen brightness low | brightness(step=down)
+home | how much charge is left | everyday:battery
+home | is my phone charging | everyday:battery
+home | wake me up in 30 minutes | timer(seconds=1800
+home | alarm in 10 minutes | timer(seconds=600
+home | stop the timer | timers_show
+home | call my wife | call(who=wife
+home | call mom on whatsapp video | call(who=mom, video=true, whatsapp=true)
+home | wish riya happy birthday | message(name=riya, channel=whatsapp, what=happy birthday
+home | read whatsapp messages | notifications(app=whatsapp)
+home | clear notifications | intent:clear_notifications
+home | how to go to bandra | navigate(place=bandra)
+home | nearest petrol pump | nearby(what=petrol pump)
+home | how's the weather | everyday:weather
+home | take screenshot and send to andy | intent:screenshot && share_photo(who=andy, screenshot=true)
+home | take a photo and send it to mom | camera(mode=photo) && share_photo(who=mom, screenshot=false)
+home | screenshot | intent:screenshot
+home | turn off screen | intent:lock
+home | go back twice | intent:back  ||  intent:back
+home | go to home screen | intent:home && !navigate
+home | set alarm for 7 and turn on silent mode | everyday:alarm && ringer(mode=silent)
+home | message andy hi and call mom | message(name=andy && call(who=mom
+home | tell andy to buy milk and eggs | message(name=andy, channel=whatsapp, what=buy milk and eggs)
+home | turn on wifi and open youtube | setting(thing=wifi, want=on) && intent:open
+home | open settings and turn on bluetooth | settings_home && setting(thing=bluetooth, want=on)
+home | open camera and take a selfie | intent:open && camera(mode=selfie)
+WhatsApp | call mom | call(who=mom, video=false, whatsapp=true)
+home | open whatsapp and call mom | intent:open && call(who=mom, video=false, whatsapp=true)
+
+# ---------- third round: inside shopping / social / browser apps ----------
+YouTube | play the video | inapp:play_first
+Spotify | play the video | inapp:play_first
+YouTube | pause it | media_key(key=pause)
+YouTube | mute it | everyday:mute
+YouTube | like it | inapp:tap && like
+Instagram | follow him | inapp:tap && follow
+Instagram | next reel | direction=next
+Instagram | open reels | intent:open(explicit_app=false, name=reels)
+Chrome | close this tab | inapp:tap && close tab && !close_app
+Chrome | refresh | inapp:tap && refresh
+Chrome | reload the page | inapp:tap && refresh
+Chrome | go to amazon.in | intent:url(url=amazon.in)
+Chrome | copy the link | button?copy the link
+Amazon | search red shoes under 1000 | inapp:app_search(q=red shoes under 1000)
+Amazon | add to cart | button?add to cart
+Amazon | buy now | model: buy now && !button?
+Amazon | show my orders | intent:open(explicit_app=false, name=orders)
+YouTube | go to settings | intent:open(explicit_app=false, name=Settings)
+YouTube | scroll down and play the third video | intent:scroll(direction=down) && inapp:play_nth(n=2)
+""".trimIndent()
+
+    data class Case(val where: String, val said: String, val expect: String)
+
+    val cases: List<Case> = CASES.lines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .map { line ->
+            val p = line.split(" | ", limit = 3)
+            require(p.size == 3) { "Bad corpus line: $line" }
+            Case(p[0].trim(), p[1].trim(), p[2].trim())
+        }
+
+    /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
+    fun failures(): List<String> = cases.mapNotNull { c ->
+        val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
+        val plan = Router.plan(c.said, ctx).joinToString("  ||  ")
+        val ok = c.expect.split(" && ").all { check ->
+            // "a || b": either is fine
+            check.split(" || ").any { alt ->
+                if (alt.startsWith("!")) !plan.contains(alt.drop(1), ignoreCase = true) else plan.contains(alt, ignoreCase = true)
+            }
+        }
+        if (ok) null else "[${c.where}] \"${c.said}\"\n      expected: ${c.expect}\n      got:      $plan"
+    }
+}

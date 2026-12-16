@@ -10,11 +10,23 @@ import org.json.JSONObject
 object Intents {
 
     /** Splits "open gallery and then show the first photo" into clauses. */
-    fun clauses(command: String): List<String> =
-        command.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and|after that)\\b\\s*", RegexOption.IGNORE_CASE))
+    fun clauses(command: String): List<String> {
+        val parts = command.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and|after that|aur|phir)\\b\\s*", RegexOption.IGNORE_CASE))
             .map { it.trim().trim('.', '!', '?', ',') }
             .filter { it.isNotEmpty() }
             .flatMap { splitOpenIn(it) }
+            .toMutableList()
+        // "take a screenshot and send it to andy" -> the second part sends THAT screenshot / photo.
+        for (i in 1 until parts.size) {
+            val prev = parts[i - 1].lowercase()
+            val m = Regex("^(?:send|share|forward|whatsapp)(?: it| this| that)? (?:to|with) (.+)$", RegexOption.IGNORE_CASE).matchEntire(parts[i]) ?: continue
+            when {
+                Regex("screen ?shot").containsMatchIn(prev) -> parts[i] = "send my latest screenshot to ${m.groupValues[1]}"
+                Regex("\\b(?:photo|picture|selfie|pic)\\b").containsMatchIn(prev) -> parts[i] = "send my latest photo to ${m.groupValues[1]}"
+            }
+        }
+        return parts
+    }
 
     /** "open camera folder in gallery" -> "open gallery app", "open camera folder". */
     private fun splitOpenIn(clause: String): List<String> {
@@ -51,23 +63,54 @@ object Intents {
             return act("recents")
         if (Regex("^(?:show|open|pull down)(?: the| my)? notifications?(?: panel)?$").matches(c))
             return act("notifications")
-        if (Regex("^(?:take|capture|grab)(?: a)? screen ?shot$").matches(c))
+        if (Regex("^(?:take|capture|grab)?(?: a)? ?screen ?shot$").matches(c))
             return act("screenshot")
-        if (Regex("^lock(?: the)?(?: phone| screen| device)?$").matches(c))
+        if (Regex("^lock(?: the| my)?(?: phone| screen| device| mobile)?$|^(?:turn|switch) off(?: the)? (?:screen|display)$|^screen off$").matches(c))
             return act("lock")
+
+        // Close everything: "close all apps", "clear recents"
+        if (Regex("^(?:close|clear|kill) everything$").matches(c)) return act("close_all")
+        if (Regex("^(?:clear|dismiss|remove)(?: all)?(?: my| the)? notifications?$").matches(c)) return act("clear_notifications")
+        // Email: "check my mail", "open inbox"
+        if (Regex("^(?:check|read|show|open|see)(?: my| the)? (?:e-?mails?|mails?|inbox|gmail)$").matches(c))
+            return act("open", "name" to "Gmail", "explicit_app" to true, "spoken" to "gmail")
+        // "youtube open", "whatsapp open please"
+        Regex("^(.+?) (?:open|kholo|start|launch)$").matchEntire(c)?.let {
+            val n = it.groupValues[1].replace(Regex("^(?:the|my) "), "")
+            if (n.split(" ").size <= 3) return act("open", "name" to (APP_ALIASES[n] ?: n), "explicit_app" to (n in KNOWN_APPS && n !in IN_APP_TOO), "spoken" to n)
+        }
+        if (Regex("^(?:close|clear|kill|remove|swipe away|exit)(?: all| every)(?: the)?(?: open| running| recent| background)?(?: apps?| tabs?| windows?)?$|^clear(?: all)?(?: the)? recents?(?: apps)?$|^clear (?:all )?(?:background|running) apps$").matches(c))
+            return act("close_all")
+
+        // A web address: "open amazon.in", "go to google.com"
+        Regex("^(?:open|go to|visit|load|browse|show)(?: the)?(?: website| site| page)? ((?:https?://)?[\\w-]+(?:\\.[\\w-]+)*\\.(?:com|in|org|net|co|io|ai|gov|edu|me|app|dev|info)(?:\\.[a-z]{2})?(?:/\\S*)?)$").matchEntire(c)?.let {
+            return act("url", "url" to it.groupValues[1])
+        }
+
+        // A browser tab is closed inside the browser, not by closing the app.
+        if (Regex("^(?:close|shut)(?: this| the| that| current)? tab$").matches(c)) return null
 
         // Close the current app: "close this", "close gallery", "exit", "quit the app"
         Regex("^(?:close|exit|quit|kill|shut)(?: down)?(?: the| this| that)?(?: (.+?))?$").matchEntire(c)?.let { m ->
             val what = m.groupValues[1].trim()
                 .removeSuffix(" app").removeSuffix(" application").removeSuffix(" window").trim()
-            val generic = what.isEmpty() || what in setOf("app", "application", "window", "it", "screen", "this", "page")
+            val generic = what.isEmpty() || what in setOf("app", "application", "window", "it", "screen", "this", "page", "current app", "this one")
             return if (generic) act("close_app") else act("close_app", "app" to what)
         }
 
-        // Scrolling
-        Regex("^(?:scroll|swipe|go|move)(?: the page)? (up|down)(?: a bit| a little| more)?$").matchEntire(c)?.let {
-            return act("scroll", "direction" to it.groupValues[1])
+        // Scrolling, and swiping sideways ("next photo", "swipe left")
+        Regex("^(?:scroll|swipe|go|move)(?: the page| the screen)? (up|down|left|right)(?: a bit| a little| more| again)?$").matchEntire(c)?.let {
+            // Swiping left shows the NEXT item; scrolling left/right means the same as the finger.
+            val d = it.groupValues[1]
+            return act("scroll", "direction" to when {
+                c.startsWith("swipe") && d == "left" -> "next"
+                c.startsWith("swipe") && d == "right" -> "previous"
+                d == "left" -> "previous"; d == "right" -> "next"; else -> d
+            })
         }
+        if (Regex("^(?:next|go to (?:the )?next) (?:photo|picture|image|pic|page|slide|story|reel|card|one)$").matches(c)) return act("scroll", "direction" to "next")
+        if (Regex("^(?:previous|prev|last|go to (?:the )?previous) (?:photo|picture|image|pic|page|slide|story|card|one)$").matches(c)) return act("scroll", "direction" to "previous")
+        if (Regex("^(?:scroll|keep scrolling|scroll more|more|show more|load more)$").matches(c)) return act("scroll", "direction" to "down")
         if (Regex("^(?:scroll |go )?(?:to )?(?:the )?bottom$").matches(c)) return act("scroll", "direction" to "down")
         if (Regex("^(?:scroll |go )?(?:to )?(?:the )?top$").matches(c)) return act("scroll", "direction" to "up")
 
@@ -78,8 +121,13 @@ object Intents {
 
         // "open X": an app from the home screen, or something inside the current app.
         // Saying "app" ("open camera app") always means the app.
-        Regex("^(?:open|launch|start|run|go to|show me|show)(?: the| my)? (.+?)$").matchEntire(c)?.let {
+        Regex("^(?:open|launch|start|run|go to|show me|show|switch to|take me to|bring up|pull up)(?: the| my)? (.+?)$").matchEntire(c)?.let {
             var name = it.groupValues[1].trim()
+                // "open chat with Andy", "open Andy's chat", "open the chat of Andy" -> "Andy"
+                .replace(Regex("^(?:the )?(?:chat|conversation|messages?) (?:with|of|from) "), "")
+                .replace(Regex("'s (?:chat|conversation|messages)$"), "")
+                .replace(Regex("(?<=\\w) (?:chat|conversation)$"), "")
+                .trim()
             val explicit = Regex("\\s(?:app|application)$").containsMatchIn(name) ||
                 Regex("^(?:launch|start|run)\\b").containsMatchIn(c)
             name = name.replace(Regex("\\s(?:app|application)$"), "").trim()
@@ -87,9 +135,36 @@ object Intents {
             if (name.split(" ").size > 4 ||
                 Regex("\\b(?:first|second|third|last|latest|recent one|newest|oldest|that|this|it)\\b").containsMatchIn(name)
             ) return null
-            return act("open", "name" to (APP_ALIASES[name] ?: name), "explicit_app" to explicit, "spoken" to name)
+            return act("open", "name" to (APP_ALIASES[name] ?: name), "explicit_app" to (explicit || (name in KNOWN_APPS && name !in IN_APP_TOO)), "spoken" to name)
         }
+        // Just an app's name: "whatsapp", "youtube app"
+        val bare = c.replace(Regex("\\s(?:app|application)$"), "")
+        if (bare in KNOWN_APPS || (bare in APP_ALIASES && c.endsWith("app")))
+            return act("open", "name" to (APP_ALIASES[bare] ?: bare), "explicit_app" to true, "spoken" to bare)
         return null
+    }
+
+    /** App names that are also things inside apps ("open camera" in Gallery = the Camera album). */
+    private val IN_APP_TOO = setOf("camera", "photos", "settings", "files", "my files", "messages", "notes", "contacts",
+        "calendar", "clock", "phone", "gallery", "maps", "x", "meet", "drive", "keep", "google")
+
+    /** Apps people name all the time; saying one of these always means the app itself. */
+    val KNOWN_APPS = setOf(
+        "whatsapp", "youtube", "instagram", "insta", "facebook", "chrome", "gmail", "camera", "spotify",
+        "telegram", "snapchat", "twitter", "x", "linkedin", "netflix", "hotstar", "jiohotstar", "prime video",
+        "amazon", "flipkart", "myntra", "meesho", "swiggy", "zomato", "blinkit", "zepto", "uber", "ola", "rapido",
+        "paytm", "phonepe", "gpay", "google pay", "bhim", "cred", "zerodha", "kite", "groww", "upstox",
+        "calculator", "clock", "calendar", "contacts", "dialer", "play store", "google maps", "maps",
+        "jiosaavn", "saavn", "gaana", "wynk", "youtube music", "yt music", "truecaller", "irctc", "makemytrip",
+        "google", "gemini", "chatgpt", "claude", "teams", "outlook", "zoom", "google meet", "meet", "slack",
+        "notes", "samsung notes", "keep", "google keep", "drive", "google drive", "photos", "google photos", "files",
+        "my files", "settings", "gallery", "messages", "phone", "marketwolf", "galaxy store", "bixby", "yt",
+    )
+
+    /** Short readable form for logs and tests: open(name=Gallery, app) */
+    fun describe(a: JSONObject): String {
+        val keys = a.keys().asSequence().filter { it != "type" && it != "spoken" }.toList().sorted()
+        return a.optString("type") + if (keys.isEmpty()) "" else keys.joinToString(", ", "(", ")") { "$it=${a.opt(it)}" }
     }
 
     /** Common spoken names mapped to the label Android shows. */

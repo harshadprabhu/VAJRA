@@ -103,10 +103,14 @@ class Agent private constructor(private val context: Context) {
         val doneSteps = ArrayList<String>()
 
         // 0) Built-in skills on the whole command (messages and lists may contain "and").
-        skills.tryRun(service, fullCommand)?.let { return it }
-        // Inside an app, "play any video" / "search for X" / "tap continue" act IN that app.
-        InApp.tryRun(service, fullCommand)?.let { return it }
-        everyday.tryRun(service, fullCommand)?.let { return it }
+        // ...unless it's clearly several commands that are each understood ("set an alarm for 7 and turn on silent mode").
+        val ctxNow = Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())
+        if (!Rules.splitIsBetter(fullCommand, ctxNow)) {
+            skills.tryRun(service, fullCommand)?.let { return it }
+            // Inside an app, "play any video" / "search for X" / "tap continue" act IN that app.
+            InApp.tryRun(service, fullCommand)?.let { return it }
+            everyday.tryRun(service, fullCommand)?.let { return it }
+        }
 
         val recipeActions = ArrayList<JSONObject>()
         // Done this exact command before? Replay the remembered steps without the AI.
@@ -142,7 +146,7 @@ class Agent private constructor(private val context: Context) {
             // An in-app action or everyday skill for this part?
             // ("open YouTube and play any video", "set an alarm for 7 and open YouTube")
             if (parts.size > 1) {
-                val r = InApp.tryRun(service, parts[instant]) ?: everyday.tryRun(service, parts[instant])
+                val r = skills.tryRun(service, parts[instant]) ?: InApp.tryRun(service, parts[instant]) ?: everyday.tryRun(service, parts[instant])
                 if (r != null) {
                     log("Step ${instant + 1} [skill]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
@@ -151,7 +155,16 @@ class Agent private constructor(private val context: Context) {
                     continue
                 }
             }
-            val action = Intents.parse(parts[instant]) ?: break
+            val action = Intents.parse(parts[instant])
+            if (action == null) {
+                // An app's name on its own, or a button's name in the app on screen.
+                val r = quickFallback(service, parts[instant]) ?: break
+                log("Step ${instant + 1} [quick]: ${parts[instant]} -> $r")
+                history.add("${instant + 1}. ${parts[instant]} -> $r")
+                instant++
+                service.waitForSettle(1500)
+                continue
+            }
             val res = try { execute(service, action, null) } catch (e: Exception) { "failed: ${e.message}" }
             log("Step ${instant + 1} [instant]: ${parts[instant]} -> $res")
             service.setStatus(parts[instant].replaceFirstChar { it.uppercase() } + "...")
@@ -306,17 +319,33 @@ class Agent private constructor(private val context: Context) {
     }
 
     /**
+     * Last instant tries before the AI: "whatsapp" (an app's name alone) opens it;
+     * "subscribe" / "add to cart" taps the button with that name on this screen.
+     * Never for risky words (pay, delete, send...): those go to the AI, which asks first.
+     */
+    private fun quickFallback(service: VajraService, clause: String): String? {
+        val c = clause.trim().lowercase().trimEnd('.', '!', '?')
+        if (RISKY_WORDS.any { c.contains(it) } || Rules.isQuestion(c)) return null
+        val words = c.split(" ").size
+        if (words <= 3) {
+            val name = c.replace(Regex("\\s(?:app|application)$"), "")
+            val hit = service.apps.findScored(name)
+            if (hit != null && hit.second >= 80) { service.apps.launch(hit.first); return "opened ${hit.first.label}" }
+        }
+        if (!service.isOnHome() && words <= 4) {
+            val label = Rules.buttonName(c) ?: return null
+            service.tapAnyLabel(listOf(label))?.let { return "tapped \"$it\"" }
+        }
+        return null
+    }
+
+    /**
      * Answers general questions ("how many grams in a cup", "what does EMI mean") with the
      * on-device model. Anything needing live facts goes to a web search instead.
      */
     private fun answerQuestion(service: VajraService, c: String): String? {
-        val q = Regex("^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|can|could|does|do|did|should|would|will|tell me|explain|define|meaning of)\\b",
-            RegexOption.IGNORE_CASE)
-        if (!q.containsMatchIn(c)) return null
-        // Questions about the screen or about doing something on the phone are actions, not trivia.
-        if (Regex("\\b(?:screen|this page|this app|my phone|open|tap|click|turn on|turn off|setting)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c)) return null
-        val live = Regex("\\b(?:today|tonight|now|current|latest|news|score|price|rate|weather|stock|share price|match|live|2026|this week|yesterday)\\b",
-            RegexOption.IGNORE_CASE).containsMatchIn(c)
+        if (!Rules.isQuestion(c)) return null
+        val live = Rules.isLiveQuestion(c)
         if (live || !LocalModel.isDownloaded(context)) {
             context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return "Here's what Google says."
@@ -358,10 +387,14 @@ class Agent private constructor(private val context: Context) {
                 service.openInApp(spoken)
             }
         }
+        // Inside an app: something on this screen first ("open camera" in Gallery = the album),
+        // otherwise an installed app with that name ("open whatsapp" while in YouTube).
         return try {
             service.openInApp(spoken)
         } catch (e: Exception) {
-            throw IllegalStateException(
+            val app = service.apps.findScored(name)
+            if (app != null && app.second >= 70) service.launch(name)
+            else throw IllegalStateException(
                 "\"$spoken\" isn't on this ${service.currentAppLabel()} screen (say \"open $spoken app\" to switch apps)"
             )
         }
@@ -404,6 +437,17 @@ class Agent private constructor(private val context: Context) {
             "scroll" -> service.scroll(id, action.optString("direction", "down"))
             "back", "home", "recents", "notifications" -> service.global(type)
             "close_app" -> service.closeApp(action.optString("app").ifBlank { null })
+            "close_all" -> service.closeAll()
+            "clear_notifications" -> {
+                service.global("notifications"); service.waitForSettle(900)
+                if (service.tapAnyLabel(listOf("clear all", "clear", "dismiss all", "clear all notifications")) != null) "cleared notifications"
+                else "failed: no Clear button"
+            }
+            "url" -> {
+                val u = action.optString("url").let { if (it.startsWith("http")) it else "https://$it" }
+                service.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "opened $u"
+            }
             "tap_xy" -> service.tapAt(action.optInt("x", -1).also { if (it < 0) error("tap_xy needs x") },
                 action.optInt("y", -1).also { if (it < 0) error("tap_xy needs y") })
             "screenshot" -> service.screenshot()
@@ -499,6 +543,8 @@ class Agent private constructor(private val context: Context) {
             "scroll" -> "scroll ${action.optString("direction", "down")}"
             "close_app" -> "close ${action.optString("app").ifBlank { "the app" }}"
             "open" -> "open ${action.optString("spoken")}"
+            "url" -> "open ${action.optString("url")}"
+            "close_all" -> "close all apps"
             else -> type
         }
     }

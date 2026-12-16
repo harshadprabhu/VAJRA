@@ -18,21 +18,23 @@ import java.net.URLEncoder
 class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     fun tryRun(service: VajraService, command: String): String? {
-        val c = command.trim().trimEnd('.', '!', '?')
-        return lens(service, c) ?: diagram(service, c) ?: message(service, c)
+        val cmd = Rules.skill(command) ?: return null
+        return when (cmd.kind) {
+            "lens" -> lens(service)
+            "diagram" -> diagram(service)
+            "message" -> {
+                // Two-word names: "message harshad prabhu" -> the contact "Harshad Prabhu", not "Harshad" + text.
+                val two = cmd["name2"].takeIf { it.isNotBlank() }?.let { n -> findContact(n)?.takeIf { it.first.lowercase().contains(n.lowercase()) } }
+                if (two != null) message(service, cmd["name2"], cmd["channel"], cmd["what2"])
+                else message(service, cmd["name"], cmd["channel"], cmd["what"])
+            }
+            else -> null
+        }
     }
 
     // ---------------- Google Lens ----------------
 
-    private val lensPattern = Regex(
-        "\\b(?:google )?lens\\b|^(?:search|look up|find)(?: for)? (?:this|the|what's on (?:the|my) screen)" +
-            "(?: (?:photo|image|picture|pic|screen|thing|product|item))?(?: on| with| using| in)? google|" +
-            "^what(?:'s| is) (?:this|that|on (?:the|my) screen)$|^identify (?:this|that)",
-        RegexOption.IGNORE_CASE
-    )
-
-    private fun lens(service: VajraService, c: String): String? {
-        if (!lensPattern.containsMatchIn(c)) return null
+    private fun lens(service: VajraService): String {
         log("Skill: Google Lens")
         val shot = capture(service, "lens.jpg", 1600) ?: return "Couldn't capture the screen (needs Android 11+)."
         val uri = shareUri(shot)
@@ -59,15 +61,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     // ---------------- Diagram -> digital copy ----------------
 
-    private val diagramPattern = Regex(
-        "digital (?:copy|version)|digiti[sz]e|redraw|re-draw|recreate|convert (?:this|the|it).*(?:diagram|chart|flow)|" +
-            "(?:diagram|flowchart|flow chart|chart|sketch|drawing).*(?:digital|editable|clean)|" +
-            "copy (?:this|the) (?:diagram|chart|flowchart)",
-        RegexOption.IGNORE_CASE
-    )
-
-    private fun diagram(service: VajraService, c: String): String? {
-        if (!diagramPattern.containsMatchIn(c)) return null
+    private fun diagram(service: VajraService): String {
         log("Skill: diagram to digital copy")
         if (!LocalModel.isDownloaded(context)) return "Download the on-device model first (Vajra settings)."
         ensureLoaded(service)
@@ -95,53 +89,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     // ---------------- Messages (WhatsApp / SMS) ----------------
 
-    private val verb =
-        "(?:(?:write|send|drop|compose|type)(?: a| an)?(?: quick| short)? (?:message|msg|text|note|whatsapp|whatsapp message|sms)" +
-            "(?: to| for)?|message|text|msg|whatsapp|ping|tell|ask|remind)"
-    private val channelWord = "(?:whatsapp|sms|text|messages?)"
-    // Words that end a name and start what to say: "...to Harshad Prabhu about the dinner tomorrow"
-    private val joiner = "(?:about|regarding|re|that|if|whether|saying|to say|to ask|asking|telling|for|to|:|,)"
-    private val withChannel = Regex(
-        "^$verb (.+?) (?:on|via|through|over|by|in) ($channelWord)\\b(?:\\s*$joiner)?\\s*(.*)$",
-        RegexOption.IGNORE_CASE
-    )
-    private val noChannel = Regex(
-        "^$verb (.+?)(?:\\s*,\\s*|\\s+)($joiner)\\s+(.+)$",
-        RegexOption.IGNORE_CASE
-    )
-    private val keepJoiner = setOf("about", "regarding", "re", "if", "whether", "asking", "to ask")
-    private val oneWordName = Regex("^$verb ([\\p{L}.']+)[,:]?\\s+(.+)$", RegexOption.IGNORE_CASE)
-
-    private fun message(service: VajraService, c: String): String? {
-        var name: String
-        var channel = "whatsapp"
-        var what: String
-        // A channel at the very end ("...at 5 on whatsapp") must not swallow the text into the name.
-        val m1 = withChannel.matchEntire(c)?.takeIf {
-            val n = it.groupValues[1]
-            n.split(" ").size <= 4 && !Regex("\\s($joiner)\\s", RegexOption.IGNORE_CASE).containsMatchIn(" $n ")
-        }
-        val m2 = if (m1 == null) noChannel.matchEntire(c) else null
-        val m3 = if (m1 == null && m2 == null) oneWordName.matchEntire(c) else null
-        when {
-            m1 != null -> { name = m1.groupValues[1]; channel = m1.groupValues[2].lowercase(); what = m1.groupValues[3] }
-            m2 != null -> {
-                name = m2.groupValues[1]
-                val j = m2.groupValues[2].lowercase()
-                what = if (j in keepJoiner) "$j ${m2.groupValues[3]}" else m2.groupValues[3]
-            }
-            m3 != null -> { name = m3.groupValues[1]; what = m3.groupValues[2] }
-            else -> return null
-        }
-        if (channel.startsWith("message") || channel == "text") channel = "sms"
-        name = name.removePrefix("to ").trim().trim(',')
-        if (name.lowercase() in NOT_NAMES || name.split(" ").size > 4) return null
-        // The text may also say the channel: "...about dinner on whatsapp"
-        Regex("\\s+(?:on|via|over) ($channelWord)$", RegexOption.IGNORE_CASE).find(what)?.let {
-            channel = if (it.groupValues[1].lowercase() == "whatsapp") "whatsapp" else "sms"
-            what = what.removeRange(it.range)
-        }
-        if (what.isBlank()) what = "say hi"
+    private fun message(service: VajraService, name: String, channel: String, what: String): String {
         log("Skill: message \"$name\" on $channel about: $what")
 
         if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
@@ -278,9 +226,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
         FileProvider.getUriForFile(context, "${context.packageName}.files", File(path))
 
     companion object {
-        private val NOT_NAMES = setOf(
-            "me", "us", "him", "her", "them", "it", "google", "vajra", "everyone", "someone", "the", "a",
-        )
+
 
         private val DIAGRAM_PROMPT = """
 You convert photos and screenshots of diagrams into Mermaid code.

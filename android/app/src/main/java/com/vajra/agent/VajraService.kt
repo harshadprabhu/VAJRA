@@ -177,7 +177,17 @@ class VajraService : AccessibilityService() {
     }
 
     fun scroll(id: Int?, direction: String): String {
-        val forward = direction.lowercase() in setOf("down", "forward", "right", "next")
+        val dir = direction.lowercase()
+        if (dir in setOf("next", "previous", "left", "right")) {
+            // Sideways: swipe the finger right-to-left for the NEXT photo / page / story.
+            val dm = resources.displayMetrics
+            val y = dm.heightPixels * 0.5f
+            val next = dir == "next" || dir == "left"
+            if (next) swipe(dm.widthPixels * 0.85f, y, dm.widthPixels * 0.15f, y)
+            else swipe(dm.widthPixels * 0.15f, y, dm.widthPixels * 0.85f, y)
+            return "swiped to the ${if (next) "next" else "previous"} one"
+        }
+        val forward = dir in setOf("down", "forward")
         if (id != null) {
             var n: AccessibilityNodeInfo? = node(id)
             val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
@@ -408,7 +418,10 @@ class VajraService : AccessibilityService() {
     }
 
     /** Taps the first video/song/post in a list (e.g. YouTube results or feed). */
-    fun tapFirstMedia(): String? {
+    fun tapFirstMedia(): String? = tapMedia(0)
+
+    /** Taps the n-th (0 = first) video/song/post on screen, top to bottom. */
+    fun tapMedia(index: Int): String? {
         val dm = resources.displayMetrics
         val topLimit = dm.heightPixels * 0.12f
         val media = Regex("\\b\\d{1,2}:\\d{2}\\b|\\bviews?\\b|\\bminutes?\\b|\\bseconds?\\b|\\bplay video\\b|\\bwatch\\b|\\bsong\\b|\\bepisode\\b|\\btrack\\b",
@@ -417,13 +430,16 @@ class VajraService : AccessibilityService() {
             val r = Rect().also { n.getBoundsInScreen(it) }
             r.top > topLimit && (n.isClickable || n.parent?.isClickable == true)
         }
-        val pick = nodes.filter { media.containsMatchIn(labelOfNode(it)) }
-            .minByOrNull { Rect().also { r -> it.getBoundsInScreen(r) }.top }
-            ?: nodes.filter { n ->
-                val r = Rect().also { n.getBoundsInScreen(it) }
-                n.isClickable && r.width() > dm.widthPixels * 0.6 && r.height() > dm.heightPixels * 0.08
-            }.minByOrNull { Rect().also { r -> it.getBoundsInScreen(r) }.top }
-            ?: return null
+        fun top(n: AccessibilityNodeInfo) = Rect().also { r -> n.getBoundsInScreen(r) }.top
+        // One entry per row: several labels of the same card sit within a few pixels of each other.
+        fun rows(list: List<AccessibilityNodeInfo>) = list.sortedBy { top(it) }
+            .fold(ArrayList<AccessibilityNodeInfo>()) { acc, n -> if (acc.isEmpty() || top(n) - top(acc.last()) > dm.heightPixels * 0.06) acc.add(n); acc }
+        val byLabel = rows(nodes.filter { media.containsMatchIn(labelOfNode(it)) })
+        val big = rows(nodes.filter { n ->
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            n.isClickable && r.width() > dm.widthPixels * 0.6 && r.height() > dm.heightPixels * 0.08
+        })
+        val pick = byLabel.getOrNull(index) ?: big.getOrNull(index) ?: return null
         val label = listOfNotNull(pick.contentDescription, pick.text).firstOrNull()?.toString()?.take(60) ?: "the first item"
         return if (tapNode(pick)) label else null
     }
@@ -606,6 +622,16 @@ class VajraService : AccessibilityService() {
         } catch (_: Exception) {
         }
         return "closed $label"
+    }
+
+    /** Recents -> "Close all" (Samsung, Pixel and most launchers have that button). */
+    fun closeAll(): String {
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        waitForSettle(1200, 200)
+        val hit = tapAnyLabel(listOf("close all", "clear all", "clear", "close all apps"))
+        Thread.sleep(400)
+        if (hit == null) performGlobalAction(GLOBAL_ACTION_HOME)
+        return if (hit != null) "closed all apps" else "no \"Close all\" button found; went home"
     }
 
     /** The Recents card for an app, found by the app name the launcher puts on it. */
