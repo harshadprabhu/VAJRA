@@ -193,8 +193,14 @@ object Rules {
     private val MUSIC_APPS = re("youtube|spotify|music|saavn|gaana|wynk|soundcloud|amazon\\.mp3")
 
     fun inApp(c: String, ctx: Ctx): Cmd? {
-        if (ctx.onHome) return null
+        // Typing works anywhere, the home screen's search bar included.
+        if (ctx.onHome) return typing(c)
         val app = ctx.app
+
+        // Android's "Open with" picker: "chrome" / "open with chrome" picks that app.
+        if (app == "Open with") re("^(?:open (?:it )?(?:with|in) |use |with |in )?(?:the )?(.+?)(?: app| browser)?$").matchEntire(c)?.let {
+            if (it.groupValues[1].split(" ").size <= 3) return cmd("pick_app", "name" to it.groupValues[1])
+        }
 
         if (re("\\b(?:password|passcode|pass code|pin|otp|cvv|upi pin)\\b").containsMatchIn(c) &&
             re("^(?:type|enter|fill|put|write|input|use|my)\\b|\\b(?:type|enter|fill) (?:in )?(?:my |the )?(?:password|passcode|pin|otp)").containsMatchIn(c)
@@ -286,8 +292,19 @@ object Rules {
         re("^(?:type|write|enter|fill in|fill|put)(?: in)? (?:my |the )?(email|e-mail|email address|username|user name|user id|login id|phone number|phone|mobile number|mobile|number|name|full name|first name|last name|address|city|pincode|pin code)(?: (?:as|is|with|:))? (.+)$")
             .matchEntire(c)?.let { return fillCmd(it.groupValues[1], it.groupValues[2]) }
 
-        re("^(?:type|write|enter)(?: in)? (.+?)(?: (?:in|into) (?:the )?(.+?)(?: box| field)?)?$").matchEntire(c)?.let {
-            return cmd("type", "text" to it.groupValues[1].trim().trim('"'), "box" to it.groupValues[2])
+        return typing(c)
+    }
+
+    /** "type hello", "write good morning in the search box", "type pizza and search". */
+    private fun typing(c: String): Cmd? {
+        re("^(?:type|write|enter|input|dictate)(?: in| out)? (.+?) and (?:search|press enter|hit enter|go|submit)$").matchEntire(c)?.let {
+            return cmd("type", "text" to it.groupValues[1].trim().trim('"'), "box" to "", "enter" to true)
+        }
+        re("^(?:type|write|enter|input|dictate)(?: in| out)? (.+?)(?: (?:in|into|on) (?:the |this )?(.+?)(?: box| field| bar)?)?$").matchEntire(c)?.let {
+            val text = it.groupValues[1].trim().trim('"')
+            // "type in the search box" (no words to type) is not typing "in the search box".
+            if (re("^(?:the |this |a )?(?:search|text|message|chat)?(?: box| field| bar)?$").matches(text)) return null
+            return cmd("type", "text" to text, "box" to it.groupValues[2])
         }
         return null
     }
@@ -586,8 +603,9 @@ object Rules {
         re("^(?:search|look up|find|google|check|look for|show me)(?: for)? (.+?) (?:on|in|using) (?:the )?([\\p{L}\\d .]+?)(?: app)?$").matchEntire(c)?.let { m ->
             val site = m.groupValues[2].lowercase().trim()
             val q = m.groupValues[1]
-            if (site in setOf("youtube", "amazon", "flipkart", "play store", "google play", "wikipedia", "maps", "google maps", "google", "the web", "web", "internet", "chrome"))
-                return cmd("site_search", "site" to site.replace("google maps", "maps").replace(Regex("^(?:the web|web|internet|chrome)$"), "google"), "q" to q)
+            if (site in setOf("youtube", "amazon", "flipkart", "play store", "google play", "wikipedia", "maps", "google maps", "google", "the web", "web", "internet", "chrome", "browser"))
+                return cmd("site_search", "site" to site.replace("google maps", "maps").replace(Regex("^(?:the web|web|internet|chrome)$"), "google"), "q" to q,
+                    "browser" to if (site == "chrome") "chrome" else null)
             // Another app: open it and use its own search box ("search biryani on zomato").
             // A name we don't know may be an installed app or a place ("weather in mumbai"): the phone decides.
             if (site in Intents.KNOWN_APPS) return cmd("open_and_search", "app" to site, "q" to q)

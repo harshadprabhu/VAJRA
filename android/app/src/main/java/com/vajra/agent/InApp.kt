@@ -11,9 +11,8 @@ object InApp {
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
     fun tryRun(service: VajraService, c: String): String? {
-        if (service.isOnHome()) return null
         val app = service.currentAppLabel()
-        val cmd = Rules.inApp(c, Ctx(onHome = false, app = app)) ?: return null
+        val cmd = Rules.inApp(c, Ctx(onHome = service.isOnHome(), app = if (service.onChooser()) "Open with" else app)) ?: return null
         return when (cmd.kind) {
             "secret_field" -> {
                 // Passwords, PINs and OTPs are typed by the owner, never by Vajra.
@@ -34,7 +33,7 @@ object InApp {
             "play_nth" -> service.tapMedia(cmd["n"].toInt())?.let { "Opened: $it" }
             "shutter" -> if (service.pressShutter(cmd["video"] == "true")) "Done." else null
             "type_send" -> {
-                val box = service.findField() ?: return "I don't see a message box here."
+                val box = service.findOrOpenField() ?: return "I don't see a message box here."
                 // Sending always gets a quick look first (the text can be edited there).
                 val text = service.askConfirmText("Send in this chat:", cmd["text"]) ?: return "Okay, not sent."
                 service.typeInto(box, text, enter = false)
@@ -48,15 +47,21 @@ object InApp {
             }
             "app_search" -> if (service.inAppSearch(cmd["q"])) "Searched $app for ${cmd["q"]}." else null
             "fill" -> {
-                val box = service.findField(re(cmd["hint"])) ?: service.findField() ?: return "I don't see a ${cmd["field"]} box here."
+                val box = service.findField(re(cmd["hint"])) ?: service.findOrOpenField() ?: return "I don't see a ${cmd["field"]} box here."
                 service.typeInto(box, cmd["value"], enter = false)
                 "Entered your ${cmd["field"]}."
             }
             "type" -> {
-                val box = cmd["box"].takeIf { it.isNotBlank() }?.let { b -> service.findField(re(Regex.escape(b))) }
-                    ?: service.findField() ?: return "I don't see a text box here."
-                service.typeInto(box, cmd["text"], enter = false)
+                // Types straight away into the box in focus (or the empty one, or opens the search bar).
+                val box = service.findOrOpenField(cmd["box"].takeIf { it.isNotBlank() }?.let { b -> re(Regex.escape(b)) })
+                    ?: return "I don't see a text box here."
+                service.typeInto(box, cmd["text"], enter = cmd["enter"] == "true")
                 "Typed it."
+            }
+            "pick_app" -> service.tapAnyLabel(listOf(cmd["name"]))?.let {
+                service.waitForSettle(700, 150)
+                if (service.onChooser()) service.tapAnyLabel(listOf("just once", "once", "only once"))
+                "Opened with $it."
             }
             else -> null
         }

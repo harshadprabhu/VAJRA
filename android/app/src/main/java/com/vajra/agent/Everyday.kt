@@ -63,7 +63,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         "brightness" -> brightness(cmd)
         "app_or_web_search" -> if ((s.apps.findScored(cmd["app"])?.second ?: 0) >= 70)
             run(s, Cmd("open_and_search", cmd.args), c)
-        else { start(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", cmd["full"])); "Searching for ${cmd["full"]}." }
+        else { webSearch(s, cmd["full"]); "Searching for ${cmd["full"]}." }
         "open_and_search", "open_and_play" -> {
             s.launch(cmd["app"])
             s.waitForSettle(2500, 300)
@@ -80,7 +80,10 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             when (cmd["where"]) {
                 "spotify" -> start(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(what))))
                 "youtube music", "yt music" -> start(Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + enc(what))))
-                else -> start(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + enc(what))))
+                else -> {
+                    val yt = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + enc(what)))
+                    start(if (yt.setPackage("com.google.android.youtube").resolveActivity(context.packageManager) != null) yt else yt.setPackage(null))
+                }
             }
             "Searching for $what."
         }
@@ -156,8 +159,17 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
                 "maps" -> "geo:0,0?q=" + enc(q)
                 else -> null
             }
-            if (url == null) start(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", q))
-            else start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            when {
+                url == null -> webSearch(s, q, cmd["browser"])
+                url.startsWith("https://") -> {
+                    // The site's own app if installed (YouTube, Amazon, Flipkart), else Chrome.
+                    val pkg = mapOf("youtube" to "com.google.android.youtube", "amazon" to "in.amazon.mShop.android.shopping",
+                        "flipkart" to "com.flipkart.android")[cmd["site"]]
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    if (pkg != null && i.setPackage(pkg).resolveActivity(context.packageManager) != null) start(i) else s.openWeb(url)
+                }
+                else -> start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
             "Searching ${cmd["site"]} for $q."
         }
         "install" -> {
@@ -165,18 +177,22 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             "Opened the Play Store for ${cmd["q"]}. Tap Install if it's the right one."
         }
         "translate_text" -> {
-            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://translate.google.com/?sl=auto&tl=" +
-                langCode(cmd["lang"]) + "&text=" + enc(cmd["text"]))))
+            s.openWeb("https://translate.google.com/?sl=auto&tl=" + langCode(cmd["lang"]) + "&text=" + enc(cmd["text"]))
             "Translating into ${cmd["lang"]}."
         }
-        "weather" -> { start(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", cmd["q"])); "Here's the weather." }
-        "web_search" -> { start(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", cmd["q"])); "Searching for ${cmd["q"]}." }
+        "weather" -> { webSearch(s, cmd["q"]); "Here's the weather." }
+        "web_search" -> { webSearch(s, cmd["q"], cmd["browser"]); "Searching for ${cmd["q"]}." }
         "setting" -> setting(s, cmd["thing"], cmd["want"])
         "power_menu" -> { s.global("power"); "Here are the power options." }
         "split_screen" -> { s.global("split"); "Split screen." }
         "quick_settings" -> { s.global("quick_settings"); "Quick settings." }
         "settings_home" -> { start(Intent(Settings.ACTION_SETTINGS)); "Settings opened." }
         else -> null
+    }
+
+    /** Google search in Chrome (or the browser named) without Android asking which app to use. */
+    private fun webSearch(s: VajraService, q: String, browser: String = "") {
+        s.openWeb("https://www.google.com/search?q=" + enc(q), browser.ifBlank { null })
     }
 
     private fun brightness(cmd: Cmd): String {

@@ -347,7 +347,7 @@ class Agent private constructor(private val context: Context) {
         if (!Rules.isQuestion(c)) return null
         val live = Rules.isLiveQuestion(c)
         if (live || !LocalModel.isDownloaded(context)) {
-            context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            service.openWeb("https://www.google.com/search?q=" + java.net.URLEncoder.encode(c, "UTF-8"))
             return "Here's what Google says."
         }
         if (!LocalModel.isLoaded) { service.setStatus("Loading the on-device model..."); LocalModel.load(context) }
@@ -445,7 +445,7 @@ class Agent private constructor(private val context: Context) {
             }
             "url" -> {
                 val u = action.optString("url").let { if (it.startsWith("http")) it else "https://$it" }
-                service.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                service.openWeb(u)
                 "opened $u"
             }
             "tap_xy" -> service.tapAt(action.optInt("x", -1).also { if (it < 0) error("tap_xy needs x") },

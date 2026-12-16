@@ -61,6 +61,7 @@ object Lang {
         "(.+?) (?:pe|par|mein|me) (.+?) (?:search karo|dhundo|dhoondo|khojo)" to "search for $2 on $1",
         "(.+?) (?:pe|par|mein|me) (.+?) (?:bajao|chalao|lagao|play karo)" to "play $2 on $1",
         "(\\d{1,2}(?::\\d{2})?) baje (?:utha dena|uthana|jaga dena|jagana)" to "wake me up at $1",
+        "(.+?) (?:likho|likh do|type karo|type kar do|type kar)" to "type $1",
         "(.+?) ko call karo" to "call $1",
         "(.+?) ko phone karo" to "call $1",
         "(.+?) ko message (?:karo|bhejo|kar do)(?: ki)? (.+)" to "message $1 $2",

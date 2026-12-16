@@ -446,6 +446,17 @@ Amazon | buy now | model: buy now && !button?
 Amazon | show my orders | intent:open(explicit_app=false, name=orders)
 YouTube | go to settings | intent:open(explicit_app=false, name=Settings)
 YouTube | scroll down and play the third video | intent:scroll(direction=down) && inapp:play_nth(n=2)
+
+# ---------- typing anywhere, browser picker ----------
+home | type hello | inapp:type(text=hello
+home | type pizza near me and search | inapp:type(text=pizza near me, box=, enter=true)
+WhatsApp | type good morning | inapp:type(text=good morning
+Chrome | write iphone price in the search box | inapp:type(text=iphone price, box=search
+YouTube | lofi music likho | inapp:type(text=lofi music
+Open with | chrome | inapp:pick_app(name=chrome)
+Open with | open with chrome | inapp:pick_app(name=chrome)
+home | search for cheap flights on chrome | site_search(site=google, q=cheap flights, browser=chrome)
+home | search cricket score | web_search(q=cricket score)
 """.trimIndent()
 
     data class Case(val where: String, val said: String, val expect: String)

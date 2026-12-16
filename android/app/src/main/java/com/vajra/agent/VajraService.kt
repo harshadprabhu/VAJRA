@@ -376,7 +376,21 @@ class VajraService : AccessibilityService() {
             return null
         }
         return appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && it.isPassword == password }
+            ?: fields.firstOrNull { it.text.isNullOrBlank() || it.text?.toString() == it.hintText?.toString() }
             ?: fields.firstOrNull()
+    }
+
+    /** A box to type into: the one in focus, an empty one, any one, or the search bar opened by tapping it. */
+    fun findOrOpenField(hint: Regex? = null): AccessibilityNodeInfo? {
+        (if (hint != null) findField(hint) ?: findField() else findField())?.let { return it }
+        // No text box yet: many screens show a search bar or icon that becomes one when tapped.
+        val searchRe = Regex("search|type a message|message|write|enter|find", RegexOption.IGNORE_CASE)
+        val opener = visibleNodes().firstOrNull { n ->
+            !n.isEditable && searchRe.containsMatchIn(labelOfNode(n)) && (n.isClickable || n.parent?.isClickable == true)
+        } ?: return null
+        tapNode(opener)
+        waitForSettle(900, 150)
+        return findField()
     }
 
     fun typeInto(n: AccessibilityNodeInfo, text: String, enter: Boolean): String {
@@ -701,11 +715,99 @@ class VajraService : AccessibilityService() {
      */
     fun launch(appName: String): String {
         val app = apps.find(appName)
-            ?: throw IllegalArgumentException(
+        if (app == null) {
+            // Like a person: open the app drawer, search for the name, tap the result.
+            drawerLaunch(appName)?.let { return it }
+            throw IllegalArgumentException(
                 "no installed app called '$appName' (closest: ${apps.suggestions(appName).joinToString()})"
             )
+        }
         apps.launch(app)
         return "opened ${app.label}"
+    }
+
+    /** Home -> swipe up to all apps -> type the name in its search box -> tap the matching app. */
+    fun drawerLaunch(name: String): String? {
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        waitForSettle(900, 200)
+        val dm = resources.displayMetrics
+        swipe(dm.widthPixels / 2f, dm.heightPixels * 0.85f, dm.widthPixels / 2f, dm.heightPixels * 0.3f)
+        waitForSettle(1200, 200)
+        val searchRe = Regex("search", RegexOption.IGNORE_CASE)
+        val box = findField(searchRe) ?: run {
+            tapAnyLabel(listOf("search", "search apps", "search your phone and more"))
+            waitForSettle(900, 200)
+            findField(searchRe) ?: findField()
+        } ?: return null
+        typeInto(box, name, enter = false)
+        waitForSettle(1500, 250)
+        val want = name.lowercase()
+        val hit = visibleNodes().filter { n ->
+            !n.isEditable && listOfNotNull(n.text, n.contentDescription).any {
+                val l = it.toString().trim().lowercase(); l == want || l.startsWith(want) || l.contains(want)
+            }
+        }.minByOrNull { n ->
+            val l = (n.text ?: n.contentDescription ?: "").toString().trim().lowercase()
+            if (l == want) 0 else if (l.startsWith(want)) 1 else 2
+        } ?: return null
+        val label = (hit.text ?: hit.contentDescription).toString()
+        return if (tapNode(hit)) "opened $label" else null
+    }
+
+    // ---------------- "Open with" pickers ----------------
+
+    private val chooserPackages = setOf("android", "com.android.intentresolver", "com.google.android.intentresolver",
+        "com.samsung.android.intentresolver", "com.android.internal.app")
+
+    fun onChooser(): Boolean = currentPackage() in chooserPackages
+
+    /**
+     * Opens a web page in a real browser without the "Open with" question: Chrome first,
+     * then the browser named, then the phone's default. If Android still asks, picks Chrome
+     * on that screen like a person would ("Just once").
+     */
+    fun openWeb(url: String, preferred: String? = null): String {
+        val browsers = listOfNotNull(
+            preferred?.let { browserPackage(it) },
+            "com.android.chrome", "com.chrome.beta", "com.sec.android.app.sbrowser", "org.mozilla.firefox",
+            "com.microsoft.emmx", "com.brave.browser", "com.opera.browser",
+        )
+        val pkg = browsers.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+        val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (pkg != null) i.setPackage(pkg)
+        val before = currentPackage()
+        startActivity(i)
+        if (pkg == null) handleChooser(listOf("Chrome", "Samsung Internet", "Google", "Firefox", "Edge"), before)
+        return "opened ${if (pkg != null) apps.labelOf(pkg) else "the browser"}"
+    }
+
+    private fun browserPackage(name: String): String? = when {
+        name.contains("chrome", true) -> "com.android.chrome"
+        name.contains("samsung", true) || name.contains("internet", true) -> "com.sec.android.app.sbrowser"
+        name.contains("firefox", true) -> "org.mozilla.firefox"
+        name.contains("edge", true) -> "com.microsoft.emmx"
+        name.contains("brave", true) -> "com.brave.browser"
+        name.contains("opera", true) -> "com.opera.browser"
+        else -> null
+    }
+
+    /**
+     * If Android shows "Open with" / "Complete action using" after an intent, taps the first
+     * preferred app on it, then "Just once". Returns the app picked, or null if no picker came up.
+     */
+    fun handleChooser(preferred: List<String>, before: String = "", timeoutMs: Long = 2000): String? {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            val p = currentPackage()
+            if (p in chooserPackages) break
+            if (p.isNotEmpty() && p != before && p != packageName) return null // an app opened directly
+            Thread.sleep(120)
+        }
+        if (!onChooser()) return null
+        val picked = tapAnyLabel(preferred) ?: return null
+        waitForSettle(800, 150)
+        if (onChooser()) tapAnyLabel(listOf("just once", "once", "only once"))
+        return picked
     }
 
     private fun tap(x: Float, y: Float, durationMs: Long) {
