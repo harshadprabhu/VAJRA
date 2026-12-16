@@ -26,6 +26,12 @@ accessibility), not screenshots or video.
   Brand assets in `docs/brand/`; icons in `res/mipmap-*`.
   `Skills.kt`: Google Lens (screenshot → share to Google app), WhatsApp/SMS messaging (contacts lookup,
   model-drafted text, Allow before send), diagram → Mermaid (`DiagramActivity`, bundled `assets/mermaid.min.js`).
+  `Everyday.kt`: instant Android-intent skills (time, maths, torch, volume, media, timers/alarms, calls,
+  email, calendar, notes/lists, notifications, read/summarise screen, share photo, camera, maps, searches,
+  settings toggles, power). `Lang.kt`: fillers/Hinglish normalisation, durations, clock times.
+  `Support.kt`: Speaker (TTS), NotificationLog (memory only), Notes, Contacts, Calc. `AppFinder.kt`: any
+  installed app incl. Work profile, fuzzy names. Order in `Agent.run`: Lang → Skills → Everyday →
+  per-clause Everyday/Intents → Q&A → model → recovery/question.
   `Intents.kt`: instant English rules (open/close/back/home/scroll...). Per-step screenshots go to the
   on-device model only (`Prefs.vision`); `tap_xy` uses 0-1000 screen coordinates.
 - `.github/workflows/android.yml`: builds the APK and publishes it to the
