@@ -61,13 +61,14 @@ class Agent private constructor(private val context: Context) {
         stopped.set(false)
         running = true
         service.showOverlay()
+        val t0 = System.currentTimeMillis()
         Thread {
             val result = try {
                 run(service, command, goHome)
             } catch (e: Exception) {
                 "Error: ${e.message}"
             }
-            log("Result: $result")
+            log("Result: $result  (${System.currentTimeMillis() - t0} ms)")
             running = false
             service.finish(result)
             // Never read out "done / opened / couldn't" style acknowledgements;
@@ -100,8 +101,6 @@ class Agent private constructor(private val context: Context) {
             // Leave the Vajra screen so the model starts from the home screen.
             service.global("home")
             service.waitForSettle(800)
-        } else {
-            Thread.sleep(120) // let the panel's keyboard close
         }
 
         val history = ArrayList<String>()
@@ -135,7 +134,7 @@ class Agent private constructor(private val context: Context) {
                     history.add("${k + 1}. ${describe(a, a.optString("label"))} -> $r")
                     if (r.startsWith("failed")) { ok = false; break }
                     recipeActions.add(a)
-                    service.waitForSettle(if (a.optString("type") in setOf("launch", "open")) 2000 else 1000)
+                    if (k < saved.size - 1) service.waitForSettle(if (a.optString("type") in setOf("launch", "open")) 2000 else 1000)
                 }
                 if (ok) return "Done (from memory)."
                 log("The screen has changed since last time; the AI will take over.")
@@ -156,7 +155,8 @@ class Agent private constructor(private val context: Context) {
                     log("Step ${instant + 1} [skill]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
                     instant++
-                    service.waitForSettle(1200)
+                    // Only wait for the screen when another step follows: finishing is instant.
+                    if (instant < parts.size) service.waitForSettle(1200)
                     continue
                 }
             }
@@ -167,7 +167,7 @@ class Agent private constructor(private val context: Context) {
                 log("Step ${instant + 1} [quick]: ${parts[instant]} -> $r")
                 history.add("${instant + 1}. ${parts[instant]} -> $r")
                 instant++
-                service.waitForSettle(1500)
+                if (instant < parts.size) service.waitForSettle(1500)
                 continue
             }
             val res = try { execute(service, action, null) } catch (e: Exception) { "failed: ${e.message}" }
@@ -178,7 +178,7 @@ class Agent private constructor(private val context: Context) {
             doneSteps.add(describe(action, ""))
             recipeActions.add(action)
             instant++
-            service.waitForSettle(if (action.optString("type") in setOf("launch", "open")) 2000 else 800)
+            if (instant < parts.size) service.waitForSettle(if (action.optString("type") in setOf("launch", "open")) 2000 else 800)
         }
         if (instant == parts.size) return "Done."
         // A plain question with nothing to do on screen: just answer it.
@@ -220,8 +220,10 @@ class Agent private constructor(private val context: Context) {
             val t0 = System.currentTimeMillis()
             // Let the phone's model see the screen too (the picture stays on the phone).
             // Only when it helps: few readable controls, the last step failed, or the command is visual.
-            val needEyes = service.controlCount() < 8 || lastFailed ||
-                Regex("\\b(?:photo|image|picture|icon|colou?r|logo|looks?|see|video|map|game)\\b", RegexOption.IGNORE_CASE).containsMatchIn(command)
+            // A picture costs the on-device model several seconds; the OCR text above is usually
+            // enough. Only when the screen has almost no words, or the command is about looks.
+            val needEyes = (service.controlCount() < 8 && user.count { it == '\n' } < 30) ||
+                Regex("\\b(?:photo|image|picture|icon|colou?r|logo|looks?|see|map|game)\\b", RegexOption.IGNORE_CASE).containsMatchIn(command)
             val shot = if (prefs.vision && LocalModel.hasVision && !escalated && needEyes) service.screenshotToFile() else null
             val (decision, source) = try {
                 decide(service, user, step, escalated, shot)

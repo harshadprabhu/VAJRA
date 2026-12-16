@@ -496,15 +496,15 @@ class Overlay(private val service: VajraService) {
                     error == SpeechRecognizer.ERROR_CLIENT
                 ) {
                     loopRecognizer?.destroy(); loopRecognizer = null
-                    scheduleRestart(800)
-                } else scheduleRestart(250)
+                    scheduleRestart(600)
+                } else scheduleRestart(120)
             }
             override fun onResults(results: Bundle?) {
                 paintBubble()
                 val said = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.trim().orEmpty()
                 if (said.isNotEmpty()) heard(said)
-                scheduleRestart(250)
+                scheduleRestart(120)
             }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -512,8 +512,9 @@ class Overlay(private val service: VajraService) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             // Act soon after you stop talking.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 350L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 300L)
         }
         try {
             r.startListening(intent)

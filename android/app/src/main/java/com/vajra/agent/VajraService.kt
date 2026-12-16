@@ -271,6 +271,14 @@ class VajraService : AccessibilityService() {
 
     // ---------------- seeing with OCR ----------------
 
+    private val webPackages = setOf("com.android.chrome", "com.chrome.beta", "com.sec.android.app.sbrowser",
+        "org.mozilla.firefox", "com.microsoft.emmx", "com.brave.browser", "com.opera.browser")
+
+    /** Is this a screen Android can't describe well (few controls, a web page, a game or canvas)? */
+    fun needsEyes(nodes: List<AccessibilityNodeInfo> = visibleNodes()): Boolean =
+        nodes.size < 25 || currentPackage() in webPackages ||
+            nodes.any { it.className?.toString()?.let { c -> c.contains("WebView") || c.contains("SurfaceView") || c.contains("TextureView") } == true }
+
     /** Taps words SEEN on the screen (OCR), for things apps don't describe to Android. */
     fun tapSeenText(names: List<String>, fresh: Boolean = true): String? {
         for ((i, n) in names.withIndex()) {
@@ -424,7 +432,8 @@ class VajraService : AccessibilityService() {
             }
         }
         // Not described to Android (web pages, games, drawing apps): look for the words on screen.
-        if (ocrFallback) return tapSeenText(names)
+        // Skipped on normal app screens (it costs a screenshot), so misses there stay instant.
+        if (ocrFallback && needsEyes(nodes)) return tapSeenText(names)
         return null
     }
 
