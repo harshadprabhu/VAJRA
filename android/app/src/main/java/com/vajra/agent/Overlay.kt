@@ -413,11 +413,12 @@ class Overlay(private val service: VajraService) {
     fun result(text: String) {
         working = false
         (bubble ?: panel)?.removeCallbacks(showSlow)
-        val quick = System.currentTimeMillis() - runStart < SLOW_MS && panel == null
-        val needsReading = text.startsWith("Question") || text.length > 70 ||
-            Regex("^(?:Couldn't|I couldn't|I can't|Error|Allow|Download|I need)").containsMatchIn(text)
-        if (quick && !needsReading) {
-            // Done in a blink: flash the bubble green (the answer is also spoken).
+        val failed = Regex("^(?:Couldn't|I couldn't|Could not|I can't|Can't|Error|Not found)").containsMatchIn(text)
+        val needsReading = !failed && (text.startsWith("Question") || text.startsWith("Allow") ||
+            text.startsWith("Download") || text.startsWith("I need") || !Agent.isAck(text))
+        if (!needsReading && !failed) {
+            // Successful action: no text, no voice. Just a quick green flash on the bubble.
+            hidePanel()
             flashDone = true; paintBubble()
             bubble?.postDelayed({ flashDone = false; paintBubble() }, 900)
             return
@@ -425,7 +426,7 @@ class Overlay(private val service: VajraService) {
         setMode(Mode.RESULT)
         status.text = text
         paintBubble()
-        panel?.postDelayed({ if (mode == Mode.RESULT) hidePanel() }, if (needsReading) 8000 else 3500)
+        panel?.postDelayed({ if (mode == Mode.RESULT) hidePanel() }, if (failed) 3000 else 8000)
     }
 
     // ---------------- always-on listening ----------------

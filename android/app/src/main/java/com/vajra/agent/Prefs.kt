@@ -39,9 +39,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("vision", v).apply()
 
     /** Speak answers and results out loud. */
+    /** Voice replies are OFF by default (new key, so older installs also start silent). */
     var speak: Boolean
-        get() = sp.getBoolean("speak", true)
-        set(v) = sp.edit().putBoolean("speak", v).apply()
+        get() = sp.getBoolean("voice_replies", false)
+        set(v) = sp.edit().putBoolean("voice_replies", v).apply()
 
     val isConfigured: Boolean
         get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()

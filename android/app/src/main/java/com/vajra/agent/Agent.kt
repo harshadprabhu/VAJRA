@@ -69,7 +69,9 @@ class Agent private constructor(private val context: Context) {
             log("Result: $result")
             running = false
             service.finish(result)
-            if (prefs.speak && !result.startsWith("Stopped")) Speaker.speak(result)
+            // Never read out "done / opened / couldn't" style acknowledgements;
+            // only real answers (time, maths, screen summaries), and only if voice is on.
+            if (prefs.speak && !isAck(result)) Speaker.speak(result)
         }.start()
     }
 
@@ -516,6 +518,15 @@ class Agent private constructor(private val context: Context) {
     }
 
     companion object {
+        /** Status messages about an action, as opposed to an answer the user asked for. */
+        fun isAck(text: String): Boolean = Regex(
+            "^(?:Done|OK|Okay|Stopped|Opened|Opening|Closed|Closing|Sent|Sending|Playing|Paused|Resumed|" +
+                "Turned|Set|Called|Calling|Searching|Searched|Started|Took|Taken|Typed|Tapped|Saved|Shared|" +
+                "Muted|Unmuted|Skipped|Went|Going|Launched|Showing|Shown|Switched|Enabled|Disabled|Cancelled|" +
+                "Couldn't|I couldn't|Could not|Can't|I can't|Error|Not found|No )",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(text.trim())
+
         @Volatile
         private var instance: Agent? = null
 

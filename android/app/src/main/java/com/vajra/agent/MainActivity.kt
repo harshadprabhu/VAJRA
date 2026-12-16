@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         })
 
         col.addView(CheckBox(this).apply {
-            text = "Speak answers out loud"
+            text = "Read answers out loud (time, maths, summaries — never \"done\")"
             isChecked = prefs.speak
             setOnCheckedChangeListener { _, on -> prefs.speak = on }
         })
