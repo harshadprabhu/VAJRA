@@ -44,6 +44,11 @@ class LiveSession(private val service: VajraService, private val onFail: (String
     private val heard = StringBuilder()
     private val said = StringBuilder()
     @Volatile private var turnStart = 0L
+    // Timing of one turn, for the debug log: when your words last arrived (about when you stopped),
+    // when the model's first action and first spoken audio came.
+    @Volatile private var lastHeardAt = 0L
+    @Volatile private var firstToolAt = 0L
+    @Volatile private var firstAudioAt = 0L
 
     fun start() {
         if (running) return
@@ -101,16 +106,33 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 LogBus.log("Vajra Live on (${model()}): talk naturally; you can interrupt.")
                 if (track == null) { routeAudio(); startSpeaker(); startMic(); startEyes() }
             }
-            is LiveText.Event.Speech -> { lastSpokeAt = System.currentTimeMillis(); speech.put(Base64.decode(e.pcm24kB64, Base64.DEFAULT)) }
-            is LiveText.Event.Heard -> { if (heard.isEmpty()) turnStart = System.currentTimeMillis(); heard.append(e.text) }
+            is LiveText.Event.Speech -> {
+                lastSpokeAt = System.currentTimeMillis()
+                if (firstAudioAt == 0L) firstAudioAt = lastSpokeAt
+                speech.put(Base64.decode(e.pcm24kB64, Base64.DEFAULT))
+            }
+            is LiveText.Event.Heard -> {
+                if (heard.isEmpty()) turnStart = System.currentTimeMillis()
+                lastHeardAt = System.currentTimeMillis()
+                heard.append(e.text)
+            }
             is LiveText.Event.Said -> said.append(e.text)
             LiveText.Event.Interrupted -> { speech.clear(); runCatching { track?.pause(); track?.flush(); track?.play() } }
             LiveText.Event.TurnDone -> {
+                val now = System.currentTimeMillis()
                 if (heard.isNotBlank()) LogBus.log("You: ${heard.toString().trim()}")
-                if (said.isNotBlank()) LogBus.log("Vajra (${System.currentTimeMillis() - turnStart} ms): ${said.toString().trim()}")
+                if (said.isNotBlank()) LogBus.log("Vajra: ${said.toString().trim()}")
+                if (lastHeardAt > 0) LogBus.log("Live timing: words came in over ${lastHeardAt - turnStart} ms; after your last word: " +
+                    (if (firstToolAt > 0) "first action ${firstToolAt - lastHeardAt} ms, " else "") +
+                    (if (firstAudioAt > 0) "first voice ${firstAudioAt - lastHeardAt} ms, " else "") + "turn done ${now - lastHeardAt} ms")
                 heard.setLength(0); said.setLength(0)
+                lastHeardAt = 0; firstToolAt = 0; firstAudioAt = 0
             }
-            is LiveText.Event.Tools -> tools.execute {
+            is LiveText.Event.Tools -> tools.also {
+                if (firstToolAt == 0L) firstToolAt = System.currentTimeMillis()
+                LogBus.log("Live: model asked for ${e.calls.joinToString { it.name }}" +
+                    (if (lastHeardAt > 0) " ${System.currentTimeMillis() - lastHeardAt} ms after your last word" else ""))
+            }.execute {
                 val results = e.calls.map { c -> LiveText.Result(c.id, c.name, run(c)) }
                 ws?.send(LiveText.toolResponse(results))
             }
@@ -143,11 +165,14 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 else -> LiveText.toCmd(c)?.let { agent.act(service, it, labels) } ?: "unknown tool ${c.name}"
             }
         } catch (e: Exception) { "failed: ${e.message}" }
-        LogBus.log("Live: ${c.name} ${c.args.toString().take(60)} -> ${r.take(60)} (${System.currentTimeMillis() - t0} ms)")
+        val ta = System.currentTimeMillis()
         service.waitForSettle(1200, 200)
+        val tl = System.currentTimeMillis()
+        val after = look()
+        LogBus.log("Live: ${c.name} ${c.args.toString().take(60)} -> ${r.take(60)} (act ${ta - t0} ms, settle ${tl - ta} ms, read ${System.currentTimeMillis() - tl} ms)")
         lastSig = "" // a fresh picture goes out now
         if (screenChanged.availablePermits() == 0) screenChanged.release()
-        "$r\n${look()}"
+        "$r\n$after"
     }
 
     // ---------------- ears: your voice, streamed as you speak ----------------
@@ -248,6 +273,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 screenChanged.drainPermits()
                 try {
                     synchronized(screen) {
+                        val tc = System.currentTimeMillis()
                         val sig = service.screenSignature()
                         if (sig == lastSig) return@synchronized
                         lastSig = sig
@@ -255,6 +281,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                         val path = agent.markedScreenshot(service, service.controlIds()) ?: return@synchronized
                         ws?.send(LiveText.picture(Base64.encodeToString(java.io.File(path).readBytes(), Base64.NO_WRAP)))
                         lastFrameAt = System.currentTimeMillis()
+                        if (lastFrameAt - tc > 250) LogBus.log("Live: screen picture took ${lastFrameAt - tc} ms to capture")
                     }
                 } catch (_: Exception) {}
             }
