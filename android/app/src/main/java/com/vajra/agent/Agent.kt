@@ -40,6 +40,7 @@ class Agent private constructor(private val context: Context) {
 
     fun stop() {
         stopped.set(true)
+        LlmClient.cancelAll() // don't wait for an AI that's still thinking
         Sessions.stop()
         log("Stop requested.")
     }
@@ -230,6 +231,8 @@ class Agent private constructor(private val context: Context) {
             val (decision, source) = try {
                 decide(service, user, step, escalated, shot)
             } catch (e: Exception) {
+                if (stopped.get()) return "Stopped by you."
+                if (e is LlmClient.AiError && (!LocalModel.isDownloaded(context) || escalated)) return e.message ?: "Your AI is unavailable right now."
                 if (e.message?.contains("download the on-device model") == true) {
                     return "I know how to open apps, tap buttons, search, type and play the first video, but " +
                         "\"$command\" needs Vajra's AI. Download the on-device model in Vajra's settings (2.6 GB, once)."
@@ -379,6 +382,8 @@ class Agent private constructor(private val context: Context) {
                     else if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText = onText)
                     else LocalModel.stream(PlanText.PROMPT, user, 220, onText)
                     splitter.flush().forEach { queue.put(it) }
+                } catch (e: LlmClient.AiError) {
+                    queue.put("\u0000fatal " + (e.message ?: "AI error"))
                 } catch (e: Exception) {
                     queue.put("\u0000error " + (e.message ?: "model error"))
                 } finally {
@@ -389,10 +394,20 @@ class Agent private constructor(private val context: Context) {
             var failed = false
             var firstLine = true
             while (true) {
-                val line = queue.poll(45, java.util.concurrent.TimeUnit.SECONDS) ?: "\u0000error the AI took too long"
+                val line = queue.poll(30, java.util.concurrent.TimeUnit.SECONDS) ?: "\u0000error the AI took too long"
                 if (line == END) break
                 if (stopped.get()) { writer.join(5000); return "Stopped by you." }
                 if (failed) continue // ignore the rest of a plan that went off track
+                if (line.startsWith("\u0000fatal")) {
+                    // The AI service itself said no (busy, limit, key): say so now rather than
+                    // grinding through slower fallbacks that would hit the same wall.
+                    val why = line.removePrefix("\u0000fatal ")
+                    log("Planner [$brain]: $why")
+                    writer.join(2000)
+                    if (!LocalModel.isDownloaded(context) || prefs.mode == Prefs.MODE_SERVER_ONLY)
+                        return if (steps == 0) why else "Stopped after $steps steps: $why"
+                    failed = true; continue
+                }
                 if (line.startsWith("\u0000error")) {
                     log("Planner [$brain]: ${line.removePrefix("\u0000error ")}")
                     if (round == 1 && steps == 0) { writer.join(5000); return null }
@@ -630,7 +645,10 @@ class Agent private constructor(private val context: Context) {
             try {
                 val d = parse(llm.chat(SYSTEM_PROMPT, user, cloudShot))
                 if (validate(d, service) == null) return d to "server"
+            } catch (e: LlmClient.AiError) {
+                throw e // busy / limit / key: asking twice more won't help
             } catch (e: Exception) {
+                if (stopped.get()) throw e
                 lastError = e
             }
         }

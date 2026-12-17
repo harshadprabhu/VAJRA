@@ -45,6 +45,8 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             run(service, cmd, c)
         } catch (e: SecurityException) {
             "I need a permission for that. Open Vajra and allow it, then try again."
+        } catch (e: LlmClient.AiError) {
+            e.message // "Gemini is busy right now..." is the answer; don't hand it to slower paths
         } catch (e: Exception) {
             log("Skill error: ${e.message}"); null
         }

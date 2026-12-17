@@ -35,16 +35,31 @@ class LlmClient(private val prefs: Prefs) {
         val image = imagePath?.takeIf { p != Providers.FREE }?.let {
             android.util.Base64.encodeToString(java.io.File(it).readBytes(), android.util.Base64.NO_WRAP)
         }
-        return when (p) {
-            Providers.CLAUDE -> claude(system, user, image, maxTokens, onText)
-            Providers.CHATGPT -> chatgpt(system, user, image, onText)
-            else -> openAiStyle(p, system, user, image, maxTokens, onText)
+        // A busy AI (503/429/5xx) gets one quick second try before anything streamed; Gemini's
+        // second try uses its lighter model, which runs on separate capacity.
+        var streamed = false
+        val counting: (String) -> Unit = { streamed = true; onText(it) }
+        fun once(model: String?) = when (p) {
+            Providers.CLAUDE -> claude(system, user, image, maxTokens, counting)
+            Providers.CHATGPT -> chatgpt(system, user, image, counting)
+            else -> openAiStyle(p, system, user, image, maxTokens, counting, model)
+        }
+        return try {
+            once(null)
+        } catch (e: AiError) {
+            if (!e.retryable || streamed || cancel?.cancelled == true) throw e
+            Thread.sleep(400)
+            val fallback = prefs.modelFor(p).takeIf { it.contains("gemini", true) && !it.contains("lite", true) }?.let { "gemini-flash-lite-latest" }
+            once(fallback)
         }
     }
 
+    /** An AI service said no (busy, wrong key, limit reached). [retryable]: worth one more try. */
+    class AiError(message: String, val code: Int, val retryable: Boolean) : RuntimeException(message)
+
     // --- OpenAI-style /chat/completions (Vajra Free, Gemini, OpenRouter, other servers) ---
-    private fun openAiStyle(p: String, system: String, user: String, image: String?, maxTokens: Int, onText: (String) -> Unit): String {
-        val model = prefs.modelFor(p)
+    private fun openAiStyle(p: String, system: String, user: String, image: String?, maxTokens: Int, onText: (String) -> Unit, modelOverride: String? = null): String {
+        val model = modelOverride ?: prefs.modelFor(p)
         val userContent: Any = if (image == null) user else JSONArray()
             .put(JSONObject().put("type", "text").put("text", user))
             .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$image")))
@@ -138,6 +153,7 @@ class LlmClient(private val prefs: Prefs) {
     ): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         cancel?.conn = conn
+        LIVE.add(conn)
         val full = StringBuilder()
         try {
             if (cancel?.cancelled == true) return ""
@@ -151,7 +167,7 @@ class LlmClient(private val prefs: Prefs) {
             if (code !in 200..299) {
                 val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val msg = try { JSONObject(err).let { o -> o.optJSONObject("error")?.optString("message") ?: o.optString("error") } } catch (_: Exception) { null }
-                throw RuntimeException(friendlyError(url, code, msg?.takeIf { it.isNotBlank() } ?: err.take(200)))
+                throw AiError(friendlyError(url, code, msg?.takeIf { it.isNotBlank() } ?: err.take(200)), code, code == 429 || code >= 500)
             }
             var event = ""
             conn.inputStream.bufferedReader().useLines { lines ->
@@ -169,15 +185,36 @@ class LlmClient(private val prefs: Prefs) {
             }
             return full.toString()
         } finally {
+            LIVE.remove(conn)
             conn.disconnect()
         }
     }
 
-    private fun friendlyError(url: String, code: Int, msg: String): String = when {
-        url.startsWith(Providers.freeUrl.ifEmpty { "-" }) && code == 429 -> msg.ifBlank { "Vajra Free is busy: wait a minute." }
-        code == 401 || code == 403 -> "The AI at ${URL(url).host} refused the key or sign-in: $msg"
-        code == 429 -> "Too many requests to the AI right now: $msg"
-        else -> "AI error $code: $msg"
+    private fun friendlyError(url: String, code: Int, msg: String): String {
+        val who = when {
+            url.startsWith(Providers.freeUrl.ifEmpty { "-" }) -> "Vajra Free"
+            "googleapis" in url -> "Gemini"
+            "anthropic" in url -> "Claude"
+            "openrouter" in url -> "OpenRouter"
+            "api.openai.com" in url -> "ChatGPT"
+            else -> "Your AI"
+        }
+        return when {
+            code == 401 || code == 403 -> "$who didn't accept the key or sign-in. Check it in Vajra's settings."
+            code == 429 -> "$who's free limit is used up for now. Try again in a minute, or add another AI."
+            code >= 500 -> "$who is busy right now. Try again in a moment."
+            else -> "$who couldn't do that (error $code): ${msg.take(120)}"
+        }
+    }
+
+    companion object {
+        private val LIVE: MutableSet<HttpURLConnection> = java.util.Collections.synchronizedSet(HashSet())
+
+        /** Stop button: cut every AI reply in flight at once. */
+        fun cancelAll() {
+            val all = synchronized(LIVE) { LIVE.toList() }
+            all.forEach { runCatching { it.disconnect() } }
+        }
     }
 
     /**

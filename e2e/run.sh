@@ -42,16 +42,33 @@ adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; shot app-6-configured
 
 REPORT="$OUT/report.md"
-echo "| # | Command | Result | Time | Screen | Check |" > "$REPORT"
+echo "| # | Command | Result | ms | Screen | Check |" > "$REPORT"
 echo "|---|---|---|---|---|---|" >> "$REPORT"
 n=0; pass=0; fail=0
 # (fd 3, because adb would otherwise swallow the rest of the list from stdin)
 while IFS= read -r line <&3; do
   [[ -z "$line" || "$line" == \#* ]] && continue
   if [[ "$line" == "@home" ]]; then adb shell input keyevent KEYCODE_HOME; sleep 1.5; continue; fi
-  cmd="$(echo "$line" | cut -d'|' -f1 | sed 's/ *$//')"
-  wantpkg="$(echo "$line" | cut -d'|' -f2 | xargs)"
-  wantres="$(echo "$line" | cut -d'|' -f3- | sed 's/^ *//; s/ *$//')"
+  if [[ "$line" == @stoptest* ]]; then
+    # Start a long task, press Stop after 6 s: Vajra must stop within 5 s.
+    cmd="${line#@stoptest }"; n=$((n+1)); before=$(results)
+    adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null; sleep 6
+    if [ "$(results)" -gt "$before" ]; then
+      res="(finished before Stop was pressed)"; mark=PASS; pass=$((pass+1))
+    else
+      adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; s0=$(date +%s)
+      while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - s0 )) -lt 60 ]; do sleep 0.5; done
+      took=$(( $(date +%s) - s0 ))
+      res="Stop took ${took} s: $(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
+      if [ $took -le 5 ]; then mark=PASS; pass=$((pass+1)); else mark=FAIL; fail=$((fail+1)); fi
+    fi
+    shot "$(printf "%02d" $n)-stop-test"
+    echo "| $n | STOP TEST: $cmd | ${res//|//} | | $(fg) | $mark |" >> "$REPORT"; echo "[$mark] stop test -> $res"
+    continue
+  fi
+  cmd="$(echo "$line" | awk -F' ;; ' '{print $1}' | sed 's/ *$//')"
+  wantpkg="$(echo "$line" | awk -F' ;; ' '{print $2}' | sed 's/^ *//; s/ *$//')"
+  wantres="$(echo "$line" | awk -F' ;; ' '{print $3}' | sed 's/^ *//; s/ *$//')"
   n=$((n+1))
   before=$(results)
   t0=$(date +%s)
@@ -60,7 +77,13 @@ while IFS= read -r line <&3; do
   while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt 75 ]; do sleep 1.5; done
   sleep 1.5
   res="$(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
-  [ "$(results)" -le "$before" ] && { res="(no result in 75 s)"; adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; sleep 3; }
+  if [ "$(results)" -le "$before" ]; then
+    res="(no result in 75 s)"
+    # Press Stop and time how long Vajra takes to actually stop (should be about instant).
+    adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; s0=$(date +%s)
+    while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - s0 )) -lt 60 ]; do sleep 1; done
+    res="$res; stopped after $(( $(date +%s) - s0 )) s"
+  fi
   pkg="$(fg)"
   name=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   shot "$name"
@@ -70,7 +93,7 @@ while IFS= read -r line <&3; do
   if echo "$res" | grep -Eqi "^(Error:|\(no result)"; then ok=0; fi
   if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
   secs=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
-  echo "| $n | $cmd | ${res//|//} | ${secs:-} ms | $pkg | $mark |" >> "$REPORT"
+  echo "| $n | $cmd | ${res//|//} | ${secs:-} | $pkg | $mark |" >> "$REPORT"
   echo "[$mark] $cmd -> $res  [$pkg]"
 done 3< e2e/scenarios.txt
 

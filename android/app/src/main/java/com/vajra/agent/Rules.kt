@@ -558,6 +558,8 @@ object Rules {
     }
 
     private fun calendar(c: String): Cmd? {
+        // "create a note that the meeting is at 5" is a note, not an event.
+        if (re("^(?:add|create|write|save|make|put|take) (?:a |an )?(?:new |quick )?note\\b|^note\\b").containsMatchIn(c)) return null
         if (re("\\b(?:calendar|schedule|agenda|meetings?|events?|appointments?)\\b").containsMatchIn(c) &&
             re("^(?:what|do i|any|show|read|tell|check|my)").containsMatchIn(c) &&
             !re("^(?:add|create|schedule|set up|book|put)").containsMatchIn(c)
@@ -590,7 +592,7 @@ object Rules {
             if (list.split(" ").size > 3) return null
             return cmd("list_show", "list" to list)
         }
-        re("^(?:note|note down|take a note|make a note|remember|write down|save a note)(?: that)?[:,]? (.+)$").matchEntire(c)?.let {
+        re("^(?:note|note down|take a note|make a note|remember|write down|save a note|(?:add|create|write|save|make|put) (?:a |an )?(?:new |quick )?note(?: saying| to say| for me)?)(?: that)?[:,]? (.+)$").matchEntire(c)?.let {
             return cmd("note_add", "text" to it.groupValues[1].trim())
         }
         if (re("^(?:read|show|what are) (?:my )?notes$|^my notes$").matches(c)) return cmd("notes_show")

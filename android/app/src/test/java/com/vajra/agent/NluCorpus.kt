@@ -370,6 +370,11 @@ home | add bread to my grocery list | list_add(list=grocery, items=bread)
 home | what's on my shopping list | list_show(list=shopping)
 home | note that the wifi password is on the fridge | note_add(text=the wifi password is on the fridge)
 home | read my notes | notes_show
+home | add a note buy milk | note_add(text=buy milk
+home | create a note that the meeting is at 5 | note_add(text=the meeting is at 5
+com.android.settings | tap on network and internet | network and internet
+com.android.settings | click on terms and conditions | terms and conditions
+com.android.settings | open settings and turn on dark theme | settings && dark
 home | read my notifications | everyday:notifications
 home | any new messages | everyday:notifications
 home | what did andy say | notifications(who=andy)

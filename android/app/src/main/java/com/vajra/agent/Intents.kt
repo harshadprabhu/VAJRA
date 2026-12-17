@@ -16,6 +16,17 @@ object Intents {
             .filter { it.isNotEmpty() }
             .flatMap { splitOpenIn(it) }
             .toMutableList()
+        // "tap on network and internet", "open terms and conditions": a short tail that isn't a new
+        // action belongs to the name before it, not a second command.
+        var k = 1
+        while (k < parts.size) {
+            val prevTaps = Regex("^(?:tap|click|press|select|choose|hit|open|go to|show)\\b", RegexOption.IGNORE_CASE).containsMatchIn(parts[k - 1])
+            val tail = parts[k]
+            if (prevTaps && tail.split(" ").size <= 3 && !ACTION_START.containsMatchIn(tail)) {
+                parts[k - 1] = parts[k - 1] + " and " + tail
+                parts.removeAt(k)
+            } else k++
+        }
         // "take a screenshot and send it to andy" -> the second part sends THAT screenshot / photo.
         for (i in 1 until parts.size) {
             val prev = parts[i - 1].lowercase()
@@ -27,6 +38,9 @@ object Intents {
         }
         return parts
     }
+
+    /** Words that start a new command (so "and <this>" is a second step, not part of a name). */
+    private val ACTION_START = Regex("^(?:open|close|exit|quit|tap|click|press|type|write|search|google|find|look|play|pause|resume|stop|send|message|text|whatsapp|call|dial|ring|set|turn|switch|enable|disable|go|come|scroll|swipe|take|click|add|remove|delete|read|show|start|create|make|draw|share|save|check|what|how|who|when|where|why|tell|put|mute|unmute|increase|decrease|raise|lower|volume|brightness|like|subscribe|skip|select|choose|copy|paste|back|home|wait|listen|reply|navigate|book|order|download|install|uninstall|remind|note|summari[sz]e|translate|record|capture|lock|unlock|restart|reboot|clear|refresh|reload|zoom|rotate|connect|disconnect|pair|join|leave|accept|decline|answer|hang|end|cancel|confirm|allow|deny|sign|log|login|logout|buy|pay|transfer|upload|attach|forward|edit|rename|move|pin|unpin|archive|block|unblock|report|follow|unfollow|comment|post|tweet|like|dislike|react|vote|rate|review|fill|enter|submit|choose|pick|use|ask|give|bring|let|do|try|keep|change|update|fix|show|hide|minimi[sz]e|maximi[sz]e|full ?screen|exit)\\b", RegexOption.IGNORE_CASE)
 
     /** "open camera folder in gallery" -> "open gallery app", "open camera folder". */
     private fun splitOpenIn(clause: String): List<String> {
