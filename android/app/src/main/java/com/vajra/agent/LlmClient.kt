@@ -15,8 +15,8 @@ class LlmClient(private val prefs: Prefs) {
     @Volatile private var cancel: Cancel? = null
 
     /** Sends one system + user message (and a screenshot, only if given) and returns the whole reply. */
-    fun chat(system: String, user: String, imagePath: String? = null, provider: String = prefs.provider, maxTokens: Int = 600): String =
-        stream(system, user, imagePath, maxTokens = maxTokens, provider = provider) {}
+    fun chat(system: String, user: String, imagePath: String? = null, provider: String = prefs.provider, maxTokens: Int = 600, fast: Boolean = false): String =
+        stream(system, user, imagePath, maxTokens = maxTokens, provider = provider, fast = fast) {}
 
     /** Lets another thread stop a reply mid-way (swarm mode stops the slower AIs). */
     class Cancel {

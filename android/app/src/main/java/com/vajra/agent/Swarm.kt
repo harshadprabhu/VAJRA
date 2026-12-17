@@ -90,7 +90,7 @@ object Swarm {
         if (pieces.isEmpty()) return "There's no text to read."
         fun ask(m: String, system: String, user: String, max: Int): String =
             if (m == PHONE) { if (!LocalModel.isLoaded) LocalModel.load(context); LocalModel.chat(system, user, maxTokens = max) }
-            else LlmClient(prefs).chat(system, user, provider = m, maxTokens = max)
+            else LlmClient(prefs).chat(system, user, provider = m, maxTokens = max, fast = true)
 
         if (pieces.size == 1) return ask(members.first(), SwarmText.mergePrompt(question).replace("Several AIs each read one part of a long text and wrote notes, in order. ", ""), pieces[0], 400).trim()
 

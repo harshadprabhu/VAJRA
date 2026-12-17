@@ -67,6 +67,11 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             run(s, Cmd("open_and_search", cmd.args), c)
         else { webSearch(s, cmd["full"]); "Searching for ${cmd["full"]}." }
         "open_and_search", "open_and_play" -> {
+            // Fastest and surest: the app's own search link, straight to the results (no tapping).
+            deepSearch(cmd["app"], cmd["q"])?.let { pkg ->
+                if (cmd.kind == "open_and_play") { s.waitForSettle(2500, 300); s.tapFirstMedia()?.let { return "Playing: $it" } }
+                return "Searched ${s.apps.labelOf(pkg)} for ${cmd["q"]}."
+            }
             s.launch(cmd["app"])
             s.waitForSettle(2500, 300)
             if (!s.inAppSearch(cmd["q"])) "Opened ${cmd["app"]}, but I couldn't find its search box."
@@ -208,6 +213,28 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         "quick_settings" -> { s.global("quick_settings"); "Quick settings." }
         "settings_home" -> { start(Intent(Settings.ACTION_SETTINGS)); "Settings opened." }
         else -> null
+    }
+
+    /**
+     * Opens an app's search results directly through its own link, when it has one and is installed.
+     * Returns the package that opened, or null to fall back to tapping the search box.
+     */
+    private fun deepSearch(app: String, q: String): String? {
+        val e = enc(q)
+        val (pkg, intent) = when (app.lowercase().trim()) {
+            "youtube", "yt" -> "com.google.android.youtube" to Intent(Intent.ACTION_SEARCH).putExtra("query", q)
+            "play store", "google play", "playstore", "play" -> "com.android.vending" to Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$e&c=apps"))
+            "spotify" -> "com.spotify.music" to Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q)))
+            "youtube music", "yt music" -> "com.google.android.apps.youtube.music" to Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$e"))
+            "maps", "google maps" -> "com.google.android.apps.maps" to Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$e"))
+            "amazon" -> "in.amazon.mShop.android.shopping" to Intent(Intent.ACTION_VIEW, Uri.parse("https://www.amazon.in/s?k=$e"))
+            "flipkart" -> "com.flipkart.android" to Intent(Intent.ACTION_VIEW, Uri.parse("https://www.flipkart.com/search?q=$e"))
+            "chrome", "google" -> "com.android.chrome" to Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$e"))
+            else -> return null
+        }
+        intent.setPackage(pkg)
+        if (intent.resolveActivity(context.packageManager) == null) return null
+        return try { start(intent); pkg } catch (_: Exception) { null }
     }
 
     /** Google search in Chrome (or the browser named) without Android asking which app to use. */
