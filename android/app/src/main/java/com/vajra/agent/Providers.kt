@@ -31,10 +31,26 @@ object Providers {
     }
 
     fun keyHelp(p: String) = when (p) {
-        CLAUDE -> "Get a key at console.anthropic.com → API keys (paid per use)."
-        GEMINI -> "Get a free key at aistudio.google.com/apikey. On the free plan Google may use what's sent to improve its products."
-        OPENROUTER -> "Get a key at openrouter.ai/keys. Models ending in :free cost nothing (with limits)."
+        CLAUDE -> "Paid per use. Tap below, create a key, copy it, come back: Vajra fills it in."
+        GEMINI -> "Free. Tap below, tap \"Create API key\", copy it and come back: Vajra fills it in. On the free plan Google may use what's sent to improve its products."
+        OPENROUTER -> "Tap below, create a key, copy it, come back: Vajra fills it in. Models ending in :free cost nothing (with limits)."
         else -> ""
+    }
+
+    /** Where to get a key (opened in the browser, where the person is already signed in). */
+    fun keyUrl(p: String) = when (p) {
+        GEMINI -> "https://aistudio.google.com/apikey"
+        CLAUDE -> "https://console.anthropic.com/settings/keys"
+        OPENROUTER -> "https://openrouter.ai/keys"
+        else -> null
+    }
+
+    /** What a copied key looks like, so Vajra can pick it up from the clipboard. */
+    fun keyPattern(p: String): Regex? = when (p) {
+        GEMINI -> Regex("AIza[0-9A-Za-z_-]{30,}")
+        CLAUDE -> Regex("sk-ant-[0-9A-Za-z_-]{20,}")
+        OPENROUTER -> Regex("sk-or-[0-9A-Za-z_-]{20,}")
+        else -> null
     }
 
     fun defaultModel(p: String) = when (p) {

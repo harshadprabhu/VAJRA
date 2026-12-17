@@ -33,6 +33,9 @@ class MainActivity : Activity() {
     private lateinit var aiSection: View
     private lateinit var swarmCount: TextView
     private var swarmChecks: List<CheckBox> = emptyList()
+    private var redrawAi: () -> Unit = {}
+    /** The provider whose key page we opened; its key is picked up from the clipboard on return. */
+    private var waitingForKey: String? = null
     private val logLines = ArrayDeque<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -155,6 +158,14 @@ class MainActivity : Activity() {
                 }
                 else -> {
                     Providers.keyHelp(p).takeIf { it.isNotBlank() }?.let { details.addView(ui.note(it)) }
+                    Providers.keyUrl(p)?.let { url ->
+                        val name = Providers.label(p).substringBefore(" (")
+                        details.addView(ui.primary(if (p == Providers.GEMINI) "Get my free Gemini key" else "Get my $name key") {
+                            waitingForKey = p
+                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                        })
+                        details.addView(ui.space(10))
+                    }
                     val url = if (p == Providers.CUSTOM) ui.field("Server address, ending in /v1", prefs.baseUrl) else null
                     val key = ui.field("API key", prefs.keyFor(p), secret = true)
                     val model = ui.field("Model", prefs.modelFor(p))
@@ -172,6 +183,7 @@ class MainActivity : Activity() {
             }
         }
         showDetails(prefs.provider)
+        redrawAi = { showDetails(prefs.provider); refreshProviderLines(providers) }
         providers.setOnCheckedChangeListener { _, checkedId ->
             Providers.ALL.getOrNull(checkedId - 2000)?.let { prefs.provider = it; showDetails(it); refreshStatus() }
         }
@@ -330,6 +342,29 @@ class MainActivity : Activity() {
             else -> ""
         }
         serviceStatus.visibility = if (serviceStatus.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    // The clipboard can only be read while Vajra has focus, so check when the window gets it back.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) pickUpCopiedKey()
+    }
+
+    /** After "Get my key": if a key for that AI was copied, save it so nobody has to paste or type it. */
+    private fun pickUpCopiedKey() {
+        // (If Android closed Vajra while you were in the browser, the chosen AI without a key is used.)
+        val p = waitingForKey ?: prefs.provider.takeIf { Providers.keyUrl(it) != null && prefs.keyFor(it).isEmpty() } ?: return
+        val pattern = Providers.keyPattern(p) ?: return
+        val clip = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip ?: return
+        val text = (0 until clip.itemCount).joinToString(" ") { clip.getItemAt(it).coerceToText(this).toString() }
+        val key = pattern.find(text)?.value ?: return
+        waitingForKey = null
+        if (key == prefs.keyFor(p)) return
+        prefs.setKeyFor(p, key)
+        prefs.provider = p
+        redrawAi(); refreshStatus()
+        toast("${Providers.label(p).substringBefore(" (")} key added. You're ready.")
+        addLog("${Providers.label(p).substringBefore(" (")} key added from the clipboard")
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
