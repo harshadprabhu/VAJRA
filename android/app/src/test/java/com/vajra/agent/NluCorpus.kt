@@ -659,6 +659,11 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         t("set #4 to 50%", AgentText.Cmd.Slide(4, "50"))
         val ls = AgentText.Lines(); val got = ls.feed("type #8 \"te") + ls.feed("st\"\ntap #3\n") + ls.flush()
         if (got != listOf("type #8 \"test\"", "tap #3")) out.add("[agent] lines keep quotes: $got")
+        // A long prompt with line breaks stays one typed text.
+        val ml = AgentText.Lines()
+        val mlGot = ml.feed("type #5 \"You are a travel planner.\nPlan 3 days in Dapoli.") + ml.feed("\nIncl") + ml.feed("ude beaches.\" enter\ntap #9\n") + ml.flush()
+        if (mlGot.size != 2 || AgentText.parse(mlGot[0]) != AgentText.Cmd.Type(5, "You are a travel planner.\nPlan 3 days in Dapoli.\nInclude beaches.", true))
+            out.add("[agent] multi-line type: $mlGot -> ${mlGot.map { AgentText.parse(it) }}")
         if (AgentText.parse("I will now tap the button") !is AgentText.Cmd.Unknown) out.add("[agent] prose must not become an action")
         val labels = AgentText.labels("Active app: x\n[12] Button: Send | Send message (tap) @900,950\n[3] TextView: Display @500,300")
         if (labels != mapOf(12 to "Send | Send message", 3 to "Display")) out.add("[agent] labels: $labels")
@@ -678,6 +683,9 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val calls = (tc.firstOrNull() as? LiveText.Event.Tools)?.calls
         if (calls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Tap(7), AgentText.Cmd.Type(null, "hi", true))) out.add("[live] tool calls: $calls")
         if (LiveText.read("""{"setupComplete":{}}""") != listOf(LiveText.Event.Ready)) out.add("[live] setup complete")
+        if (!LiveText.saidButDidNothing("Okay, clicking See more now.", 0)) out.add("[live] claim without action not caught")
+        if (LiveText.saidButDidNothing("Okay, clicking See more now.", 1)) out.add("[live] claim with action flagged")
+        if (LiveText.saidButDidNothing("Which contact do you mean?", 0)) out.add("[live] a question isn't a claim")
         val dc = LiveText.read("""{"toolCall":{"functionCalls":[{"id":"d1","name":"draw","args":{"points":"100,100 200,150 300,100"}},{"id":"d2","name":"drag","args":{"from_number":3,"to_x":500,"to_y":800}}]}}""")
         val dcalls = (dc.firstOrNull() as? LiveText.Event.Tools)?.calls
         if (dcalls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Draw(listOf(100 to 100, 200 to 150, 300 to 100)), AgentText.Cmd.Drag(3, 0, 0, null, 500, 800)))

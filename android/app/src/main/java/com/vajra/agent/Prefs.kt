@@ -127,6 +127,12 @@ class Prefs(context: Context) {
         }
 
     /** Swarm mode: several AIs work on the same job at once (see Swarm.kt). */
+    /** The Accessibility disclosure version the person agreed to (0 = not yet; -1 = said no). */
+    var accessConsent: Int
+        get() = sp.getInt("access_consent", 0)
+        set(v) = sp.edit().putInt("access_consent", v).apply()
+    val agreed: Boolean get() = accessConsent >= Disclosure.VERSION
+
     /** AI ears: an AI with the person's key (Groq/Mistral/Gemini) writes down what was said, instead of the phone's recogniser. */
     var aiEars: Boolean
         get() = sp.getBoolean("ai_ears", true)

@@ -74,6 +74,12 @@ class Agent private constructor(private val context: Context) {
             log("Turn on the Vajra accessibility service first.")
             return
         }
+        // No acting in other apps until the person has read and agreed to the Accessibility disclosure.
+        if (!prefs.agreed) {
+            log("Vajra needs your agreement first: open Vajra and read \"Before Vajra can use your apps\".")
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
         stopped.set(false)
         halting = false
         running = true

@@ -74,6 +74,55 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshAll()
+        // Shown during normal use until answered (and again after its text changes), not hidden in a menu.
+        if (prefs.accessConsent == 0 || (prefs.accessConsent in 1 until Disclosure.VERSION)) showDisclosure()
+    }
+
+    private var disclosure: android.app.Dialog? = null
+
+    /**
+     * The Accessibility disclosure: what Vajra reads, how it's used and shared, and the person's control.
+     * Its own screen (not mixed with other permissions); nothing happens until they tick the box and agree.
+     */
+    private fun showDisclosure() {
+        if (disclosure?.isShowing == true) return
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(22), ui.px(28), ui.px(22), ui.px(24)) }
+        body.addView(ui.text(Disclosure.TITLE, 24f, Ui.TEXT, ui.medium))
+        body.addView(ui.space(14))
+        for ((head, text) in Disclosure.SECTIONS) {
+            body.addView(ui.text(head, 15.5f, Ui.TEXT, ui.medium))
+            body.addView(ui.space(4))
+            body.addView(ui.text(text, 14f, Ui.SUB).apply { setLineSpacing(0f, 1.25f) })
+            body.addView(ui.space(14))
+        }
+        val agree = android.widget.CheckBox(this).apply {
+            text = Disclosure.AGREE_BOX; setTextColor(Ui.TEXT); textSize = 14.5f
+            buttonTintList = android.content.res.ColorStateList.valueOf(Ui.BLUE)
+        }
+        body.addView(agree)
+        body.addView(ui.space(12))
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val accept = ui.primary(Disclosure.AGREE_BUTTON) {
+            if (!agree.isChecked) { toast("Tick the box first if you agree"); return@primary }
+            prefs.accessConsent = Disclosure.VERSION
+            addLog("You agreed to the Accessibility disclosure (version ${Disclosure.VERSION}).")
+            dialog.dismiss()
+            if (!hands()) startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            refreshAll()
+        }.apply { alpha = 0.45f }
+        agree.setOnCheckedChangeListener { _, on -> accept.alpha = if (on) 1f else 0.45f }
+        body.addView(accept)
+        body.addView(ui.space(8))
+        body.addView(ui.glassButton(Disclosure.DECLINE_BUTTON) {
+            prefs.accessConsent = -1
+            dialog.dismiss()
+            toast(Disclosure.DECLINED_NOTE)
+            refreshAll()
+        })
+        dialog.setContentView(ScrollView(this).apply { setBackgroundColor(Color.rgb(10, 14, 19)); addView(body) })
+        dialog.setCancelable(false)
+        disclosure = dialog
+        dialog.show()
     }
 
     private fun refreshAll() {
@@ -300,8 +349,8 @@ class MainActivity : Activity() {
                 if (done) null else ui.glassButton(action) { go() }.apply { minHeight = ui.px(40) },
                 if (done) Ui.GOOD else Ui.BLUE))
         }
-        step(hands(), "1", "Let Vajra tap and type", "Turn Vajra on in Accessibility", "Turn on") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        step(hands() && prefs.agreed, "1", "Let Vajra tap and type", "Read what Vajra reads, then turn it on", "Turn on") {
+            showDisclosure()
         }
         step(voice(), "2", "Let Vajra hear you", "Allow the microphone", "Allow") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)

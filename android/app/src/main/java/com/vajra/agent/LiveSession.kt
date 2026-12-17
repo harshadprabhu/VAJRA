@@ -49,6 +49,8 @@ class LiveSession(private val service: VajraService, private val onFail: (String
     @Volatile private var lastHeardAt = 0L
     @Volatile private var firstToolAt = 0L
     @Volatile private var firstAudioAt = 0L
+    @Volatile private var toolsThisTurn = 0
+    @Volatile private var nudged = false
 
     fun start() {
         if (running) return
@@ -125,11 +127,18 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 if (lastHeardAt > 0) LogBus.log("Live timing: words came in over ${lastHeardAt - turnStart} ms; after your last word: " +
                     (if (firstToolAt > 0) "first action ${firstToolAt - lastHeardAt} ms, " else "") +
                     (if (firstAudioAt > 0) "first voice ${firstAudioAt - lastHeardAt} ms, " else "") + "turn done ${now - lastHeardAt} ms")
+                // Said it was acting but called no tool: remind it once to actually do it.
+                if (LiveText.saidButDidNothing(said.toString(), toolsThisTurn) && !nudged) {
+                    nudged = true
+                    LogBus.log("Live: it said \"${said.toString().trim().take(50)}\" but did nothing; reminding it to act")
+                    ws?.send(LiveText.note(LiveText.NUDGE))
+                } else if (heard.isNotBlank()) nudged = false
                 heard.setLength(0); said.setLength(0)
-                lastHeardAt = 0; firstToolAt = 0; firstAudioAt = 0
+                lastHeardAt = 0; firstToolAt = 0; firstAudioAt = 0; toolsThisTurn = 0
             }
             is LiveText.Event.Tools -> tools.also {
                 if (firstToolAt == 0L) firstToolAt = System.currentTimeMillis()
+                toolsThisTurn += e.calls.size
                 LogBus.log("Live: model asked for ${e.calls.joinToString { it.name }}" +
                     (if (lastHeardAt > 0) " ${System.currentTimeMillis() - lastHeardAt} ms after your last word" else ""))
             }.execute {

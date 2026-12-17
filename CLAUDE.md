@@ -81,6 +81,9 @@ accessibility), not screenshots or video.
   enter, scroll, back/home, open <app>, wait, done:, ask:), each runs as it arrives; after any screen-changing
   command Vajra looks again (no blind guessing). Elements are re-read before acting and refused if changed.
   Stuck (screen unchanged) -> tell the AI, use the stronger model; 3x -> ask the user. Risky labels confirm.
+  Long typed text: AgentText.Lines keeps a `type "...` open across line breaks until its quote closes (long
+  prompts were cut to nothing); agent max_tokens 700. Live: if a turn's speech claims an action but no tool was
+  called, LiveText.NUDGE is sent once as clientContent (it used to say "clicking See more" and do nothing).
   Freehand + drag (Dec 17 2026, Harshad: Excalidraw drawing came out as shapes; the agent had no drag/draw):
   `draw X,Y X,Y ...` = one smooth finger stroke (0-1000 points, ~1.5 px/ms), up to 25 per reply, not counted
   as "stuck"; `drag A to B` (#N or X Y) = VajraService.dragHold: 650 ms hold then a joined continueStroke move
@@ -136,6 +139,14 @@ accessibility), not screenshots or video.
 - The user can always stop the agent instantly.
 - Android builds happen only in CI (the user has no Android Studio). After
   changing `android/`, push and check the Actions run; fix failures from its log.
+
+## Google Play and consent (Dec 17 2026)
+
+- Play policy prohibits Accessibility apps that autonomously plan and execute actions (unless a genuine
+  accessibility tool); rule-based scripts are allowed. Vajra's AI agent is distributed outside Play (GitHub).
+  See docs/play-accessibility.md. Never claim Play compliance for the AI agent.
+- In-app disclosure + consent: Disclosure.kt (text, VERSION, AGENT_RULES), MainActivity.showDisclosure() on launch
+  until answered and from setup step 1; Agent.start refuses until Prefs.agreed.
 
 ## Privacy decisions
 
