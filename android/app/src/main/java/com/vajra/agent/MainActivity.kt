@@ -138,7 +138,7 @@ class MainActivity : Activity() {
      */
     private fun readAloudAndListen(dialog: android.app.Dialog, answer: (Boolean) -> Unit) {
         var tts: android.speech.tts.TextToSpeech? = null
-        fun listen() = runOnUiThread {
+        fun listen(): Unit = runOnUiThread {
             if (!dialog.isShowing || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
                 !android.speech.SpeechRecognizer.isRecognitionAvailable(this)) return@runOnUiThread
             val sr = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
