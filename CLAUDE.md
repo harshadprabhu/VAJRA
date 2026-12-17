@@ -61,6 +61,15 @@ accessibility), not screenshots or video.
   OpenAI's open-source OAuth+PKCE flow, loopback 127.0.0.1:1455 listener, Responses API with store=false,
   stream=true), Claude / Gemini / OpenRouter API keys, or another OpenAI-compatible server. `LlmClient`
   streams from all of them. Screenshots go to the cloud only if he ticks the box (default off).
+  Swarm mode (`Swarm.kt`, pure parts in `SwarmText.kt`, tested in NluCorpus.swarmChecks): several chosen AIs
+  (Prefs.swarmMembers, cloud providers + on-phone model) race to write the plan; the first complete line wins
+  and the others are cancelled. Long reading ("summarise the whole chat/page", "read the whole article and
+  tell me X") scrolls through up to 15 screens (chats scroll up), splits the text, each AI notes its share
+  in parallel, one merges. Voice toggle "turn on/off swarm mode". The screen is still driven one step at a time.
+  Look (`Ui.kt`): gunmetal #171C21 / cards #20272E / seams #313A43 / silver #E2E8EE / ash #8C99A6 / one
+  lightning blue #4FB3E8 (from the logo); Rajdhani (res/font, OFL in docs/licenses) for titles and buttons;
+  `ProngBar` = the vajra's three prongs lit for Hands (accessibility) / Voice (mic) / Brain (an AI), tap to fix.
+  Keep new settings inside the existing cards; no other accents.
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
   failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).

@@ -607,7 +607,23 @@ object Rules {
         return cmd("notifications", "who" to who)
     }
 
+    /** Chats keep older messages above, so reading a whole chat scrolls up. */
+    private fun chatDir(thing: String) = if (Regex("chat|conversation|thread").containsMatchIn(thing)) "up" else "down"
+
     private fun readScreen(c: String): Cmd? {
+        // Swarm mode on/off (several AIs at once).
+        re("^(?:(?:turn|switch) )?(on|off|start|stop|enable|disable) (?:the )?swarm(?: mode)?$|^(?:turn |switch )?(?:the )?swarm(?: mode)? (on|off)$|^(use|start) (?:the )?swarm(?: mode)?$").matchEntire(c)?.let { m ->
+            val w = m.groupValues.drop(1).first { it.isNotEmpty() }.lowercase()
+            return cmd("swarm", "on" to (w in setOf("on", "start", "enable", "use")).toString())
+        }
+        // Long reading: scroll through the whole page or chat, then answer (swarm splits the work).
+        val whole = "(?:the |this )?(?:whole|entire|full|complete) (page|chat|conversation|thread|article|document|doc|email|mail|screen|group chat)"
+        re("^(?:summari[sz]e|sum up|tldr(?: of)?|give me (?:a )?summary of) $whole$").matchEntire(c)?.let {
+            return cmd("screen", "mode" to "whole", "q" to "Summarise this ${it.groupValues[1]}", "dir" to chatDir(it.groupValues[1]))
+        }
+        re("^(?:read|go through|scan|check) $whole and (.+)$").matchEntire(c)?.let {
+            return cmd("screen", "mode" to "whole", "q" to it.groupValues[2].replaceFirstChar { ch -> ch.uppercase() }, "dir" to chatDir(it.groupValues[1]))
+        }
         if (re("^(?:read (?:this|it|the screen|this page|this (?:out|aloud))|read (?:it|this) (?:out|aloud)|read out (?:this|the screen))$").matches(c))
             return cmd("screen", "mode" to "read")
         if (re("^(?:summari[sz]e|sum up|tldr|give me (?:a )?summary of|what(?:'s| is) (?:on )?(?:this|my|the) (?:screen|page))(?: this| the screen| this page| it| this article)?$").matches(c))

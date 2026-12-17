@@ -11,14 +11,27 @@ import java.net.URL
  * or the Responses API with a "Sign in with ChatGPT" token. Every reply streams.
  */
 class LlmClient(private val prefs: Prefs) {
+    // Set per call. Swarm mode gives each AI its own LlmClient, so calls never share this.
+    @Volatile private var cancel: Cancel? = null
 
     /** Sends one system + user message (and a screenshot, only if given) and returns the whole reply. */
-    fun chat(system: String, user: String, imagePath: String? = null): String =
-        stream(system, user, imagePath, maxTokens = 600) {}
+    fun chat(system: String, user: String, imagePath: String? = null, provider: String = prefs.provider, maxTokens: Int = 600): String =
+        stream(system, user, imagePath, maxTokens = maxTokens, provider = provider) {}
+
+    /** Lets another thread stop a reply mid-way (swarm mode stops the slower AIs). */
+    class Cancel {
+        @Volatile var cancelled = false
+        @Volatile internal var conn: HttpURLConnection? = null
+        fun cancel() { cancelled = true; runCatching { conn?.disconnect() } }
+    }
 
     /** Streams the reply: onText gets each new piece as it arrives. Returns the whole reply. */
-    fun stream(system: String, user: String, imagePath: String? = null, maxTokens: Int = 400, onText: (String) -> Unit): String {
-        val p = prefs.provider
+    fun stream(
+        system: String, user: String, imagePath: String? = null, maxTokens: Int = 400,
+        provider: String = prefs.provider, cancel: Cancel? = null, onText: (String) -> Unit,
+    ): String {
+        val p = provider
+        this.cancel = cancel
         val image = imagePath?.takeIf { p != Providers.FREE }?.let {
             android.util.Base64.encodeToString(java.io.File(it).readBytes(), android.util.Base64.NO_WRAP)
         }
@@ -124,8 +137,10 @@ class LlmClient(private val prefs: Prefs) {
         onText: ((String) -> Unit)? = null, piece: (event: String, data: String) -> String,
     ): String {
         val conn = URL(url).openConnection() as HttpURLConnection
+        cancel?.conn = conn
         val full = StringBuilder()
         try {
+            if (cancel?.cancelled == true) return ""
             conn.requestMethod = "POST"
             conn.connectTimeout = 20_000
             conn.readTimeout = 120_000 // our own server may wait for its GPU to start
@@ -136,11 +151,12 @@ class LlmClient(private val prefs: Prefs) {
             if (code !in 200..299) {
                 val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val msg = try { JSONObject(err).let { o -> o.optJSONObject("error")?.optString("message") ?: o.optString("error") } } catch (_: Exception) { null }
-                throw RuntimeException(friendlyError(code, msg?.takeIf { it.isNotBlank() } ?: err.take(200)))
+                throw RuntimeException(friendlyError(url, code, msg?.takeIf { it.isNotBlank() } ?: err.take(200)))
             }
             var event = ""
             conn.inputStream.bufferedReader().useLines { lines ->
                 for (line in lines) {
+                    if (cancel?.cancelled == true) break
                     if (line.startsWith("event:")) { event = line.removePrefix("event:").trim(); continue }
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
@@ -157,9 +173,9 @@ class LlmClient(private val prefs: Prefs) {
         }
     }
 
-    private fun friendlyError(code: Int, msg: String): String = when {
-        prefs.provider == Providers.FREE && code == 429 -> msg.ifBlank { "Vajra Free is busy: wait a minute." }
-        code == 401 || code == 403 -> "The ${Providers.label(prefs.provider).substringBefore(" (")} key or sign-in was refused: $msg"
+    private fun friendlyError(url: String, code: Int, msg: String): String = when {
+        url.startsWith(Providers.freeUrl.ifEmpty { "-" }) && code == 429 -> msg.ifBlank { "Vajra Free is busy: wait a minute." }
+        code == 401 || code == 403 -> "The AI at ${URL(url).host} refused the key or sign-in: $msg"
         code == 429 -> "Too many requests to the AI right now: $msg"
         else -> "AI error $code: $msg"
     }

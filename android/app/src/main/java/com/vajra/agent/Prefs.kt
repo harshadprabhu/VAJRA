@@ -101,13 +101,26 @@ class Prefs(context: Context) {
     fun chatgptSignOut() = sp.edit().remove("cg_access").remove("cg_refresh").remove("cg_expires").remove("cg_email").apply()
 
     /** True when the chosen cloud AI is ready to use. */
-    val isConfigured: Boolean
-        get() = when (provider) {
+    val isConfigured: Boolean get() = readyFor(provider)
+
+    /** True when this cloud AI has what it needs (key, sign-in or free server). */
+    fun readyFor(p: String): Boolean = when (p) {
             Providers.FREE -> Providers.freeUrl.isNotEmpty()
             Providers.CHATGPT -> chatgptRefresh.isNotEmpty() || chatgptAccess.isNotEmpty()
             Providers.CUSTOM -> baseUrl.isNotEmpty() && apiKey.isNotEmpty()
-            else -> keyFor(provider).isNotEmpty()
+            else -> keyFor(p).isNotEmpty()
         }
+
+    /** Swarm mode: several AIs work on the same job at once (see Swarm.kt). */
+    var swarm: Boolean
+        get() = sp.getBoolean("swarm", false)
+        set(v) = sp.edit().putBoolean("swarm", v).apply()
+
+    /** Which AIs join the swarm: provider ids plus Swarm.PHONE for the on-device model. */
+    var swarmMembers: Set<String>
+        get() = sp.getString("swarm_members", null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
+            ?: Providers.ALL.toSet()
+        set(v) = sp.edit().putString("swarm_members", v.joinToString(",")).apply()
 
     /** The free tier is text-only; every other choice can look at screenshots (if the user allows it). */
     val cloudCanSee: Boolean

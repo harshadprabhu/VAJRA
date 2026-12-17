@@ -353,11 +353,12 @@ class Agent private constructor(private val context: Context) {
      * Returns null to let the older one-step-at-a-time loop try instead.
      */
     private fun planAndRun(service: VajraService, command: String, history: ArrayList<String>): String? {
+        val swarm = Swarm.active(context, prefs)
         val useCloud = prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY
         val usePhone = !useCloud && LocalModel.isDownloaded(context) && prefs.mode != Prefs.MODE_SERVER_ONLY
-        if (!useCloud && !usePhone) return null
-        if (usePhone && !LocalModel.isLoaded) LocalModel.load(context)
-        val brain = if (useCloud) "cloud" else "phone"
+        if (!swarm && !useCloud && !usePhone) return null
+        if (!swarm && usePhone && !LocalModel.isLoaded) LocalModel.load(context)
+        var brain = if (swarm) "swarm" else if (useCloud) "cloud" else "phone"
         var steps = 0
         for (round in 1..4) {
             if (stopped.get()) return "Stopped by you."
@@ -374,7 +375,8 @@ class Agent private constructor(private val context: Context) {
                 val splitter = PlanText.Splitter()
                 try {
                     val onText: (String) -> Unit = { piece -> splitter.feed(piece).forEach { queue.put(it) } }
-                    if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText = onText)
+                    if (swarm) Swarm.race(context, prefs, PlanText.PROMPT, user, 400, onWinner = { brain = "swarm: $it" }, onText = onText)
+                    else if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText = onText)
                     else LocalModel.stream(PlanText.PROMPT, user, 220, onText)
                     splitter.flush().forEach { queue.put(it) }
                 } catch (e: Exception) {

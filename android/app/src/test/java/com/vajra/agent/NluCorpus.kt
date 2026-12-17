@@ -376,6 +376,15 @@ home | what did andy say | notifications(who=andy)
 home | read this | screen(mode=read)
 home | summarise this page | screen(mode=summarise)
 home | what's on my screen | screen(mode=summarise)
+home | summarise the whole chat | screen(mode=whole && dir=up && q=Summarise this chat
+com.whatsapp | summarize this entire conversation | screen(mode=whole && dir=up
+home | summarise the whole page | screen(mode=whole && dir=down
+com.android.chrome | read the whole article and tell me the main points | screen(mode=whole && q=Tell me the main points
+com.whatsapp | go through the whole group chat and tell me what rahul said about the party | screen(mode=whole && dir=up && rahul
+home | turn on swarm mode | swarm(on=true
+home | swarm mode off | swarm(on=false
+home | use swarm | swarm(on=true
+home | disable swarm | swarm(on=false
 home | what is this | skill:lens
 home | google lens this | skill:lens
 home | make a digital copy of this diagram | skill:diagram
@@ -540,11 +549,43 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** Swarm mode's pure parts: splitting long text, sharing it out, and the planning race. */
+    fun swarmChecks(): List<String> {
+        val out = ArrayList<String>()
+        val text = (1..400).joinToString("\n") { "line $it of a long chat with some words in it" }
+        val parts = SwarmText.chunks(text, 5000)
+        if (parts.size < 3 || parts.any { it.length > 5000 }) out.add("[swarm] chunks: ${parts.map { it.length }}")
+        if (parts.joinToString("\n") != text) out.add("[swarm] chunks lost or changed text")
+        if (parts.drop(1).any { !it.startsWith("line ") }) out.add("[swarm] chunks should cut at line ends")
+        val shared = SwarmText.assign(parts, listOf("a", "b"))
+        if (shared.getValue("a").map { it.first } != parts.indices.filter { it % 2 == 0 }) out.add("[swarm] assign: $shared")
+        // Race: b finishes a line first and wins; a's words never reach the plan.
+        val got = StringBuilder()
+        var won = ""
+        val race = SwarmText.Race({ won = it }) { got.append(it) }
+        race.feed("a", "Open You")
+        race.feed("b", "open ")
+        race.feed("b", "youtube\ntap se")
+        if (race.feed("a", "Tube\n")) out.add("[swarm] loser should be told to stop")
+        race.feed("b", "arch\n")
+        if (won != "b" || got.toString() != "open youtube\ntap search\n") out.add("[swarm] race: won=$won got=${got}")
+        // Nobody wrote a line break: the first to finish wins.
+        val got2 = StringBuilder()
+        val r2 = SwarmText.Race { got2.append(it) }
+        r2.feed("a", "done: it's 5 pm")
+        if (!r2.finished("a") || got2.toString() != "done: it's 5 pm") out.add("[swarm] finish-without-newline")
+        // A blank first line doesn't win.
+        val r3 = SwarmText.Race { }
+        r3.feed("a", "\n")
+        if (r3.winner != null) out.add("[swarm] blank line won")
+        return out
+    }
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")
