@@ -133,6 +133,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("access_consent", v).apply()
     val agreed: Boolean get() = accessConsent >= Disclosure.VERSION
 
+    /** Hands-free: start listening by itself whenever Vajra starts (no tap needed). On by default. */
+    var handsFree: Boolean
+        get() = sp.getBoolean("hands_free", true)
+        set(v) = sp.edit().putBoolean("hands_free", v).apply()
+
     /** AI ears: an AI with the person's key (Groq/Mistral/Gemini) writes down what was said, instead of the phone's recogniser. */
     var aiEars: Boolean
         get() = sp.getBoolean("ai_ears", true)

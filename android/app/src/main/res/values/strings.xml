@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vajra</string>
-    <string name="a11y_description">Lets Vajra read the screen and tap, type and scroll in other apps when you give it a command. Vajra asks before anything that sends, deletes, pays or posts.</string>
+    <string name="a11y_description">Vajra is an accessibility tool for people who cannot use their hands. It lets you control your phone entirely by voice: Vajra reads the screen and taps, types, scrolls and opens apps for you when you say what you want. It asks before anything that pays, deletes, posts or calls, and never types passwords or codes.</string>
 </resources>

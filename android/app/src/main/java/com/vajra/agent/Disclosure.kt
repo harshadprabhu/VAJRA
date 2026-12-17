@@ -7,15 +7,15 @@ package com.vajra.agent
  */
 object Disclosure {
     /** Bump when the text changes in a way people should agree to again. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     const val TITLE = "Before Vajra can use your apps"
 
     val SECTIONS: List<Pair<String, String>> = listOf(
         "Why Vajra uses Accessibility" to
-            "Vajra is a voice assistant that operates apps on this phone for you, only when you ask it to. To tap, type, " +
-            "scroll and read the screen the way you would, it uses Android's Accessibility Service. Vajra is a general " +
-            "assistant, not an accessibility tool designed for people with disabilities.",
+            "Vajra is an accessibility tool for people who can't use their hands. It lets you control this phone entirely " +
+            "by voice: you say what you want, and Vajra reads the screen and taps, types, scrolls and opens apps for you, " +
+            "only when you ask. To do that the way a person would, it uses Android's Accessibility Service.",
         "What Vajra reads" to
             "• The text, buttons and other items on the screen of the app you're using, which can include messages, names, " +
             "phone numbers, email addresses and anything else shown there.\n" +
@@ -33,7 +33,7 @@ object Disclosure {
             "• Vajra only acts after you give it a command, and only for that command.\n" +
             "• It asks you first before paying, deleting, posting publicly, calling or installing anything.\n" +
             "• It never types passwords, PINs, one-time codes or card numbers.\n" +
-            "• Tap the bubble or say \"stop\" to stop it at once.\n" +
+            "• Say \"stop\" (or tap the bubble) to stop it at once.\n" +
             "• Turn it off any time: Settings > Accessibility > Vajra. You can also clear its keys and history in the app.",
         "Please know" to
             "AI can make mistakes: it may tap the wrong thing or misunderstand you. Check important actions, especially " +

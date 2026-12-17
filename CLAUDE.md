@@ -12,7 +12,7 @@ consumer Claude/Gemini subscription logins: Anthropic and Google forbid it.
 
 ## What it is
 
-A Skydive-like agent: English commands (typed or spoken) → our own
+An accessibility tool for people who can't use their hands (Skydive-like): English commands (typed or spoken) → our own
 open-weight model plans one action at a time → the client performs it.
 Screens are read as control lists (Windows UI Automation / Android
 accessibility), not screenshots or video.
@@ -142,9 +142,10 @@ accessibility), not screenshots or video.
 
 ## Google Play and consent (Dec 17 2026)
 
-- Play policy prohibits Accessibility apps that autonomously plan and execute actions (unless a genuine
-  accessibility tool); rule-based scripts are allowed. Vajra's AI agent is distributed outside Play (GitHub).
-  See docs/play-accessibility.md. Never claim Play compliance for the AI agent.
+- PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their
+  hands: full phone control by voice. The service declares isAccessibilityTool="true"; Play allows autonomous
+  functionality only when it serves that core purpose, and Google reviews the claim. Keep every feature hands-free
+  (Prefs.handsFree default on: listening starts with the service; voice stop/confirm). See docs/play-accessibility.md.
 - In-app disclosure + consent: Disclosure.kt (text, VERSION, AGENT_RULES), MainActivity.showDisclosure() on launch
   until answered and from setup step 1; Agent.start refuses until Prefs.agreed.
 

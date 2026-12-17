@@ -224,6 +224,7 @@ class MainActivity : Activity() {
         })
         behave.addView(ui.toggleRow("Read answers out loud", "Time, maths and summaries. Never \"done\".", prefs.speak) { prefs.speak = it })
         behave.addView(ui.toggleRow("Ask before sending a message", null, prefs.confirmSend) { prefs.confirmSend = it })
+        behave.addView(ui.toggleRow("Hands-free", "Start listening by itself whenever Vajra starts, also after a restart. No tap needed.", prefs.handsFree) { prefs.handsFree = it })
         behave.addView(ui.toggleRow("Wake word", "Only act when you start with \"Vajra\".", prefs.wakeWord) { prefs.wakeWord = it })
         behave.addView(ui.toggleRow("Vajra Live",
             "One live Gemini session hears you, sees the screen, talks and acts, like Skydive. You can interrupt it. " +
