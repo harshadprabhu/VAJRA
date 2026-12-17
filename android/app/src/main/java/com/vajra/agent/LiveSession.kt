@@ -31,10 +31,6 @@ class LiveSession(private val service: VajraService, private val onFail: (String
     private var modelIdx = 0
     private var reconnects = 0
     private val tools = Executors.newSingleThreadExecutor()
-    private val agent = AgentLoop(service, prefs, { !running }, LogBus::log)
-    private val screen = Any()
-    @Volatile private var labels: Map<Int, String> = emptyMap()
-    @Volatile private var lastSig = ""
     private val speech = LinkedBlockingQueue<ByteArray>()
     @Volatile private var lastSpokeAt = 0L
     private var track: AudioTrack? = null
@@ -50,7 +46,6 @@ class LiveSession(private val service: VajraService, private val onFail: (String
     @Volatile private var firstToolAt = 0L
     @Volatile private var firstAudioAt = 0L
     @Volatile private var toolsThisTurn = 0
-    @Volatile private var nudged = false
 
     fun start() {
         if (running) return
@@ -106,7 +101,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
             LiveText.Event.Ready -> if (!ready) {
                 ready = true; reconnects = 0
                 LogBus.log("Vajra Live on (${model()}): talk naturally; you can interrupt.")
-                if (track == null) { routeAudio(); startSpeaker(); startMic(); startEyes() }
+                if (track == null) { routeAudio(); startSpeaker(); startMic() }
             }
             is LiveText.Event.Speech -> {
                 lastSpokeAt = System.currentTimeMillis()
@@ -117,6 +112,10 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 if (heard.isEmpty()) turnStart = System.currentTimeMillis()
                 lastHeardAt = System.currentTimeMillis()
                 heard.append(e.text)
+                // "Stop" while the agent is working stops it at once (the voice model waits for the task's result).
+                if (Agent.get(service).running && Regex("^\\W*(?:stop|cancel|ruko|ruk ja|bas|wait|enough)\\b", RegexOption.IGNORE_CASE).containsMatchIn(heard)) {
+                    Agent.get(service).stop(); LogBus.log("Live: you said stop")
+                }
                 // A question is waiting ("Send it?", "Allow?"): your spoken yes/no answers it.
                 if (service.answerByVoice(heard.toString())) LogBus.log("Live: you answered \"${heard.toString().trim()}\"")
             }
@@ -129,12 +128,6 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 if (lastHeardAt > 0) LogBus.log("Live timing: words came in over ${lastHeardAt - turnStart} ms; after your last word: " +
                     (if (firstToolAt > 0) "first action ${firstToolAt - lastHeardAt} ms, " else "") +
                     (if (firstAudioAt > 0) "first voice ${firstAudioAt - lastHeardAt} ms, " else "") + "turn done ${now - lastHeardAt} ms")
-                // Said it was acting but called no tool: remind it once to actually do it.
-                if (LiveText.saidButDidNothing(said.toString(), toolsThisTurn) && !nudged) {
-                    nudged = true
-                    LogBus.log("Live: it said \"${said.toString().trim().take(50)}\" but did nothing; reminding it to act")
-                    ws?.send(LiveText.note(LiveText.NUDGE))
-                } else if (heard.isNotBlank()) nudged = false
                 heard.setLength(0); said.setLength(0)
                 lastHeardAt = 0; firstToolAt = 0; firstAudioAt = 0; toolsThisTurn = 0
             }
@@ -154,37 +147,21 @@ class LiveSession(private val service: VajraService, private val onFail: (String
         if (json.contains("\"error\"")) LogBus.log("Vajra Live: ${json.take(200)}")
     }
 
-    // ---------------- tools: the same checked actions the Vajra Agent uses ----------------
+    // ---------------- the one tool: hand the task to the action agent ----------------
 
-    private fun look(): String {
-        val els = service.snapshot()
-        labels = AgentText.labels(els)
-        return "Screen now (${service.currentAppLabel().ifBlank { "home screen" }}):\n" + els.take(3000)
-    }
-
-    private fun run(c: LiveText.Call): String = synchronized(screen) {
+    /**
+     * The voice model never taps. It hands the whole request to Vajra's normal engine (instant rules, then
+     * the Vajra Agent on the screen with your chosen AI), waits, and gets back one clear result to say.
+     */
+    private fun run(c: LiveText.Call): String {
         if (!running) return "stopped"
+        if (c.name != "do_task") return "unknown tool ${c.name}"
+        val task = c.args.optString("task").trim().ifBlank { return "No task given." }
         val t0 = System.currentTimeMillis()
-        val r = try {
-            when (c.name) {
-                "look" -> return look()
-                "open_link" -> {
-                    val url = c.args.optString("url")
-                    if (!LiveText.safeUrl(url)) "refused: only web, map and search links"
-                    else { service.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "opened" }
-                }
-                else -> LiveText.toCmd(c)?.let { agent.act(service, it, labels) } ?: "unknown tool ${c.name}"
-            }
-        } catch (e: Exception) { "failed: ${e.message}" }
-        val ta = System.currentTimeMillis()
-        // A drawing stroke changes the picture, not the page: no need to wait for it to "settle".
-        if (c.name != "draw") service.waitForSettle(1200, 200)
-        val tl = System.currentTimeMillis()
-        val after = look()
-        LogBus.log("Live: ${c.name} ${c.args.toString().take(60)} -> ${r.take(60)} (act ${ta - t0} ms, settle ${tl - ta} ms, read ${System.currentTimeMillis() - tl} ms)")
-        lastSig = "" // a fresh picture goes out now
-        if (screenChanged.availablePermits() == 0) screenChanged.release()
-        "$r\n$after"
+        LogBus.log("Live: task -> \"$task\"")
+        val r = Agent.get(service).runAndWait(task) ?: "Another task is still running; say stop first."
+        LogBus.log("Live: task done in ${System.currentTimeMillis() - t0} ms: ${r.take(80)}")
+        return "Task finished. Result: $r"
     }
 
     // ---------------- ears: your voice, streamed as you speak ----------------
@@ -262,42 +239,4 @@ class LiveSession(private val service: VajraService, private val onFail: (String
         } catch (_: Exception) {}
     }
 
-    // ---------------- eyes: the screen, sent when it changes (at most about once a second) ----------------
-
-    private val screenChanged = java.util.concurrent.Semaphore(0)
-    @Volatile private var lastFrameAt = 0L
-
-    /**
-     * Event-driven: Android tells Vajra the moment the screen changes; after 120 ms for it to settle, the
-     * new picture goes out. Google takes at most about one picture a second, so a change right after a
-     * picture waits out the rest of that second (no change is lost: the latest screen is sent).
-     */
-    private fun startEyes() = Thread {
-        service.onScreenChanged = { if (screenChanged.availablePermits() == 0) screenChanged.release() }
-        try {
-            while (running) {
-                screenChanged.tryAcquire(2, java.util.concurrent.TimeUnit.SECONDS) // also re-checks now and then
-                if (!running) break
-                if (!ready || !prefs.cloudScreenshots) continue
-                Thread.sleep(120)
-                val wait = 1000 - (System.currentTimeMillis() - lastFrameAt)
-                if (wait > 0) Thread.sleep(wait)
-                screenChanged.drainPermits()
-                try {
-                    synchronized(screen) {
-                        val tc = System.currentTimeMillis()
-                        val sig = service.screenSignature()
-                        if (sig == lastSig) return@synchronized
-                        lastSig = sig
-                        labels = AgentText.labels(service.snapshot())
-                        val path = agent.markedScreenshot(service, service.controlIds()) ?: return@synchronized
-                        ws?.send(LiveText.picture(Base64.encodeToString(java.io.File(path).readBytes(), Base64.NO_WRAP)))
-                        lastFrameAt = System.currentTimeMillis()
-                        if (lastFrameAt - tc > 250) LogBus.log("Live: screen picture took ${lastFrameAt - tc} ms to capture")
-                    }
-                } catch (_: Exception) {}
-            }
-        } catch (_: InterruptedException) {
-        } finally { service.onScreenChanged = null }
-    }.apply { name = "live-eyes"; isDaemon = true; start() }
 }

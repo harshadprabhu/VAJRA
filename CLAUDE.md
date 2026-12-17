@@ -90,6 +90,10 @@ accessibility), not screenshots or video.
   (real drag-and-drop). Same as Live tools `draw` / `drag`.
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
+  Vajra Live = VOICE ONLY since Dec 18 2026 (Harshad: Gemini talked a lot, lost track of actions, repeated itself):
+  the Live model has one tool, do_task(task), which runs Agent.runAndWait (instant rules, then the Vajra Agent with
+  the chosen AI) and returns "Task finished. Result: ..."; the voice says it in one sentence. No screen streaming
+  to Live any more; "stop" heard while a task runs calls Agent.stop(). The notes below about Live tools/eyes are history.
   Vajra Live (default ON when a Gemini key is connected; setting "Vajra Live"; Harshad asked for Skydive's design,
   Dec 17 2026): `LiveSession.kt` keeps ONE WebSocket (`Ws.kt`, own RFC 6455 client, no library) to Gemini's Live API
   (`LiveText.kt` incl. safeUrl, tested in liveChecks; URL ...BidiGenerateContent?key=; models gemini-4-live then gemini-3.8-live).

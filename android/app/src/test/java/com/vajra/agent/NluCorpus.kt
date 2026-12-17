@@ -694,26 +694,21 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun liveChecks(): List<String> {
         val out = ArrayList<String>()
         val setup = LiveText.setup("gemini-4-live", null)
-        for (want in listOf("\"models/gemini-4-live\"", "\"AUDIO\"", "\"tap\"", "\"open_link\"", "\"inputAudioTranscription\"", "\"sessionResumption\""))
+        for (want in listOf("\"models/gemini-4-live\"", "\"AUDIO\"", "\"do_task\"", "\"inputAudioTranscription\"", "\"sessionResumption\""))
             if (!setup.contains(want)) out.add("[live] setup lacks $want")
+        // The voice only hands tasks over: it has no tap/type tools of its own any more.
+        if (setup.contains("\"tap\"") || setup.contains("\"type_text\"")) out.add("[live] the voice still has screen tools")
         val ev = LiveText.read("""{"serverContent":{"inputTranscription":{"text":"open youtube"},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AAAA"}}]},"turnComplete":true}}""")
         if (ev != listOf(LiveText.Event.Heard("open youtube"), LiveText.Event.Speech("AAAA"), LiveText.Event.TurnDone)) out.add("[live] read content: $ev")
-        val tc = LiveText.read("""{"toolCall":{"functionCalls":[{"id":"c1","name":"tap","args":{"number":7}},{"id":"c2","name":"type_text","args":{"text":"hi","enter":true}}]}}""")
-        val calls = (tc.firstOrNull() as? LiveText.Event.Tools)?.calls
-        if (calls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Tap(7), AgentText.Cmd.Type(null, "hi", true))) out.add("[live] tool calls: $calls")
+        val tc = LiveText.read("""{"toolCall":{"functionCalls":[{"id":"c1","name":"do_task","args":{"task":"send Madhura the Dapoli route on WhatsApp"}}]}}""")
+        val call = (tc.firstOrNull() as? LiveText.Event.Tools)?.calls?.firstOrNull()
+        if (call?.name != "do_task" || call.args.optString("task") != "send Madhura the Dapoli route on WhatsApp") out.add("[live] do_task call: $call")
         if (LiveText.read("""{"setupComplete":{}}""") != listOf(LiveText.Event.Ready)) out.add("[live] setup complete")
-        if (!LiveText.saidButDidNothing("Okay, clicking See more now.", 0)) out.add("[live] claim without action not caught")
-        if (LiveText.saidButDidNothing("Okay, clicking See more now.", 1)) out.add("[live] claim with action flagged")
-        if (LiveText.saidButDidNothing("Which contact do you mean?", 0)) out.add("[live] a question isn't a claim")
-        val dc = LiveText.read("""{"toolCall":{"functionCalls":[{"id":"d1","name":"draw","args":{"points":"100,100 200,150 300,100"}},{"id":"d2","name":"drag","args":{"from_number":3,"to_x":500,"to_y":800}}]}}""")
-        val dcalls = (dc.firstOrNull() as? LiveText.Event.Tools)?.calls
-        if (dcalls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Draw(listOf(100 to 100, 200 to 150, 300 to 100)), AgentText.Cmd.Drag(3, 0, 0, null, 500, 800)))
-            out.add("[live] draw/drag: ${dcalls?.map { LiveText.toCmd(it) }}")
         if (LiveText.read("""{"serverContent":{"interrupted":true}}""") != listOf(LiveText.Event.Interrupted)) out.add("[live] interrupted")
         if (LiveText.read("""{"sessionResumptionUpdate":{"newHandle":"h9","resumable":true}}""") != listOf(LiveText.Event.Handle("h9"))) out.add("[live] handle")
         if (!LiveText.safeUrl("https://www.google.com/maps/dir/?api=1&destination=Dapoli") || LiveText.safeUrl("upi://pay?am=5") ||
             LiveText.safeUrl("https://wa.me/91999?text=hi") || LiveText.safeUrl("https://shop.in/x?amount=500")) out.add("[live] safe links")
-        val resp = LiveText.toolResponse(listOf(LiveText.Result("c1", "tap", "tapped")))
+        val resp = LiveText.toolResponse(listOf(LiveText.Result("c1", "do_task", "Task finished. Result: Sent.")))
         if (!resp.contains("\"functionResponses\"") || !resp.contains("\"c1\"")) out.add("[live] tool response $resp")
         return out
     }

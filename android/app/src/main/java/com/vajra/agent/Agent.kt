@@ -43,6 +43,21 @@ class Agent private constructor(private val context: Context) {
         }.start()
     }
 
+    /** Vajra Live: gets the result of the task it handed over (and speaks it itself). */
+    @Volatile private var onDone: ((String) -> Unit)? = null
+
+    /** Runs a command and waits for its result (for Vajra Live's do_task). Null if another task is running. */
+    fun runAndWait(command: String, timeoutMs: Long = 240_000): String? {
+        if (running) return null
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var out = "No result."
+        onDone = { r -> out = r; latch.countDown() }
+        start(command, goHome = false)
+        if (!running && latch.count > 0L) { onDone = null; return "Couldn't start: Vajra isn't fully set up (accessibility or agreement)." }
+        if (!latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) { stop(); return "It took too long, so I stopped." }
+        return out
+    }
+
     fun stop() {
         stopped.set(true)
         halting = true        // every tap, swipe and launch becomes a no-op until the next command
@@ -54,6 +69,7 @@ class Agent private constructor(private val context: Context) {
                 running = false
                 log("Result: Stopped by you.  (${System.currentTimeMillis() - startedAt} ms)")
                 VajraService.instance?.finish("Stopped by you.")
+                onDone?.invoke("Stopped by you."); onDone = null
             }
         }, 1500)
         Sessions.stop()
@@ -100,6 +116,7 @@ class Agent private constructor(private val context: Context) {
             log("Result: $result  (${System.currentTimeMillis() - t0} ms)")
             running = false
             service.finish(result)
+            onDone?.let { cb -> onDone = null; cb(result); return@Thread } // Vajra Live says the result itself
             // Never read out "done / opened / couldn't" style acknowledgements;
             // only real answers (time, maths, screen summaries), and only if voice is on.
             if (prefs.speak && result.isNotBlank() && !isAck(result)) Speaker.speak(result)
