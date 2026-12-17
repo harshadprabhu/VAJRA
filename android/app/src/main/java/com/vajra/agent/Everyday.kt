@@ -108,7 +108,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         "timers_show" -> { start(Intent(AlarmClock.ACTION_SHOW_TIMERS)); "Here are your timers." }
         "alarms_show" -> {
             start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-            if (cmd["cancel"] == "true") "Here are your alarms; tap the one to turn off." else "Here are your alarms."
+            if (cmd["cancel"] == "true") "Here are your alarms. Say which one to turn off, like \"turn off the 7 AM alarm\"." else "Here are your alarms."
         }
         "alarm" -> {
             val h = cmd["hour"].toInt(); val m = cmd["minute"].toInt(); val label = cmd["label"]
@@ -163,9 +163,26 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             if (s.currentPackage().contains("clock", true).not()) { s.launch("Clock"); s.waitForSettle(1500) }
             s.tapAnyLabel(listOf("Stopwatch"), ocrFallback = false)
             s.waitForSettle(800)
-            if (s.tapAnyLabel(listOf("Start"), ocrFallback = false) != null) "Stopwatch started." else "Opened the stopwatch; tap Start."
+            if (s.tapAnyLabel(listOf("Start"), ocrFallback = false) != null) "Stopwatch started." else "Opened the stopwatch, but I couldn't press Start. Say \"tap start\"."
         }
         "new_tab" -> { s.openWeb("https://www.google.com/", newTab = true); "Opened a new tab." }
+        "vajra_setting" -> {
+            val prefs = Prefs(context)
+            val on = cmd["on"] == "true"
+            when (cmd["name"]) {
+                "live" -> prefs.liveMode = on
+                "handsfree" -> prefs.handsFree = on
+                "wakeword" -> prefs.wakeWord = on
+                "speak" -> prefs.speak = on
+                "confirmsend" -> prefs.confirmSend = on
+                "aiears" -> prefs.aiEars = on
+                "screen" -> prefs.cloudScreenshots = on
+                "team" -> prefs.swarm = on
+            }
+            val label = mapOf("live" to "Vajra Live", "handsfree" to "Hands-free", "wakeword" to "Wake word", "speak" to "Reading answers aloud",
+                "confirmsend" to "Asking before sending", "aiears" to "AI hearing", "screen" to "Letting your AI see the screen", "team" to "Team mode")[cmd["name"]]
+            "$label ${if (on) "on" else "off"}." + if (cmd["name"] in setOf("live", "aiears")) " It switches the next time listening starts." else ""
+        }
         "swarm" -> {
             val prefs = Prefs(context)
             prefs.swarm = cmd["on"] == "true"
@@ -349,7 +366,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             start(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + (Contacts.whatsAppNumber(context, person.name) ?: Contacts.waNumber(number))))
                 .setPackage("com.whatsapp"))
             if (s.tapWhenReady(re(if (video) "^video call$" else "^(?:voice )?call$|^audio call$"), 6000L)) return "Calling ${person.name} on WhatsApp."
-            return "Opened ${person.name}'s WhatsApp chat; tap the call button."
+            return "Opened ${person.name}'s WhatsApp chat, but I couldn't press call. Say \"tap call\"."
         }
         if (has(Manifest.permission.CALL_PHONE)) start(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number))))
         else start(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
@@ -383,7 +400,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, edited))
         if (s.tapWhenReady(re("^send$"), 6000L)) return "Email sent to $address."
-        return "The email is ready; tap Send."
+        return "The email is ready, but I couldn't press Send. Say \"tap send\"."
     }
 
     private fun calendarRead(tomorrow: Boolean): String {
@@ -437,7 +454,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, cal.timeInMillis + 3600_000L)
             .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay))
         if (s.tapWhenReady(re("^(?:save|done)$"), 5000L)) return "Added \"$title\" on $whenText."
-        return "The event is filled in; tap Save."
+        return "The event is filled in, but I couldn't press Save. Say \"tap save\"."
     }
 
     private fun readScreen(s: VajraService, cmd: Cmd): String {
@@ -502,7 +519,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             .setPackage("com.whatsapp")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         if (s.tapWhenReady(re("^send$"), 6000L)) return "Sent to ${person.name}."
-        return "The photo is ready in ${person.name}'s chat; tap Send."
+        return "The photo is ready in ${person.name}'s chat, but I couldn't press Send. Say \"tap send\"."
     }
 
     private fun camera(s: VajraService, mode: String): String {
@@ -523,7 +540,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         return when {
             pressed && video -> "Recording. Say \"stop\" or tap the button to finish."
             pressed -> "Photo taken."
-            else -> "Camera is open; tap the shutter."
+            else -> "Camera is open. Say \"take a photo\"."
         }
     }
 
@@ -566,7 +583,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         return when (s.setSwitch(re(label), want)) {
             true -> "$name ${if (want) "on" else "off"}."
             false -> "$name is already ${if (want) "on" else "off"}."
-            null -> "Opened $name settings; tap the switch to turn it ${if (want) "on" else "off"}."
+            null -> "Opened $name settings, but I couldn't flip the switch. Say \"tap the switch\" to turn it ${if (want) "on" else "off"}."
         }
     }
 }

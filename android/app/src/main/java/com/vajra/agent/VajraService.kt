@@ -1179,6 +1179,16 @@ class VajraService : AccessibilityService() {
         return if (answered && ok) overlay?.lastConfirmedText ?: text else null
     }
 
+    /** A spoken answer to an open yes/no question (Vajra Live passes what it heard here). */
+    fun answerByVoice(said: String): Boolean {
+        val o = overlay ?: return false
+        var done = false
+        val latch = CountDownLatch(1)
+        main.post { done = o.answerByVoice(said); latch.countDown() }
+        latch.await(500, TimeUnit.MILLISECONDS)
+        return done
+    }
+
     /** Blocks the calling (background) thread until the user taps Allow or Deny. */
     fun askConfirm(question: String): Boolean {
         var result = false

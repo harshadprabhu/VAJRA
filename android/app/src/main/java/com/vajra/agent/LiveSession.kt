@@ -117,6 +117,8 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 if (heard.isEmpty()) turnStart = System.currentTimeMillis()
                 lastHeardAt = System.currentTimeMillis()
                 heard.append(e.text)
+                // A question is waiting ("Send it?", "Allow?"): your spoken yes/no answers it.
+                if (service.answerByVoice(heard.toString())) LogBus.log("Live: you answered \"${heard.toString().trim()}\"")
             }
             is LiveText.Event.Said -> said.append(e.text)
             LiveText.Event.Interrupted -> { speech.clear(); runCatching { track?.pause(); track?.flush(); track?.play() } }

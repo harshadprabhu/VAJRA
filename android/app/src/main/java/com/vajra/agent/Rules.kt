@@ -620,6 +620,24 @@ object Rules {
     private fun chatDir(thing: String) = if (Regex("chat|conversation|thread").containsMatchIn(thing)) "up" else "down"
 
     private fun readScreen(c: String): Cmd? {
+        // Vajra's own settings by voice (hands-free: no need to touch the settings screen).
+        val setting = "(vajra live|live mode|live|hands[- ]?free(?: mode)?|wake ?word|read(?:ing)? answers(?: out loud| aloud)?|speaking answers|" +
+            "ask(?:ing)? before sending(?: messages?)?|confirm(?:ing)? messages|ai (?:hearing|ears)|hear me with ai|" +
+            "(?:let (?:the |my )?ai see|ai seeing) (?:the )?screen|screenshots?|team mode)"
+        (re("^(?:(?:turn|switch|put) )?(on|off|enable|disable|start|stop) (?:the )?$setting$").matchEntire(c)?.let { it.groupValues[1] to it.groupValues[2] }
+            ?: re("^(?:turn |switch |put )?(?:the )?$setting (on|off)$").matchEntire(c)?.let { it.groupValues[2] to it.groupValues[1] })?.let { (w, what) ->
+            val name = when {
+                what.contains("live") -> "live"
+                what.contains("hands") -> "handsfree"
+                what.contains("wake") -> "wakeword"
+                what.contains("answers") -> "speak"
+                what.contains("sending") || what.contains("confirm") -> "confirmsend"
+                what.contains("hear") || what.contains("ears") -> "aiears"
+                what.contains("screen") -> "screen"
+                else -> "team"
+            }
+            return cmd("vajra_setting", "name" to name, "on" to (w.lowercase() in setOf("on", "enable", "start")).toString())
+        }
         // Swarm mode on/off (several AIs at once).
         re("^(?:(?:turn|switch) )?(on|off|start|stop|enable|disable) (?:the )?swarm(?: mode)?$|^(?:turn |switch )?(?:the )?swarm(?: mode)? (on|off)$|^(use|start) (?:the )?swarm(?: mode)?$").matchEntire(c)?.let { m ->
             val w = m.groupValues.drop(1).first { it.isNotEmpty() }.lowercase()

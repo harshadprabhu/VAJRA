@@ -30,6 +30,16 @@ What Google Play's policy says for accessibility tools (checked December 2026):
 - Hands-free (on by default): listening starts by itself when the service starts, also after a restart; no tap.
 - Voice for everything: "stop" stops at once; confirmations ("Send?", "Allow?") are answered by saying yes/no;
   Vajra Live can be interrupted by speaking; optional wake word ("Vajra ...") for noisy places.
+- Every question Vajra asks ("Send it?", "Allow?") is read aloud and answered by saying yes or no, also in Live.
+- Replies never tell the person to tap: when Vajra can't press a button itself it says what to SAY ("say \"tap send\"").
+- Vajra's own settings work by voice: "turn on wake word", "turn off Vajra Live", "hands-free off", "stop reading
+  answers aloud", "turn on asking before sending", "turn off AI hearing", "disable team mode".
+- The agreement screen reads itself aloud and accepts "I agree" / "no thanks" (once the microphone is allowed).
+- One-time setup without hands: Google's free Voice Access app lets the person speak each tap in Android's settings
+  ("tap Vajra", "tap Use Vajra", "tap Allow"). A helper with a computer can also run, once:
+  `adb shell pm grant com.vajra.agent android.permission.RECORD_AUDIO` and
+  `adb shell settings put secure enabled_accessibility_services com.vajra.agent/.VajraService` then
+  `adb shell settings put secure accessibility_enabled 1`.
 - Still needs a hand or a helper once: turning on the Accessibility service and the microphone permission in
   Android's settings (Android requires a person to do this), and the one-time agreement screen.
 

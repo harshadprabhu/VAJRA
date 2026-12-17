@@ -119,10 +119,68 @@ class MainActivity : Activity() {
             toast(Disclosure.DECLINED_NOTE)
             refreshAll()
         })
+        body.addView(ui.space(14))
+        body.addView(ui.sub("Can't tap? Vajra reads this aloud; then say \"I agree\" or \"no thanks\". To turn Vajra on in Android's " +
+            "settings without hands, use Google's free Voice Access app (say \"tap Vajra\", \"tap Use Vajra\"), or ask someone to help once."))
         dialog.setContentView(ScrollView(this).apply { setBackgroundColor(Color.rgb(10, 14, 19)); addView(body) })
         dialog.setCancelable(false)
         disclosure = dialog
         dialog.show()
+        readAloudAndListen(dialog) { yes ->
+            if (yes) { agree.isChecked = true; accept.performClick() }
+            else { prefs.accessConsent = -1; dialog.dismiss(); toast(Disclosure.DECLINED_NOTE); refreshAll() }
+        }
+    }
+
+    /**
+     * Hands-free agreement: the disclosure is read aloud, then Vajra listens for "I agree" or "no thanks"
+     * (only if the microphone is already allowed; otherwise the buttons work as usual).
+     */
+    private fun readAloudAndListen(dialog: android.app.Dialog, answer: (Boolean) -> Unit) {
+        var tts: android.speech.tts.TextToSpeech? = null
+        fun listen() = runOnUiThread {
+            if (!dialog.isShowing || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
+                !android.speech.SpeechRecognizer.isRecognitionAvailable(this)) return@runOnUiThread
+            val sr = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
+            sr.setRecognitionListener(object : android.speech.RecognitionListener {
+                override fun onResults(r: Bundle?) {
+                    val said = r?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.joinToString(" ").orEmpty().lowercase()
+                    sr.destroy()
+                    when {
+                        Regex("\\b(?:i agree|agree|yes|i accept|accept|haan)\\b").containsMatchIn(said) && !said.contains("don't") && !said.contains("not") -> answer(true)
+                        Regex("\\b(?:no thanks|no|don't|do not|not now|nahi)\\b").containsMatchIn(said) -> answer(false)
+                        else -> if (dialog.isShowing) listen()
+                    }
+                }
+                override fun onError(e: Int) { sr.destroy(); if (dialog.isShowing) dialog.window?.decorView?.postDelayed({ listen() }, 500) }
+                override fun onReadyForSpeech(p: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(v: Float) {}
+                override fun onBufferReceived(b: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(p: Bundle?) {}
+                override fun onEvent(t: Int, p: Bundle?) {}
+            })
+            sr.startListening(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-IN"))
+        }
+        tts = android.speech.tts.TextToSpeech(this) { status ->
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) { listen(); return@TextToSpeech }
+            val t = tts ?: return@TextToSpeech
+            t.language = java.util.Locale("en", "IN")
+            t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { if (id == "end") { listen(); t.shutdown() } }
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) { if (id == "end") listen() }
+            })
+            t.speak(Disclosure.TITLE, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "title")
+            Disclosure.SECTIONS.forEachIndexed { i, (h, b) ->
+                t.speak(h + ". " + b.replace("•", ""), android.speech.tts.TextToSpeech.QUEUE_ADD, null, "s$i")
+            }
+            t.speak("If you agree, say: I agree. Otherwise say: no thanks.", android.speech.tts.TextToSpeech.QUEUE_ADD, null, "end")
+        }
+        dialog.setOnDismissListener { runCatching { tts?.stop(); tts?.shutdown() } }
     }
 
     private fun refreshAll() {
@@ -333,7 +391,8 @@ class MainActivity : Activity() {
         val left = steps.count { !it }
         orb.ready = left == 0
         heroTitle.text = when (left) { 0 -> "Ready when you are"; 1 -> "One step left"; else -> "$left steps to set up" }
-        heroSub.text = if (left == 0) "Tap the bubble and speak. Double-tap it to type."
+        heroSub.text = if (left == 0) (if (prefs.handsFree) "Just speak. Say \"stop\" to stop it. Settings work by voice too, like \"turn on wake word\"."
+            else "Tap the bubble and speak. Double-tap it to type.")
             else "Vajra needs these to work for you."
         statusPill.removeAllViews()
         statusPill.addView(if (left == 0) ui.pill("Ready", Ui.GOOD) else ui.pill("Setup", Ui.BLUE))

@@ -671,6 +671,25 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** Vajra's own settings by voice (hands-free: no settings screen needed). */
+    fun settingsChecks(): List<String> {
+        val out = ArrayList<String>()
+        fun t(c: String, name: String, on: Boolean) {
+            val cmd = Rules.everyday(c)
+            if (cmd?.kind != "vajra_setting" || cmd["name"] != name || cmd["on"] != on.toString()) out.add("[settings] \"$c\" -> ${cmd?.kind} ${cmd?.let { it["name"] + "/" + it["on"] }}")
+        }
+        t("turn on wake word", "wakeword", true)
+        t("turn off hands free", "handsfree", false)
+        t("switch off vajra live", "live", false)
+        t("live mode on", "live", true)
+        t("stop reading answers aloud", "speak", false)
+        t("turn on asking before sending", "confirmsend", true)
+        t("turn off ai hearing", "aiears", false)
+        t("disable team mode", "team", false)
+        if (Rules.everyday("turn on swarm mode")?.kind != "swarm") out.add("[settings] swarm toggle still works")
+        return out
+    }
+
     /** Vajra Live: the session setup and reading what Gemini's Live API sends. */
     fun liveChecks(): List<String> {
         val out = ArrayList<String>()
@@ -794,7 +813,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + conductorChecks() + earsChecks() + liveChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + conductorChecks() + earsChecks() + liveChecks() + settingsChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

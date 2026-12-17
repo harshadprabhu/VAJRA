@@ -380,7 +380,23 @@ class Overlay(private val service: VajraService) {
     fun running(text: String) {}
 
     /** "Allow this?": a small question beside the bubble with ✓ and ✕ (or say yes / no). */
+    /** Hands-free: the question is read out, and "yes"/"no" answers it (also when Vajra Live has the microphone). */
+    private fun sayQuestion(q: String) { Speaker.speak(q.take(200) + " Say yes or no.") }
+
+    /** A spoken yes/no for an open question. True if it was one. */
+    fun answerByVoice(said: String): Boolean {
+        if (mode != Mode.CONFIRM) return false
+        val l = said.lowercase().trim().trim('.', '!', ',')
+        when {
+            Regex("^(?:yes|yeah|yep|yup|ok|okay|sure|go ahead|do it|send|send it|allow|confirm|haan|ha|haa|theek hai|kar do|bhej do)\\b").containsMatchIn(l) -> answer(true)
+            Regex("^(?:no|nope|nah|cancel|don't|do not|deny|stop|nahi|mat|ruk|ruko)\\b").containsMatchIn(l) -> answer(false)
+            else -> return false
+        }
+        return true
+    }
+
     fun confirm(question: String) {
+        sayQuestion(question)
         confirmEditable = false
         val col = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tipText(question, lines = 5))
@@ -391,6 +407,7 @@ class Overlay(private val service: VajraService) {
 
     /** Editable text (e.g. a message) with ✓ / ✕; only used when "Ask me before sending" is on. */
     fun confirmText(question: String, text: String) {
+        sayQuestion("$question $text")
         confirmEditable = true
         val col = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tipText(question, Color.argb(190, 255, 255, 255), 2))
@@ -653,13 +670,7 @@ class Overlay(private val service: VajraService) {
         val agent = Agent.get(service)
         val lower = raw.lowercase().trim()
         // Hands-free answers to "Allow this?" / "Send?"
-        if (mode == Mode.CONFIRM) {
-            when {
-                Regex("^(?:yes|yeah|yep|yup|ok|okay|sure|go ahead|do it|send|send it|allow|confirm|haan|ha|haa|theek hai|kar do|bhej do)\\b").containsMatchIn(lower) -> answer(true)
-                Regex("^(?:no|nope|nah|cancel|don't|do not|deny|stop|nahi|mat|ruk|ruko)\\b").containsMatchIn(lower) -> answer(false)
-            }
-            return
-        }
+        if (mode == Mode.CONFIRM) { answerByVoice(lower); return }
         if (Regex("^(?:stop talking|shut up|quiet|be quiet|chup)").containsMatchIn(lower)) { Speaker.stop(); return }
         if (agent.running) {
             if (Regex("\\b(stop|cancel|abort|wait|enough)\\b").containsMatchIn(lower)) agent.stop()

@@ -146,6 +146,9 @@ accessibility), not screenshots or video.
   hands: full phone control by voice. The service declares isAccessibilityTool="true"; Play allows autonomous
   functionality only when it serves that core purpose, and Google reviews the claim. Keep every feature hands-free
   (Prefs.handsFree default on: listening starts with the service; voice stop/confirm). See docs/play-accessibility.md.
+  Hands-free rules: questions are spoken (Overlay.sayQuestion) and answered by voice (Overlay.answerByVoice, also fed
+  from Live's input transcription); replies never say "tap X", they say what to SAY; Vajra's settings by voice
+  (Rules "vajra_setting", tested in settingsChecks); the disclosure reads itself aloud and hears "I agree"/"no thanks".
 - In-app disclosure + consent: Disclosure.kt (text, VERSION, AGENT_RULES), MainActivity.showDisclosure() on launch
   until answered and from setup step 1; Agent.start refuses until Prefs.agreed.
 
