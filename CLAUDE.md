@@ -83,6 +83,16 @@ accessibility), not screenshots or video.
   Stuck (screen unchanged) -> tell the AI, use the stronger model; 3x -> ask the user. Risky labels confirm.
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
+  Vajra Live (default ON when a Gemini key is connected; setting "Vajra Live"; Harshad asked for Skydive's design,
+  Dec 17 2026): `LiveSession.kt` keeps ONE WebSocket (`Ws.kt`, own RFC 6455 client, no library) to Gemini's Live API
+  (`LiveText.kt`, tested in liveChecks; URL ...BidiGenerateContent?key=; models gemini-4-live then gemini-3.8-live).
+  Mic streams 40 ms PCM16 16 kHz chunks (VOICE_COMMUNICATION + AEC; audio mode IN_COMMUNICATION on the speaker so
+  the echo canceller removes Vajra's own voice; without AEC the mic pauses while it talks). Model audio (24 kHz)
+  plays on an AudioTrack; `interrupted` flushes it (barge-in). Screen: marked screenshot (numbered boxes) sent as
+  realtimeInput.video when the screen signature changes, max ~1.4/s, only if cloudScreenshots. Tools: look, tap,
+  tap_point, type_text, scroll, press, open_link (safeUrl), open_app, wait -> AgentLoop.act (same checks: refuse
+  changed elements, confirm risky labels, never type secrets); each tool returns the new element list. Session
+  resumption handle + goAway reconnect. 2 failures -> normal path (ears/recogniser + Agent).
   AI ears (default when a Groq/Mistral/Gemini key is connected; setting "Hear me with AI"): `Ears.kt` records the mic,
   `EarsText.Vad` (tested in earsChecks) finds start/end (learns the room 300 ms, ends after 750 ms quiet), `Stt.kt`
   sends the clip to Groq whisper-large-v3-turbo / Mistral voxtral-mini-latest (/audio/transcriptions, language en,

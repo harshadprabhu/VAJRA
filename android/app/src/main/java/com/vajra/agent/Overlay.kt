@@ -464,7 +464,7 @@ class Overlay(private val service: VajraService) {
             openApp()
             return
         }
-        if (on && !aiEarsOn() && !SpeechRecognizer.isRecognitionAvailable(service)) {
+        if (on && !liveOn() && !aiEarsOn() && !SpeechRecognizer.isRecognitionAvailable(service)) {
             LogBus.log("No speech recogniser on this phone.")
             return
         }
@@ -477,6 +477,7 @@ class Overlay(private val service: VajraService) {
         } else {
             bubble?.removeCallbacks(restart)
             ears?.stop(); ears = null
+            live?.stop(); live = null
             loopRecognizer?.cancel()
             loopRecognizer?.destroy()
             loopRecognizer = null
@@ -553,8 +554,35 @@ class Overlay(private val service: VajraService) {
         }
     }
 
+    // ---------------- Vajra Live ----------------
+
+    private var live: LiveSession? = null
+    @Volatile private var liveFailures = 0
+
+    /** Live when switched on and a Gemini key is connected; after two failures, the normal path for now. */
+    private fun liveOn(): Boolean {
+        val prefs = Prefs(service)
+        return prefs.liveMode && liveFailures < 2 && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.readyFor(Providers.GEMINI)
+    }
+
+    private fun startLive() {
+        if (live?.running == true) return
+        loopRecognizer?.cancel(); loopRecognizer?.destroy(); loopRecognizer = null
+        ears?.stop(); ears = null
+        live = LiveSession(service) { why ->
+            bubble?.post {
+                liveFailures++
+                live = null
+                LogBus.log("Vajra Live stopped ($why); using the normal path.")
+                if (listening) scheduleRestart(500)
+            }
+        }.also { it.start() }
+        paintBubble(hearing = true)
+    }
+
     private fun listenLoop() {
         if (!listening) return
+        if (liveOn()) { startLive(); return }
         if (aiEarsOn()) { startEars(); return }
         if (loopRecognizer != null && onDeviceNow != VoiceIn.useOnDevice) { loopRecognizer?.destroy(); loopRecognizer = null }
         val r = loopRecognizer ?: (if (VoiceIn.useOnDevice && android.os.Build.VERSION.SDK_INT >= 31)

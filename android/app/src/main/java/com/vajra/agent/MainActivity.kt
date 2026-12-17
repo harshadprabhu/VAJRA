@@ -176,6 +176,13 @@ class MainActivity : Activity() {
         behave.addView(ui.toggleRow("Read answers out loud", "Time, maths and summaries. Never \"done\".", prefs.speak) { prefs.speak = it })
         behave.addView(ui.toggleRow("Ask before sending a message", null, prefs.confirmSend) { prefs.confirmSend = it })
         behave.addView(ui.toggleRow("Wake word", "Only act when you start with \"Vajra\".", prefs.wakeWord) { prefs.wakeWord = it })
+        behave.addView(ui.toggleRow("Vajra Live",
+            "One live Gemini session hears you, sees the screen, talks and acts, like Skydive. You can interrupt it. " +
+                (if (prefs.readyFor(Providers.GEMINI)) "While it's on, your voice and screen stream to Google." else "Needs a Gemini key in Your AI."),
+            prefs.liveMode) {
+            prefs.liveMode = it
+            toast("Mute and unmute the bubble to switch")
+        })
         val ears = Stt.providers(prefs).map { Providers.info(it).name }
         behave.addView(ui.toggleRow("Hear me with AI",
             if (ears.isEmpty()) "Hears every word, names included. Needs a Groq (free, fastest), Mistral or Gemini key in Your AI."

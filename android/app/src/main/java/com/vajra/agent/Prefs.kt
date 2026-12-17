@@ -132,6 +132,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("ai_ears", true)
         set(v) = sp.edit().putBoolean("ai_ears", v).apply()
 
+    /** Vajra Live: one live Gemini session hears, sees, speaks and acts (Skydive's design). Needs a Gemini key. */
+    var liveMode: Boolean
+        get() = sp.getBoolean("live_mode", true)
+        set(v) = sp.edit().putBoolean("live_mode", v).apply()
+
     /** The text-to-speech voice Vajra speaks with (blank: the phone's default). */
     var voiceName: String
         get() = sp.getString("voice_name", "") ?: ""

@@ -193,7 +193,7 @@ class AgentLoop(
         } catch (_: Exception) { null } // a failed check never blocks you
     }
 
-    private fun act(service: VajraService, cmd: AgentText.Cmd, labelsNow: Map<Int, String>): String {
+    internal fun act(service: VajraService, cmd: AgentText.Cmd, labelsNow: Map<Int, String>): String {
         // Elements are re-read just before acting: if one changed or vanished, refuse rather than tap the wrong thing.
         fun check(id: Int): String? {
             if (!service.hasControl(id)) return "refused: #$id isn't on this screen"
@@ -233,7 +233,7 @@ class AgentLoop(
     }
 
     /** The screenshot with each element's number drawn on it, small enough to send quickly. */
-    private fun markedScreenshot(service: VajraService, ids: Set<Int>): String? {
+    internal fun markedScreenshot(service: VajraService, ids: Set<Int>): String? {
         val shot = service.screenBitmap() ?: return null
         val marked = shot.copy(Bitmap.Config.ARGB_8888, true)
         val c = Canvas(marked)
@@ -255,7 +255,7 @@ class AgentLoop(
         return f.path
     }
 
-    private fun installedApps(service: VajraService): String =
+    internal fun installedApps(service: VajraService): String =
         service.apps.all().map { it.label }.distinct().sorted().take(120).joinToString(", ")
 
     companion object {

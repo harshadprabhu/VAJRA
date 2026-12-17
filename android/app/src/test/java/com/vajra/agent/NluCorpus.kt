@@ -681,6 +681,25 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** Vajra Live: the session setup and reading what Gemini's Live API sends. */
+    fun liveChecks(): List<String> {
+        val out = ArrayList<String>()
+        val setup = LiveText.setup("gemini-4-live", null)
+        for (want in listOf("\"models/gemini-4-live\"", "\"AUDIO\"", "\"tap\"", "\"open_link\"", "\"inputAudioTranscription\"", "\"sessionResumption\""))
+            if (!setup.contains(want)) out.add("[live] setup lacks $want")
+        val ev = LiveText.read("""{"serverContent":{"inputTranscription":{"text":"open youtube"},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AAAA"}}]},"turnComplete":true}}""")
+        if (ev != listOf(LiveText.Event.Heard("open youtube"), LiveText.Event.Speech("AAAA"), LiveText.Event.TurnDone)) out.add("[live] read content: $ev")
+        val tc = LiveText.read("""{"toolCall":{"functionCalls":[{"id":"c1","name":"tap","args":{"number":7}},{"id":"c2","name":"type_text","args":{"text":"hi","enter":true}}]}}""")
+        val calls = (tc.firstOrNull() as? LiveText.Event.Tools)?.calls
+        if (calls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Tap(7), AgentText.Cmd.Type(null, "hi", true))) out.add("[live] tool calls: $calls")
+        if (LiveText.read("""{"setupComplete":{}}""") != listOf(LiveText.Event.Ready)) out.add("[live] setup complete")
+        if (LiveText.read("""{"serverContent":{"interrupted":true}}""") != listOf(LiveText.Event.Interrupted)) out.add("[live] interrupted")
+        if (LiveText.read("""{"sessionResumptionUpdate":{"newHandle":"h9","resumable":true}}""") != listOf(LiveText.Event.Handle("h9"))) out.add("[live] handle")
+        val resp = LiveText.toolResponse(listOf(LiveText.Result("c1", "tap", "tapped")))
+        if (!resp.contains("\"functionResponses\"") || !resp.contains("\"c1\"")) out.add("[live] tool response $resp")
+        return out
+    }
+
     /** Splitting chained commands into parallel jobs. */
     fun graphChecks(): List<String> {
         val out = ArrayList<String>()
@@ -860,7 +879,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + earsChecks() + graphChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + earsChecks() + graphChecks() + liveChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")
