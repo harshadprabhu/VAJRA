@@ -21,12 +21,11 @@ class Agent private constructor(private val context: Context) {
     @Volatile
     private var sensitive = false
     private val stopped = AtomicBoolean(false)
-    @Volatile
     @Volatile var running = false
+        private set
     @Volatile private var runId = 0L
     @Volatile private var startedAt = 0L
     @Volatile private var finished = java.util.concurrent.atomic.AtomicBoolean(true)
-        private set
 
     /** Loads the on-device model in the background so the first command is quick. */
     fun preload() {
@@ -171,9 +170,10 @@ class Agent private constructor(private val context: Context) {
             // An in-app action or everyday skill for this part?
             // ("open YouTube and play any video", "set an alarm for 7 and open YouTube")
             if (parts.size > 1) {
+                val ts = System.currentTimeMillis()
                 val r = skills.tryRun(service, parts[instant]) ?: InApp.tryRun(service, parts[instant]) ?: everyday.tryRun(service, parts[instant])
                 if (r != null) {
-                    log("Step ${instant + 1} [skill]: ${parts[instant]} -> $r")
+                    log("Step ${instant + 1} [skill, ${System.currentTimeMillis() - ts} ms]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
                     instant++
                     // Only wait for the screen when another step follows: finishing is instant.
@@ -191,8 +191,9 @@ class Agent private constructor(private val context: Context) {
                 if (instant < parts.size) service.waitForSettle(1500)
                 continue
             }
+            val ts = System.currentTimeMillis()
             val res = try { execute(service, action, null) } catch (e: Exception) { "failed: ${e.message}" }
-            log("Step ${instant + 1} [instant]: ${parts[instant]} -> $res")
+            log("Step ${instant + 1} [instant, ${System.currentTimeMillis() - ts} ms]: ${parts[instant]} -> $res")
             service.setStatus(parts[instant].replaceFirstChar { it.uppercase() } + "...")
             history.add("${instant + 1}. ${parts[instant]} -> $res")
             if (res.startsWith("failed")) break

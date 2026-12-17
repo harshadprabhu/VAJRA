@@ -379,6 +379,8 @@ home | open settings and turn on dark theme | setting(thing=dark mode, want=on
 home | turn on dark mode | setting(thing=dark mode, want=on
 com.android.chrome | open a new tab | new_tab
 home | open chrome and open a new tab | new_tab
+home | open the clock app and start the stopwatch | stopwatch
+com.google.android.deskclock | start the stopwatch | stopwatch
 home | create a note that the meeting is at 5 | note_add(text=the meeting is at 5
 com.android.settings | tap on network and internet | network and internet
 com.android.settings | click on terms and conditions | terms and conditions

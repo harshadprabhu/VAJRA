@@ -141,6 +141,13 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             else items.take(5).joinToString(" ... ") { "${it.app}: ${it.text.take(140)}" }
         }
         "screen" -> readScreen(s, cmd)
+        "stopwatch" -> {
+            // No standard Android shortcut for this: open Clock, go to its Stopwatch tab, press Start.
+            if (s.currentPackage().contains("clock", true).not()) { s.launch("Clock"); s.waitForSettle(1500) }
+            s.tapAnyLabel(listOf("Stopwatch"), ocrFallback = false)
+            s.waitForSettle(800)
+            if (s.tapAnyLabel(listOf("Start"), ocrFallback = false) != null) "Stopwatch started." else "Opened the stopwatch; tap Start."
+        }
         "new_tab" -> { s.openWeb("https://www.google.com/", newTab = true); "Opened a new tab." }
         "swarm" -> {
             val prefs = Prefs(context)

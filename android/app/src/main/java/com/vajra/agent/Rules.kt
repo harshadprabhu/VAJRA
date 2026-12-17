@@ -699,6 +699,7 @@ object Rules {
                 return cmd("open_and_search", "app" to app, "q" to m.groupValues[2])
         }
         if (re("^(?:open|start|create|add)? ?(?:a |another )?new (?:browser |chrome )?tab$").matches(c)) return cmd("new_tab")
+        if (re("^(?:start|begin|run|open|turn on) (?:the |a )?stop ?watch$|^stop ?watch (?:start|chalu)(?: karo)?$").matches(c)) return cmd("stopwatch")
         re("^(?:google|search(?: google)?(?: for)?|look up|search the web for) (.+)$").matchEntire(c)?.let {
             if (re("\\b(?:this|that) (?:photo|image|picture|screen)\\b|\\blens\\b").containsMatchIn(c)) return null
             return cmd("web_search", "q" to it.groupValues[1])
