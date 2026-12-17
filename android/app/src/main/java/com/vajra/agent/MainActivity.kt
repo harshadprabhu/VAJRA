@@ -222,11 +222,24 @@ class MainActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        return FrameLayout(this).apply {
+        // Content scrolls under a soft fade at the top, so it never collides with the clock and icons.
+        val topFade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Ui.alpha(Ui.NIGHT2, 0.96f), Ui.alpha(Ui.NIGHT2, 0.75f), Color.TRANSPARENT))
+            isClickable = false
+        }
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Ui.NIGHT)
             addView(Aurora(this@MainActivity), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(scroller, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(topFade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.px(48)))
         }
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            @Suppress("DEPRECATION")
+            topFade.layoutParams = topFade.layoutParams.apply { height = insets.systemWindowInsetTop + ui.px(20) }
+            insets
+        }
+        return root
     }
 
     // ------------------------------------------------------------------ hero + guided setup

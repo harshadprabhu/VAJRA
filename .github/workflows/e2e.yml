@@ -11,6 +11,11 @@ on:
 permissions:
   contents: write
 
+# Only the newest build matters: a newer run replaces one still going.
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+
 jobs:
   e2e:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
