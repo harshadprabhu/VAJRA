@@ -38,8 +38,8 @@ class Ui(private val ctx: Context) {
         val EMBER = Color.parseColor("#E5533D")
     }
 
-    val display: Typeface = ctx.resources.getFont(R.font.rajdhani_bold)
-    val label: Typeface = ctx.resources.getFont(R.font.rajdhani_semibold)
+    val displayFace: Typeface = ctx.resources.getFont(R.font.rajdhani_bold)
+    val labelFace: Typeface = ctx.resources.getFont(R.font.rajdhani_semibold)
     private val d = ctx.resources.displayMetrics.density
     fun px(dp: Int) = (dp * d).toInt()
     fun pxf(dp: Float) = dp * d
@@ -51,7 +51,7 @@ class Ui(private val ctx: Context) {
 
     /** Section title: small, tracked capitals. */
     fun title(t: String) = TextView(ctx).apply {
-        text = t.uppercase(); typeface = display; textSize = 15f; letterSpacing = 0.16f
+        text = t.uppercase(); typeface = displayFace; textSize = 15f; letterSpacing = 0.16f
         setTextColor(ASH); setPadding(px(4), px(26), 0, px(10))
     }
 
@@ -72,7 +72,7 @@ class Ui(private val ctx: Context) {
 
     /** The one strong button on a card. */
     fun primary(t: String, onClick: () -> Unit) = Button(ctx).apply {
-        text = t.uppercase(); typeface = label; textSize = 17f; letterSpacing = 0.1f
+        text = t.uppercase(); typeface = labelFace; textSize = 17f; letterSpacing = 0.1f
         setTextColor(BG); background = pressable(BLUE, null, 12); isAllCaps = false
         stateListAnimator = null; minHeight = px(52)
         setOnClickListener { onClick() }
@@ -80,7 +80,7 @@ class Ui(private val ctx: Context) {
 
     /** Everything else: outlined. */
     fun ghost(t: String, color: Int = SILVER, onClick: () -> Unit) = Button(ctx).apply {
-        text = t; typeface = label; textSize = 16f; letterSpacing = 0.04f
+        text = t; typeface = labelFace; textSize = 16f; letterSpacing = 0.04f
         setTextColor(color); background = pressable(Color.TRANSPARENT, SEAM, 12); isAllCaps = false
         stateListAnimator = null; minHeight = px(48)
         setOnClickListener { onClick() }
@@ -120,7 +120,7 @@ class Ui(private val ctx: Context) {
         setOnCheckedChangeListener { _, v -> change(v) }
     }
 
-    fun radio(id: Int, t: String) = RadioButton(ctx).apply {
+    fun radio(id: Int, t: CharSequence) = RadioButton(ctx).apply {
         this.id = id; text = t; textSize = 15f; setTextColor(SILVER); buttonTintList = toggleTint
         setPadding(px(6), px(10), 0, px(10))
     }
@@ -151,7 +151,7 @@ class ProngBar(context: Context, private val ui: Ui) : View(context) {
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ui.pxf(1.5f); strokeJoin = Paint.Join.ROUND }
-    private val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ui.display; textSize = ui.pxf(15f); letterSpacing = 0.18f; textAlign = Paint.Align.CENTER }
+    private val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ui.displayFace; textSize = ui.pxf(15f); letterSpacing = 0.18f; textAlign = Paint.Align.CENTER }
     private val state = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = ui.pxf(12f); textAlign = Paint.Align.CENTER }
     private val path = Path()
 

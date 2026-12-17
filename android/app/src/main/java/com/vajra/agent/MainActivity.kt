@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         mast.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
-                text = "VAJRA"; typeface = ui.display; textSize = 40f; letterSpacing = 0.22f; setTextColor(Ui.SILVER)
+                text = "VAJRA"; typeface = ui.displayFace; textSize = 40f; letterSpacing = 0.22f; setTextColor(Ui.SILVER)
             })
             addView(ui.body("Your phone, by voice.", Ui.ASH, 14f))
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
