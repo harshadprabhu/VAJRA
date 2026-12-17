@@ -146,7 +146,7 @@ class VajraService : AccessibilityService() {
         var n: AccessibilityNodeInfo? = node(id)
         val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
         while (n != null) {
-            if ((if (long) n.isLongClickable else n.isClickable) && n.performAction(action)) {
+            if ((if (long) n.isLongClickable else n.isClickable) && n.act(action)) {
                 return "tapped [$id]"
             }
             n = n.parent
@@ -163,15 +163,15 @@ class VajraService : AccessibilityService() {
             appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
                 ?: throw IllegalStateException("No text field is focused; give an id")
         if (target.isPassword) throw IllegalStateException("password boxes are typed by you, not Vajra")
-        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        target.act(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        if (!target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+        if (!target.act(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
             throw IllegalStateException("That control does not accept text")
         }
         if (enter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            target.act(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         }
         return "typed ${text.length} characters"
     }
@@ -193,7 +193,7 @@ class VajraService : AccessibilityService() {
             val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
             else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
             while (n != null) {
-                if (n.isScrollable && n.performAction(action)) return "scrolled $direction"
+                if (n.isScrollable && n.act(action)) return "scrolled $direction"
                 n = n.parent
             }
         }
@@ -292,7 +292,12 @@ class VajraService : AccessibilityService() {
     }
 
     /** Runs a finger gesture and waits until it has finished. */
+    /** Every node action goes through here, so a stopped task can't keep tapping. */
+    private fun AccessibilityNodeInfo.act(action: Int, args: android.os.Bundle? = null): Boolean =
+        if (Agent.halting) false else if (args == null) performAction(action) else performAction(action, args)
+
     fun gesture(path: Path, durationMs: Long, startMs: Long = 0): Boolean {
+        if (Agent.halting) return false
         val latch = CountDownLatch(1)
         var ok = false
         val sent = dispatchGesture(
@@ -340,16 +345,16 @@ class VajraService : AccessibilityService() {
      * Falls back to pasting when the app's box doesn't accept text from Android directly.
      */
     fun appendText(n: AccessibilityNodeInfo, add: String): Boolean {
-        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        n.act(AccessibilityNodeInfo.ACTION_FOCUS)
         val shown = n.text?.toString().orEmpty()
         val current = if (Build.VERSION.SDK_INT >= 26 && shown == n.hintText?.toString()) "" else shown
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, current + add)
         }
-        if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+        if (n.act(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
             // Cursor to the end, so the next words follow on.
             val end = (current + add).length
-            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+            n.act(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, end)
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
             })
@@ -359,7 +364,7 @@ class VajraService : AccessibilityService() {
         val latch = CountDownLatch(1)
         main.post { cm.setPrimaryClip(android.content.ClipData.newPlainText("vajra", add)); latch.countDown() }
         latch.await(1, TimeUnit.SECONDS)
-        return n.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        return n.act(AccessibilityNodeInfo.ACTION_PASTE)
     }
 
     /** Taps a point given as 0-1000 fractions of the screen width and height. */
@@ -382,7 +387,7 @@ class VajraService : AccessibilityService() {
             if (n.isVisibleToUser && pattern.containsMatchIn(label.trim())) {
                 var c: AccessibilityNodeInfo? = n
                 while (c != null) {
-                    if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) return true
                     c = c.parent
                 }
             }
@@ -426,7 +431,7 @@ class VajraService : AccessibilityService() {
     fun tapNode(n: AccessibilityNodeInfo): Boolean {
         var c: AccessibilityNodeInfo? = n
         while (c != null) {
-            if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) return true
             c = c.parent
         }
         val r = Rect().also { n.getBoundsInScreen(it) }
@@ -436,16 +441,21 @@ class VajraService : AccessibilityService() {
     }
 
     /** Taps the first button whose label matches any of the names, best match first. */
+    /** "Network & internet" and "network and internet" are the same words to a person. */
+    private fun labelKey(s: CharSequence) = s.toString().lowercase().replace("&", " and ")
+        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
     fun tapAnyLabel(names: List<String>, ocrFallback: Boolean = true): String? {
         val nodes = visibleNodes()
         for (name in names) {
-            val want = name.lowercase()
+            val want = labelKey(name)
+            if (want.isEmpty()) continue
             val exact = nodes.firstOrNull { n ->
-                listOfNotNull(n.text, n.contentDescription).any { it.toString().trim().lowercase() == want }
+                listOfNotNull(n.text, n.contentDescription).any { labelKey(it) == want }
             }
             val loose = exact ?: nodes.firstOrNull { n ->
                 listOfNotNull(n.text, n.contentDescription).any {
-                    val l = it.toString().trim().lowercase()
+                    val l = labelKey(it)
                     l.length <= want.length + 20 && Regex("\\b${Regex.escape(want)}\\b").containsMatchIn(l)
                 }
             }
@@ -456,6 +466,19 @@ class VajraService : AccessibilityService() {
         // Not described to Android (web pages, games, drawing apps): look for the words on screen.
         // Skipped on normal app screens (it costs a screenshot), so misses there stay instant.
         if (ocrFallback && needsEyes(nodes)) return tapSeenText(names)
+        return null
+    }
+
+    /** Like a person: if it isn't on screen, scroll down a few times looking for it, then tap it. */
+    fun scrollAndTap(names: List<String>, maxScrolls: Int = 4): String? {
+        repeat(maxScrolls) {
+            if (Agent.halting) return null
+            val before = screenSignature()
+            scroll(null, "down")
+            waitForSettle(700)
+            if (screenSignature() == before) return null // reached the bottom
+            tapAnyLabel(names, ocrFallback = false)?.let { return it }
+        }
         return null
     }
 
@@ -497,22 +520,22 @@ class VajraService : AccessibilityService() {
 
     fun typeInto(n: AccessibilityNodeInfo, text: String, enter: Boolean): String {
         if (n.isPassword) throw IllegalStateException("password boxes are typed by you, not Vajra")
-        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        n.act(AccessibilityNodeInfo.ACTION_FOCUS)
+        n.act(AccessibilityNodeInfo.ACTION_CLICK)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) throw IllegalStateException("that box doesn't accept text")
+        if (!n.act(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) throw IllegalStateException("that box doesn't accept text")
         if (enter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            n.act(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         }
         return "typed it"
     }
 
     /** Puts the cursor in a box (e.g. the password box) without typing anything. */
     fun focusField(n: AccessibilityNodeInfo) {
-        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        n.act(AccessibilityNodeInfo.ACTION_FOCUS)
+        n.act(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     /** Uses the open app's own search: tap its search box or icon, type, press search. */
@@ -607,7 +630,7 @@ class VajraService : AccessibilityService() {
         tap(r.exactCenterX(), r.top + r.height() * 0.35f, 60L)
         waitForSettle(1500, 200)
         if (screenSignature() == before) {
-            if (!pick.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(r.exactCenterX(), r.exactCenterY(), 60L)
+            if (!pick.act(AccessibilityNodeInfo.ACTION_CLICK)) tap(r.exactCenterX(), r.exactCenterY(), 60L)
             waitForSettle(1500, 200)
             if (screenSignature() == before) {
                 LogBus.log("Tapped \"$label\" but nothing changed. Screen:\n" + dumpScreen())
@@ -632,7 +655,7 @@ class VajraService : AccessibilityService() {
             if (btn != null) {
                 val box = findField()
                 val hadText = box?.text?.toString().orEmpty()
-                if (!(clickableCard(btn) ?: btn).performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                if (!(clickableCard(btn) ?: btn).act(AccessibilityNodeInfo.ACTION_CLICK)) {
                     val r = Rect().also { btn.getBoundsInScreen(it) }; tap(r.exactCenterX(), r.exactCenterY(), 60L)
                 }
                 Thread.sleep(600)
@@ -660,7 +683,7 @@ class VajraService : AccessibilityService() {
         var old: android.content.ClipData? = null
         main.post { try { old = cm.primaryClip } catch (_: Exception) {}; cm.setPrimaryClip(android.content.ClipData.newPlainText("vajra", text)); latch.countDown() }
         latch.await(1, TimeUnit.SECONDS)
-        val ok = target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        val ok = target.act(AccessibilityNodeInfo.ACTION_PASTE)
         Thread.sleep(150)
         old?.let { o -> main.post { try { cm.setPrimaryClip(o) } catch (_: Exception) {} } }
         return ok
@@ -739,7 +762,7 @@ class VajraService : AccessibilityService() {
                             if (n.isChecked == on) return false
                             var c: AccessibilityNodeInfo? = n
                             while (c != null) {
-                                if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                                if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) return true
                                 c = c.parent
                             }
                         }
@@ -797,7 +820,7 @@ class VajraService : AccessibilityService() {
         val target = best ?: throw IllegalStateException("no \"$name\" on this screen")
         var c: AccessibilityNodeInfo? = target
         while (c != null) {
-            if (c.isClickable && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "opened \"$name\""
+            if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) return "opened \"$name\""
             c = c.parent
         }
         val r = Rect()
@@ -928,6 +951,7 @@ class VajraService : AccessibilityService() {
      * Secure Folder apps (e.g. company apps).
      */
     fun launch(appName: String): String {
+        if (Agent.halting) throw IllegalStateException("stopped")
         val app = apps.find(appName)
         if (app == null) {
             // Like a person: open the app drawer, search for the name, tap the result.
@@ -981,6 +1005,7 @@ class VajraService : AccessibilityService() {
      * on that screen like a person would ("Just once").
      */
     fun openWeb(url: String, preferred: String? = null, newTab: Boolean = false): String {
+        if (Agent.halting) return "stopped"
         val browsers = listOfNotNull(
             preferred?.let { browserPackage(it) },
             "com.android.chrome", "com.chrome.beta", "com.sec.android.app.sbrowser", "org.mozilla.firefox",

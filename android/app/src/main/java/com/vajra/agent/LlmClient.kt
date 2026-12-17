@@ -28,7 +28,7 @@ class LlmClient(private val prefs: Prefs) {
     /** Streams the reply: onText gets each new piece as it arrives. Returns the whole reply. */
     fun stream(
         system: String, user: String, imagePath: String? = null, maxTokens: Int = 400,
-        provider: String = prefs.provider, cancel: Cancel? = null, onText: (String) -> Unit,
+        provider: String = prefs.provider, cancel: Cancel? = null, fast: Boolean = false, onText: (String) -> Unit,
     ): String {
         val p = provider
         this.cancel = cancel
@@ -44,8 +44,12 @@ class LlmClient(private val prefs: Prefs) {
             Providers.CHATGPT -> chatgpt(system, user, image, counting)
             else -> openAiStyle(p, system, user, image, maxTokens, counting, model)
         }
+        // Planning one short line at a time needs speed more than depth: Gemini's lite model
+        // answers in about a second where the bigger one can take several.
+        val first = if (fast) prefs.modelFor(p).takeIf { it.contains("gemini", true) && !it.contains("lite", true) }
+            ?.let { "gemini-flash-lite-latest" } else null
         return try {
-            once(null)
+            once(first)
         } catch (e: AiError) {
             if (!e.retryable || streamed || cancel?.cancelled == true) throw e
             Thread.sleep(400)
@@ -70,7 +74,7 @@ class LlmClient(private val prefs: Prefs) {
                 .put(JSONObject().put("role", "user").put("content", userContent)))
         // Fast answers: Qwen3 on our own server skips its "thinking"; Gemini thinks only a little.
         if (p == Providers.CUSTOM && model.contains("qwen", true)) body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-        if (model.contains("gemini", true) && p != Providers.OPENROUTER) body.put("reasoning_effort", "low")
+        if (model.contains("gemini", true) && !model.contains("lite", true) && p != Providers.OPENROUTER) body.put("reasoning_effort", "low")
         if (p == Providers.OPENROUTER) body.put("reasoning", JSONObject().put("effort", "low").put("exclude", true))
 
         val headers = mutableMapOf("Content-Type" to "application/json", "Accept" to "text/event-stream")

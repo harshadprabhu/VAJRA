@@ -22,7 +22,10 @@ class Agent private constructor(private val context: Context) {
     private var sensitive = false
     private val stopped = AtomicBoolean(false)
     @Volatile
-    var running = false
+    @Volatile var running = false
+    @Volatile private var runId = 0L
+    @Volatile private var startedAt = 0L
+    @Volatile private var finished = java.util.concurrent.atomic.AtomicBoolean(true)
         private set
 
     /** Loads the on-device model in the background so the first command is quick. */
@@ -40,7 +43,17 @@ class Agent private constructor(private val context: Context) {
 
     fun stop() {
         stopped.set(true)
+        halting = true        // every tap, swipe and launch becomes a no-op until the next command
         LlmClient.cancelAll() // don't wait for an AI that's still thinking
+        val myRun = runId
+        // Whatever the task is stuck in, you get control back within 1.5 s.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (running && runId == myRun && !finished.getAndSet(true)) {
+                running = false
+                log("Result: Stopped by you.  (${System.currentTimeMillis() - startedAt} ms)")
+                VajraService.instance?.finish("Stopped by you.")
+            }
+        }, 1500)
         Sessions.stop()
         log("Stop requested.")
     }
@@ -60,15 +73,22 @@ class Agent private constructor(private val context: Context) {
             return
         }
         stopped.set(false)
+        halting = false
         running = true
+        val myRun = ++runId
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        finished = done
         service.showOverlay()
         val t0 = System.currentTimeMillis()
+        startedAt = t0
         Thread {
             val result = try {
                 run(service, command, goHome)
             } catch (e: Exception) {
-                "Error: ${e.message}"
+                if (stopped.get()) "Stopped by you." else "Error: ${e.message}"
             }
+            // Already wrapped up by Stop's watchdog, or a newer command has started: stay quiet.
+            if (done.getAndSet(true) || myRun != runId) return@Thread
             log("Result: $result  (${System.currentTimeMillis() - t0} ms)")
             running = false
             service.finish(result)
@@ -379,7 +399,7 @@ class Agent private constructor(private val context: Context) {
                 try {
                     val onText: (String) -> Unit = { piece -> splitter.feed(piece).forEach { queue.put(it) } }
                     if (swarm) Swarm.race(context, prefs, PlanText.PROMPT, user, 400, onWinner = { brain = "swarm: $it" }, onText = onText)
-                    else if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText = onText)
+                    else if (useCloud) llm.stream(PlanText.PROMPT, user, null, fast = true, onText = onText)
                     else LocalModel.stream(PlanText.PROMPT, user, 220, onText)
                     splitter.flush().forEach { queue.put(it) }
                 } catch (e: LlmClient.AiError) {
@@ -487,7 +507,7 @@ class Agent private constructor(private val context: Context) {
             val out = StringBuilder()
             val who = try {
                 if (Swarm.active(context, prefs)) Swarm.race(context, prefs, sys, c, 160) { out.append(it) }
-                else { llm.stream(sys, c, null, 160) { out.append(it) }; Providers.label(prefs.provider).substringBefore(" (") }
+                else { llm.stream(sys, c, null, 160, fast = true) { out.append(it) }; Providers.label(prefs.provider).substringBefore(" (") }
             } catch (e: LlmClient.AiError) {
                 return e.message
             } catch (e: Exception) {
@@ -537,6 +557,9 @@ class Agent private constructor(private val context: Context) {
             return try {
                 service.launch(name)
             } catch (e: Exception) {
+                // "files" means "My Files" on Samsung but "Files" elsewhere: try the words actually said.
+                if (spoken.isNotBlank() && !spoken.equals(name, true) && (service.apps.findScored(spoken)?.second ?: 0) >= 70)
+                    return service.launch(spoken)
                 // Website "apps" (Excalidraw, ChatGPT...): open the site in Chrome.
                 Intents.WEB_APPS[name.lowercase()]?.let { return service.openWeb(it) }
                 if (service.isOnHome() || action.optBoolean("explicit_app")) throw e
@@ -549,7 +572,9 @@ class Agent private constructor(private val context: Context) {
             service.openInApp(spoken)
         } catch (e: Exception) {
             val app = service.apps.findScored(name)
+            val said = service.apps.findScored(spoken)
             if (app != null && app.second >= 70) service.launch(name)
+            else if (said != null && said.second >= 70) service.launch(spoken)
             else throw IllegalStateException(
                 "\"$spoken\" isn't on this ${service.currentAppLabel()} screen (say \"open $spoken app\" to switch apps)"
             )
@@ -725,6 +750,9 @@ class Agent private constructor(private val context: Context) {
     }
 
     companion object {
+        /** True right after Stop: the phone ignores taps, swipes and launches from the stopped task. */
+        @Volatile var halting = false
+
         /** Status messages about an action, as opposed to an answer the user asked for. */
         fun isAck(text: String): Boolean = Regex(
             "^(?:Done|OK|Okay|Stopped|Opened|Opening|Closed|Closing|Sent|Sending|Playing|Paused|Resumed|" +

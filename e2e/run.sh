@@ -19,6 +19,10 @@ for p in RECORD_AUDIO READ_CONTACTS CALL_PHONE READ_CALENDAR POST_NOTIFICATIONS 
   adb shell pm grant $PKG android.permission.$p 2>/dev/null
 done
 adb shell appops set $PKG WRITE_SETTINGS allow
+# Apps a real phone has already set up: don't let first-run permission pop-ups count against Vajra.
+for app in com.google.android.youtube com.android.chrome com.google.android.apps.messaging com.google.android.deskclock; do
+  adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2>/dev/null
+done
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.VajraService
 adb shell settings put secure accessibility_enabled 1
@@ -99,7 +103,7 @@ while IFS= read -r line <&3; do
   shot "$name"
   ok=1
   if [ "$wantpkg" != "-" ] && ! echo "$pkg" | grep -Eqi "$wantpkg"; then ok=0; fi
-  if [ "$wantres" != "-" ] && ! echo "$res" | grep -Eq "$wantres"; then ok=0; fi
+  if [ "$wantres" != "-" ] && ! echo "$res" | grep -Eqi "$wantres"; then ok=0; fi
   if echo "$res" | grep -Eqi "^(Error:|\(no result|Question:|I'm not sure|I didn't|I couldn't|Couldn't|.* is busy|.*didn't accept)"; then ok=0; fi
   if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
   ms=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)

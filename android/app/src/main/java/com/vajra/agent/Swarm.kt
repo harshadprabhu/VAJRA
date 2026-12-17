@@ -54,7 +54,7 @@ object Swarm {
                 if (m == PHONE) {
                     if (!LocalModel.isLoaded) LocalModel.load(context)
                     LocalModel.stream(system, user, minOf(maxTokens, 220), feed)
-                } else LlmClient(prefs).stream(system, user, null, maxTokens, provider = m, cancel = cancels.getValue(m), onText = feed)
+                } else LlmClient(prefs).stream(system, user, null, maxTokens, provider = m, cancel = cancels.getValue(m), fast = true, onText = feed)
                 if (race.finished(m)) anyWinner.countDown()
             } catch (e: Exception) {
                 if (!cancels.getValue(m).cancelled) errors[m] = e.message ?: "error"

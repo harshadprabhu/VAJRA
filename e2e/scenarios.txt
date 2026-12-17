@@ -5,13 +5,13 @@
 
 @home
 instant ;; what time is it ;; - ;; [0-9]{1,2}:[0-9]{2}
-instant ;; what's the date today ;; - ;; (?i)(mon|tues|wednes|thurs|fri|satur|sun)day|[0-9]{1,2}
+instant ;; what's the date today ;; - ;; (mon|tues|wednes|thurs|fri|satur|sun)day|[0-9]{1,2}
 instant ;; what is 25 times 4 ;; - ;; 100
 instant ;; how much is 15 percent of 2400 ;; - ;; 360
 instant ;; battery percentage ;; - ;; [0-9]+ ?%
-instant ;; set a timer for 2 minutes ;; - ;; (?i)timer
-instant ;; set an alarm for 6:30 am ;; - ;; (?i)alarm|6:30
-instant ;; volume up ;; - ;; (?i)volume
+instant ;; set a timer for 2 minutes ;; - ;; timer
+instant ;; set an alarm for 6:30 am ;; - ;; alarm|6:30
+instant ;; volume up ;; - ;; volume
 instant ;; set brightness to 40 percent ;; - ;; 40
 instant ;; open wifi settings ;; com.android.settings ;; -
 instant ;; open bluetooth settings ;; com.android.settings ;; -
@@ -31,7 +31,7 @@ sloppy ;; um open the settings app ;; com.android.settings ;; -
 sloppy ;; open you tube ;; com.google.android.youtube ;; -
 sloppy ;; youtube kholo ;; com.google.android.youtube ;; -
 hinglish ;; settings kholo ;; com.android.settings ;; -
-hinglish ;; volume badhao ;; - ;; (?i)volume
+hinglish ;; volume badhao ;; - ;; volume
 hinglish ;; time kya hua hai ;; - ;; [0-9]{1,2}:[0-9]{2}
 @home
 inapp ;; open settings ;; com.android.settings ;; -
@@ -49,11 +49,11 @@ multi ;; open settings and open the display settings ;; com.android.settings ;; 
 multi ;; set a timer for 1 minute and open chrome ;; com.android.chrome ;; -
 multi ;; open youtube and search for cooking videos ;; com.google.android.youtube ;; -
 @home
-notes ;; add a note buy milk ;; - ;; (?i)milk
-notes ;; read my notes ;; - ;; (?i)milk
+notes ;; add a note buy milk ;; - ;; milk
+notes ;; read my notes ;; - ;; milk
 @home
-ai-question ;; what is the capital of france ;; - ;; (?i)paris
-ai-question ;; who wrote the ramayana ;; - ;; (?i)valmiki
+ai-question ;; what is the capital of france ;; - ;; paris
+ai-question ;; who wrote the ramayana ;; - ;; valmiki
 @home
 ai-task ;; open settings and turn on dark theme ;; com.android.settings ;; -
 @home
@@ -62,13 +62,13 @@ ai-task ;; open the clock app and start the stopwatch ;; deskclock ;; -
 ai-task ;; open chrome and open a new tab ;; com.android.chrome ;; -
 @home
 ai-read ;; open settings ;; com.android.settings ;; -
-ai-read ;; summarise this page ;; - ;; (?i)\w+
+ai-read ;; summarise this page ;; - ;; \w+
 @home
-swarm ;; turn on swarm mode ;; - ;; (?i)swarm mode on
+swarm ;; turn on swarm mode ;; - ;; swarm mode on
 @home
 swarm ;; open settings and open sound settings ;; com.android.settings ;; -
 @home
 swarm ;; what is the boiling point of water in fahrenheit ;; - ;; 212
-swarm ;; turn off swarm mode ;; - ;; (?i)swarm mode off
+swarm ;; turn off swarm mode ;; - ;; swarm mode off
 @home
 @stoptest open chrome and find the cheapest flight from mumbai to delhi next friday and compare three airlines
