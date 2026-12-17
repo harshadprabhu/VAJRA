@@ -374,7 +374,7 @@ class Agent private constructor(private val context: Context) {
                 val splitter = PlanText.Splitter()
                 try {
                     val onText: (String) -> Unit = { piece -> splitter.feed(piece).forEach { queue.put(it) } }
-                    if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText)
+                    if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText = onText)
                     else LocalModel.stream(PlanText.PROMPT, user, 220, onText)
                     splitter.flush().forEach { queue.put(it) }
                 } catch (e: Exception) {
