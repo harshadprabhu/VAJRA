@@ -464,7 +464,7 @@ class Overlay(private val service: VajraService) {
             openApp()
             return
         }
-        if (on && !SpeechRecognizer.isRecognitionAvailable(service)) {
+        if (on && !aiEarsOn() && !SpeechRecognizer.isRecognitionAvailable(service)) {
             LogBus.log("No speech recogniser on this phone.")
             return
         }
@@ -476,6 +476,7 @@ class Overlay(private val service: VajraService) {
             listenLoop()
         } else {
             bubble?.removeCallbacks(restart)
+            ears?.stop(); ears = null
             loopRecognizer?.cancel()
             loopRecognizer?.destroy()
             loopRecognizer = null
@@ -491,8 +492,70 @@ class Overlay(private val service: VajraService) {
         if (listening) b.postDelayed(restart, delayMs)
     }
 
+    // ---------------- AI ears ----------------
+
+    private var ears: Ears? = null
+    @Volatile private var earsFailures = 0
+
+    /** AI ears when switched on and an AI that can listen (Groq, Mistral, Gemini) is connected. */
+    private fun aiEarsOn(): Boolean {
+        val prefs = Prefs(service)
+        return prefs.aiEars && earsFailures < 3 && Stt.providers(prefs).isNotEmpty()
+    }
+
+    private fun startEars() {
+        if (ears?.running == true) return
+        loopRecognizer?.cancel(); loopRecognizer?.destroy(); loopRecognizer = null
+        ears = Ears(service,
+            onStart = { bubble?.post {
+                paintBubble(hearing = true); speechStartAt = System.currentTimeMillis()
+                readyApp = null; readyContact = null; readyUrl = null; aiAskedAt = 0; aiCalls = 0; lastPartial = ""
+            } },
+            onPartial = { p -> bubble?.post {
+                if (p == lastPartial) return@post
+                lastPartial = p
+                bubble?.removeCallbacks(earlyRun)
+                bubble?.postDelayed(earlyRun, 150)
+                getReady(p)
+            } },
+            onFinal = { text, ms, who -> bubble?.post {
+                paintBubble(); bubble?.removeCallbacks(earlyRun)
+                earsFailures = 0
+                if (text.isBlank()) return@post
+                LogBus.log("Speech ($who): \"$text\" ready $ms ms after you stopped")
+                finishHeard(text)
+            } },
+            onFail = { why -> bubble?.post {
+                paintBubble()
+                earsFailures++
+                LogBus.log("AI ears: $why")
+                if (!aiEarsOn() && listening) {
+                    LogBus.log("AI ears failed 3 times: using the phone's recogniser for now.")
+                    ears?.stop(); ears = null; scheduleRestart(300)
+                }
+            } },
+        ).also { it.start() }
+        LogBus.log("Listening with AI ears (${Stt.providers(Prefs(service)).joinToString(", ") { Providers.info(it).name }}).")
+    }
+
+    /** The whole sentence is in: run it (or only the part not already started early). */
+    private fun finishHeard(said: String) {
+        val early = startedEarly
+        startedEarly = null; lastPartial = ""
+        if (said.isEmpty()) return
+        val full = Lang.normalise(said)
+        val rest = early?.let { e -> Regex("^${Regex.escape(e)}\\s+(?:and then|and|then)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(full)?.groupValues?.get(1) }
+        when {
+            early == null -> heard(said)
+            full.equals(early, true) -> {}
+            rest != null -> heard(rest)
+            else -> heard(said)
+        }
+    }
+
     private fun listenLoop() {
         if (!listening) return
+        if (aiEarsOn()) { startEars(); return }
         if (loopRecognizer != null && onDeviceNow != VoiceIn.useOnDevice) { loopRecognizer?.destroy(); loopRecognizer = null }
         val r = loopRecognizer ?: (if (VoiceIn.useOnDevice && android.os.Build.VERSION.SDK_INT >= 31)
             SpeechRecognizer.createOnDeviceSpeechRecognizer(service) else SpeechRecognizer.createSpeechRecognizer(service))
@@ -774,6 +837,7 @@ class Overlay(private val service: VajraService) {
     /** Pause the microphone while Vajra is talking, so it doesn't hear itself. */
     fun onSpeaking(on: Boolean) {
         if (!listening) return
+        ears?.let { if (it.running) { it.pause(on); return } }
         if (on) {
             bubble?.removeCallbacks(restart)
             loopRecognizer?.cancel()

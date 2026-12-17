@@ -83,6 +83,12 @@ accessibility), not screenshots or video.
   Stuck (screen unchanged) -> tell the AI, use the stronger model; 3x -> ask the user. Risky labels confirm.
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
+  AI ears (default when a Groq/Mistral/Gemini key is connected; setting "Hear me with AI"): `Ears.kt` records the mic,
+  `EarsText.Vad` (tested in earsChecks) finds start/end (learns the room 300 ms, ends after 750 ms quiet), `Stt.kt`
+  sends the clip to Groq whisper-large-v3-turbo / Mistral voxtral-mini-latest (/audio/transcriptions, language en,
+  prompt = contact+app names) or Gemini (input_audio via OpenAI-compatible chat). Final = hedged (2nd after 1.8 s);
+  partials every 1.6 s of talking on a fast STT with budget (feed getting-ready). 3 failures -> phone recogniser.
+  Voice picker in settings (Prefs.voiceName, Speaker.voices()).
   Voice (`VoiceIn.kt`, `Hearing.kt`, pure `SpeechPick.kt` tested in NluCorpus.speechChecks): the recogniser uses
   the mic itself. Handing it Vajra's own recording (EXTRA_AUDIO_SOURCE) is OFF (VoiceIn.supported=false): on
   Harshad's S24 Ultra and the emulator the recogniser ignored it and heard silence, so vajra-49 heard nothing. Online recogniser (no PREFER_OFFLINE),

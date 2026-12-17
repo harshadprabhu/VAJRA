@@ -127,6 +127,16 @@ class Prefs(context: Context) {
         }
 
     /** Swarm mode: several AIs work on the same job at once (see Swarm.kt). */
+    /** AI ears: an AI with the person's key (Groq/Mistral/Gemini) writes down what was said, instead of the phone's recogniser. */
+    var aiEars: Boolean
+        get() = sp.getBoolean("ai_ears", true)
+        set(v) = sp.edit().putBoolean("ai_ears", v).apply()
+
+    /** The text-to-speech voice Vajra speaks with (blank: the phone's default). */
+    var voiceName: String
+        get() = sp.getString("voice_name", "") ?: ""
+        set(v) = sp.edit().putString("voice_name", v).apply()
+
     /** Team mode (the Conductor): all connected AIs share the work. On by default (Harshad, Dec 2026). */
     var swarm: Boolean
         get() = sp.getBoolean("team_mode", true)

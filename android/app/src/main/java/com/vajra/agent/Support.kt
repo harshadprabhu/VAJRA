@@ -27,6 +27,7 @@ object Speaker {
         tts = TextToSpeech(ctx.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("en", "IN")
+                Prefs(ctx).voiceName.takeIf { it.isNotBlank() }?.let { setVoice(it) }
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) { speaking = true; onSpeakingChanged?.invoke(true) }
                     override fun onDone(id: String?) { done() }
@@ -52,6 +53,14 @@ object Speaker {
     }
 
     fun stop() { tts?.stop(); done() }
+
+    /** English voices on this phone, Indian English first (for the voice picker in settings). */
+    fun voices(): List<String> = try {
+        tts?.voices.orEmpty().filter { it.locale.language == "en" && !it.isNetworkConnectionRequired || it.locale.language == "en" && it.locale.country == "IN" }
+            .sortedWith(compareBy({ if (it.locale.country == "IN") 0 else 1 }, { it.name })).map { it.name }
+    } catch (_: Exception) { emptyList() }
+
+    fun setVoice(name: String) { try { tts?.voices?.firstOrNull { it.name == name }?.let { tts?.voice = it } } catch (_: Exception) {} }
 
     fun shutdown() { tts?.shutdown(); tts = null }
 }

@@ -176,6 +176,24 @@ class MainActivity : Activity() {
         behave.addView(ui.toggleRow("Read answers out loud", "Time, maths and summaries. Never \"done\".", prefs.speak) { prefs.speak = it })
         behave.addView(ui.toggleRow("Ask before sending a message", null, prefs.confirmSend) { prefs.confirmSend = it })
         behave.addView(ui.toggleRow("Wake word", "Only act when you start with \"Vajra\".", prefs.wakeWord) { prefs.wakeWord = it })
+        val ears = Stt.providers(prefs).map { Providers.info(it).name }
+        behave.addView(ui.toggleRow("Hear me with AI",
+            if (ears.isEmpty()) "Hears every word, names included. Needs a Groq (free, fastest), Mistral or Gemini key in Your AI."
+            else "Your voice goes to ${ears.first()} to be written down" + (if (Providers.GROQ !in Stt.providers(prefs)) ". A free Groq key makes it faster." else ".") +
+                " Off: the phone's own recogniser.", prefs.aiEars) {
+            prefs.aiEars = it
+            toast(if (it) "Mute and unmute the bubble to switch" else "Phone recogniser after the next mute")
+        })
+        behave.addView(ui.space(6))
+        behave.addView(ui.glassButton("Change Vajra's voice") {
+            val all = Speaker.voices()
+            if (all.isEmpty()) { toast("No other voices on this phone"); return@glassButton }
+            val next = all[(all.indexOf(prefs.voiceName) + 1) % all.size]
+            prefs.voiceName = next
+            Speaker.setVoice(next)
+            Speaker.speak("This is Vajra. Voice ${all.indexOf(next) + 1} of ${all.size}.")
+        })
+        behave.addView(ui.space(6))
         col.addView(behave)
 
         // Debug log (folded away)

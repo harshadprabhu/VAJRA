@@ -681,6 +681,31 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** AI ears: when speech starts and ends, and cleaning what the transcriber returns. */
+    fun earsChecks(): List<String> {
+        val out = ArrayList<String>()
+        fun run(levels: List<Double>): List<Pair<Int, EarsText.Event>> {
+            val v = EarsText.Vad(); return levels.mapIndexedNotNull { i, l -> v.feed(l)?.let { i to it } }
+        }
+        val quiet = List(50) { 120.0 }
+        val talk = List(60) { 3000.0 }
+        val pause = List(20) { 150.0 }     // 400 ms: a pause mid-sentence
+        val stop = List(40) { 150.0 }      // 800 ms: finished
+        val ev = run(quiet + talk + pause + talk + stop)
+        if (ev.map { it.second } != listOf(EarsText.Event.START, EarsText.Event.END)) out.add("[ears] one sentence with a pause: $ev")
+        if (run(quiet + List(2) { 5000.0 } + stop).isNotEmpty()) out.add("[ears] a click is not speech")
+        if (run(quiet + List(6) { 3000.0 } + stop).any { it.second == EarsText.Event.END }) out.add("[ears] a 120 ms cough is not a sentence")
+        // A noisy room raises the bar.
+        val noisy = List(80) { 900.0 }
+        if (run(noisy + List(30) { 1500.0 }).isNotEmpty()) out.add("[ears] noise just above the room shouldn't start")
+        if (run(noisy + List(30) { 6000.0 }).firstOrNull()?.second != EarsText.Event.START) out.add("[ears] speech over noise should start")
+        val h = EarsText.hint(listOf("Prajwal Bakshi", "WhatsApp", "x"))
+        if (!h.contains("Prajwal Bakshi") || h.contains(" x,")) out.add("[ears] hint")
+        if (EarsText.clean(" Thank you. ", h) != "") out.add("[ears] Whisper's 'thank you' on silence")
+        if (EarsText.clean("Text on WhatsApp to Prajwal Bakshi that it went excellent.", h) != "Text on WhatsApp to Prajwal Bakshi that it went excellent") out.add("[ears] clean")
+        return out
+    }
+
     /** Getting ready while you talk: which app, which person, following changes of mind. */
     fun prepChecks(): List<String> {
         val out = ArrayList<String>()
@@ -783,7 +808,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + earsChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")
