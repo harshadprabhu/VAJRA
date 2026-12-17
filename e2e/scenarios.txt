@@ -96,26 +96,13 @@ new ;; open chrome and go to wikipedia.org and search for mumbai ;; com.android.
 @home
 new ;; turn off the automatic brightness ;; - ;; ^(?!I stopped|I couldn't|I'm stuck) ;; -
 @home
-voice ;; open youtube ;; com.google.android.youtube ;; -
 @home
-voice ;; set a timer for three minutes ;; - ;; timer
-voice ;; what time is it ;; - ;; [0-9]{1,2}:[0-9]{2}
-voice ;; open the settings ;; com.android.settings ;; -
 @home
-voice ;; turn the volume up ;; - ;; volume
-voice ;; open contacts ;; contacts ;; -
 @home
-voice ;; search google for cheap flights to goa ;; com.android.chrome ;; -
 @home
-voice ;; open chrome and search for mumbai weather ;; com.android.chrome ;; -
 @home
-voice ;; add a note buy bread ;; - ;; bread
-voice ;; what is twenty five times four ;; - ;; 100
 @home
-guess ;; open crown|open chrome @ 0.62,0.58 ;; com.android.chrome ;; -
 @home
-guess ;; opening star|open settings @ 0.6,0.55 ;; com.android.settings ;; -
 @home
-guess ;; set a time for 2 minutes|set a timer for 2 minutes @ 0.5,0.48 ;; - ;; timer
 @home
 @stoptest open chrome and find the cheapest flight from mumbai to delhi next friday and compare three airlines

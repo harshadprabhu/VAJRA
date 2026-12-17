@@ -62,13 +62,13 @@ object EarsText {
     /** How far the speech stood above the room, in decibels. A person talking to the phone is usually 15+ dB. */
     fun snrDb(peak: Double, floor: Double): Double = 20 * Math.log10(maxOf(peak, 1.0) / maxOf(floor, 1.0))
 
-    enum class Verdict { ACCEPT, IGNORE, ASK_AI }
+    enum class Verdict { ACCEPT, IGNORE }
 
     /**
      * Was this said TO Vajra? Assistants call this "device-directed speech detection". With nothing playing,
      * yes. While a video or music plays (its dialogue reaches the mic too): yes if it starts with "Vajra",
-     * or is a known command spoken close to the phone; dialogue-like speech far from the mic is ignored;
-     * anything else is for a quick AI to judge.
+     * or is a known command spoken close to the phone; far-away or long speech is ignored; anything else
+     * counts only when spoken clearly close to the phone (18 dB above the room).
      */
     fun directed(text: String, mediaPlaying: Boolean, wakeWord: Boolean, knownCommand: Boolean, snrDb: Double): Verdict {
         if (wakeWord) return Verdict.ACCEPT
@@ -77,12 +77,8 @@ object EarsText {
         if (snrDb < 10) return Verdict.IGNORE                // far away: the TV or the video, not you at the phone
         if (knownCommand && words <= 8) return Verdict.ACCEPT // "pause", "volume down", "open WhatsApp"
         if (words > 40) return Verdict.IGNORE                 // a long speech is dialogue
-        return Verdict.ASK_AI
+        return if (snrDb >= 18) Verdict.ACCEPT else Verdict.IGNORE
     }
-
-    const val DIRECTED_PROMPT = "A phone assistant's microphone picked up this sentence while a video or music was playing on or near the phone. " +
-        "Was it spoken TO the assistant as a command or question (COMMAND), or is it dialogue, lyrics or someone talking to " +
-        "someone else (OTHER)? Reply with one word: COMMAND or OTHER."
 
     /** What the transcriber gets as a hint: the kind of speech, plus names it should spell exactly. */
     fun hint(names: List<String>): String {

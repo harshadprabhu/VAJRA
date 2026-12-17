@@ -85,7 +85,7 @@ accessibility), not screenshots or video.
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
   Vajra Live (default ON when a Gemini key is connected; setting "Vajra Live"; Harshad asked for Skydive's design,
   Dec 17 2026): `LiveSession.kt` keeps ONE WebSocket (`Ws.kt`, own RFC 6455 client, no library) to Gemini's Live API
-  (`LiveText.kt`, tested in liveChecks; URL ...BidiGenerateContent?key=; models gemini-4-live then gemini-3.8-live).
+  (`LiveText.kt` incl. safeUrl, tested in liveChecks; URL ...BidiGenerateContent?key=; models gemini-4-live then gemini-3.8-live).
   Mic streams 40 ms PCM16 16 kHz chunks (VOICE_COMMUNICATION + AEC; audio mode IN_COMMUNICATION on the speaker so
   the echo canceller removes Vajra's own voice; without AEC the mic pauses while it talks). Model audio (24 kHz)
   plays on an AudioTrack; `interrupted` flushes it (barge-in). Screen: marked screenshot (numbered boxes) sent as
@@ -97,33 +97,24 @@ accessibility), not screenshots or video.
   `EarsText.Vad` (tested in earsChecks) finds start/end (learns the room 300 ms, ends after 750 ms quiet), `Stt.kt`
   sends the clip to Groq whisper-large-v3-turbo / Mistral voxtral-mini-latest (/audio/transcriptions, language en,
   prompt = contact+app names) or Gemini (input_audio via OpenAI-compatible chat). Final = hedged (2nd after 1.8 s);
-  partials every 1.6 s of talking on a fast STT with budget (feed getting-ready). 3 failures -> phone recogniser.
+  3 failures -> phone recogniser.
   Voice picker in settings (Prefs.voiceName, Speaker.voices()).
   Not hearing videos (Harshad: a video's dialogue was taken as commands and stopped the video): Ears records with
   VOICE_COMMUNICATION + AcousticEchoCanceler + NoiseSuppressor (removes the phone's own playback, device-dependent);
-  while AudioManager.isMusicActive the VAD needs 5x the room level (not 3x), early start and getting ready are off,
-  and Overlay.heard() asks EarsText.directed(): "Vajra ..." -> yes; <10 dB above the room -> ignored (far away);
-  known command <=8 words -> yes; >40 words -> ignored; else a spare AI judges COMMAND/OTHER (DIRECTED_PROMPT).
-  Voice (`VoiceIn.kt`, `Hearing.kt`, pure `SpeechPick.kt` tested in NluCorpus.speechChecks): the recogniser uses
-  the mic itself. Handing it Vajra's own recording (EXTRA_AUDIO_SOURCE) is OFF (VoiceIn.supported=false): on
-  Harshad's S24 Ultra and the emulator the recogniser ignored it and heard silence, so vajra-49 heard nothing. Online recogniser (no PREFER_OFFLINE),
-  5 guesses + confidences, app/contact names as biasing strings. SpeechPick weighs guesses (known command +0.35,
-  names a real app/contact +0.30); unsure + consequential (open/call/send...) -> Gemma 4 (LiteRT-LM audioBackend)
-  transcribes the same recording -> else Gemma picks a guess -> else "Did you mean X?". No app opening on
-  partial speech by guessing; the only early opening is "getting ready" below.
-  Getting ready (`PrepText.kt`, tested in NluCorpus.prepChecks; Overlay.getReady): from partial speech, opens the
-  named app (only exact known app words, in the command's head or after "no no / actually / not X") and, for
-  WhatsApp/SMS, the person's chat once the name is complete and clearly matches a contact. Follows changes of mind
-  ("WhatsApp... no no, Telegram... no, normal SMS"). Never types or sends; the full sentence then runs normally.
-  For anything else (any app, routes, web pages) Overlay.askAiToGetReady asks the fastest connected AI
-  (PrepText.AI_PROMPT, text only, every 2 new words) for ONE safe step: `open <app>` or `url <link>` (PrepText.safeUrl:
-  http/https/geo only, no messaging/payment hosts or text/amount params) or `none`.
+  while AudioManager.isMusicActive the VAD needs 5x the room level (not 3x), and Overlay.heard() asks
+  EarsText.directed(): "Vajra ..." -> yes; <10 dB above the room -> ignored; known command <=8 words -> yes;
+  >40 words -> ignored; else yes only if >=18 dB above the room (close to the phone).
+  Phone recogniser (fallback when neither Live nor AI ears is available): its top guess, as is.
+  REMOVED Dec 17 2026 (Harshad: "too many layers"; each guessing layer multiplied the chance of error):
+  early start from partial speech (earlyRun), getting ready (PrepText, rules + AI), SpeechPick/Hearing
+  (5 guesses, Gemma re-listen, "Did you mean?"), handing the recogniser Vajra's audio, the chained-command
+  splitter (Graph/GraphText), the AI "was it said to Vajra?" judge, AI-ears partials. Team mode default OFF
+  (one AI; key team_mode_v2). Don't bring these back without real logs showing they help.
   The on-phone model is optional (offline only): with a cloud AI connected it is not preloaded (Harshad, Dec 2026). Tests: TestReceiver TEST_SPEAK (phone TTS -> 16 kHz PCM -> Vajra's ears), TEST_HEARD.
   Emulator tests are MANUAL ONLY (workflow_dispatch); Harshad: at most 2 runs per round of work.
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
   failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).
-  Overlay starts safe instant commands from stable partial speech (`earlyRun`).
   `Intents.kt`: instant English rules (open/close/back/home/scroll...).
   `Rules.kt`: ALL understanding for Skills/InApp/Everyday (pure Kotlin, no Android) + `Router.plan()`
   mirroring Agent.run. Skills/InApp/Everyday only execute the `Cmd`. Add every new phrasing to
@@ -171,12 +162,7 @@ accessibility), not screenshots or video.
   Gemini starts at 10/min): 429 halves it and pauses 15 s. Background jobs (getting ready, checks) use
   Conductor.spare(): a different AI with 3 calls of headroom; getting ready max 4 calls per sentence, 1 per 1.5 s.
   The "done" double-check runs only after getting stuck or 4+ turns. No more racing every AI on every call.
-- Splitting chained commands (Graph.kt, pure GraphText.kt tested in graphChecks): when a command sends/shares something
-  and has more parts (Graph.worthIt), one fast AI call turns it into jobs (route/place/search/link, info, contact, write,
-  show, send <any app>, do <task in any app or web page>). WhatsApp/SMS sends use intents; other apps' sends and
-  every `do` run the Vajra Agent on that app's screen. Jobs run in rounds (waves of the dependency graph): no-screen jobs in parallel (writes rotate
-  across AIs), screen jobs one at a time (one screen). Time = longest chain (span), not the sum. Bad plan -> normal path.
-- Team mode (`team_mode`, default on) uses every connected AI ticked in the Team card; off = main AI only.
+- Team mode (`team_mode_v2`, default OFF since Dec 17 2026) uses every connected AI ticked in the Team card; off = main AI only.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).
 - Never add consumer-subscription logins for Claude or Gemini (their terms forbid third-party apps); API keys only.

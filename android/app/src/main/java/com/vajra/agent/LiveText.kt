@@ -63,6 +63,16 @@ object LiveText {
     fun picture(b64: String): String = JSONObject().put("realtimeInput", JSONObject()
         .put("video", JSONObject().put("data", b64).put("mimeType", "image/jpeg"))).toString()
 
+    /** Only links that show something: web pages and map places. Never pay, call, message or app-internal links. */
+    fun safeUrl(u: String): Boolean {
+        if (u.length > 600) return false
+        val m = Regex("^(https?)://([^/?#]+)", RegexOption.IGNORE_CASE).find(u) ?: return u.startsWith("geo:", true)
+        val host = m.groupValues[2].lowercase()
+        if (Regex("(?:^|\\.)(?:wa\\.me|whatsapp\\.com|t\\.me|telegram\\.me|paypal\\.com|paytm\\.com|phonepe\\.com|razorpay\\.com)$").containsMatchIn(host)) return false
+        if (Regex("[?&](?:text|body|message|amount|pay|upi)=", RegexOption.IGNORE_CASE).containsMatchIn(u)) return false
+        return !host.contains('@')
+    }
+
     data class Call(val id: String, val name: String, val args: JSONObject)
     data class Result(val id: String, val name: String, val text: String)
 

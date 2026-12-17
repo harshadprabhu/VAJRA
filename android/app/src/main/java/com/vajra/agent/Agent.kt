@@ -176,11 +176,6 @@ class Agent private constructor(private val context: Context) {
 
         // 1) Everyday commands run instantly from built-in English rules.
         val parts = Intents.clauses(fullCommand)
-        // A chained command with a message in it ("find the route to Dapoli and send it to Madhura, tell her
-        // the plan is on 8 October"): split into jobs that run at the same time (Graph / GraphText).
-        if (Graph.worthIt(fullCommand, parts.size)) {
-            timed("split") { Graph(context, prefs, { stopped.get() }, ::log).tryRun(service, fullCommand) }?.let { return it }
-        }
         var instant = 0
         while (instant < parts.size) {
             if (stopped.get()) return "Stopped by you."

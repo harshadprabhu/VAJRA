@@ -33,21 +33,6 @@ class TestReceiver : BroadcastReceiver() {
                 intent.getStringExtra("members")?.let { prefs.swarmMembers = it.split(',').toSet() }
                 LogBus.log("Test config: provider=${prefs.provider} ready=${prefs.isConfigured} mode=${prefs.mode} swarm=${prefs.swarm}")
             }
-            // Say [text] with the phone's text-to-speech and feed that sound to Vajra's ears.
-            "com.vajra.agent.TEST_SPEAK" -> {
-                val text = intent.getStringExtra("text") ?: return
-                val pending = goAsync()
-                TestVoice.speak(context.applicationContext, text) { pcm ->
-                    if (pcm != null) VajraService.instance?.testHear(pcm) else LogBus.log("Test: couldn't synthesise \"$text\"")
-                    pending.finish()
-                }
-            }
-            // As if the recogniser returned these guesses: --es hyps "open insta|open in star" --es conf "0.5,0.45"
-            "com.vajra.agent.TEST_HEARD" -> {
-                val hyps = intent.getStringExtra("hyps")?.split("|") ?: return
-                val conf = intent.getStringExtra("conf")?.split(",")?.map { it.trim().toFloatOrNull() ?: -1f }
-                VajraService.instance?.testGuesses(hyps.mapIndexed { i, h -> SpeechPick.Heard(h, conf?.getOrNull(i) ?: -1f) })
-            }
             "com.vajra.agent.TEST_DUMP" -> {
                 val out = File(context.getExternalFilesDir(null), "vajra-log.txt")
                 out.writeText(LogBus.all().joinToString("\n") + "\n")

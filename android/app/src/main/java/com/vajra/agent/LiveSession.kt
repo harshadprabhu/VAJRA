@@ -159,7 +159,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 "look" -> return look()
                 "open_link" -> {
                     val url = c.args.optString("url")
-                    if (!PrepText.safeUrl(url)) "refused: only web, map and search links"
+                    if (!LiveText.safeUrl(url)) "refused: only web, map and search links"
                     else { service.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "opened" }
                 }
                 else -> LiveText.toCmd(c)?.let { agent.act(service, it, labels) } ?: "unknown tool ${c.name}"

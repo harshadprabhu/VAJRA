@@ -659,28 +659,6 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
-    /** Picking what was really said from the recogniser's guesses. */
-    fun speechChecks(): List<String> {
-        val out = ArrayList<String>()
-        val names = listOf("Chrome", "YouTube", "Instagram", "Instamart", "WhatsApp", "Andy Fernandes", "Settings")
-        val ctx = Ctx(onHome = true, hour = 10)
-        val understood: (String) -> Boolean = { t -> Router.plan(Lang.normalise(t), ctx).let { p -> p.isNotEmpty() && p.none { it.startsWith("model") } } }
-        fun h(vararg p: Pair<String, Float>) = p.map { SpeechPick.Heard(it.first, it.second) }
-        fun t(label: String, hyps: List<SpeechPick.Heard>, want: String, sure: Boolean) {
-            val c = SpeechPick.pick(hyps, names, understood)
-            if (c == null || c.text != want || c.sure != sure) out.add("[speech] $label: got ${c?.text} sure=${c?.sure} (wanted $want sure=$sure)")
-        }
-        t("real app beats a misheard word", h("open crown" to 0.62f, "open chrome" to 0.58f), "open chrome", true)
-        t("the real app's spelling wins", h("open you tube" to 0.7f, "open youtube" to 0.65f), "open youtube", true)
-        t("a real app beats noise", h("opening star" to 0.6f, "open instagram" to 0.55f), "open instagram", true)
-        t("two real apps, close: not sure", h("open instagram" to 0.51f, "open instamart" to 0.49f), "open instagram", false)
-        t("confident is confident", h("message andy fernandes hi" to 0.93f, "message andy fernandez hi" to 0.4f), "message andy fernandes hi", true)
-        t("no scores: order counts", h("open settings" to -1f, "open setting" to -1f), "open settings", true)
-        if (!SpeechPick.consequential("open instagram") || SpeechPick.consequential("what time is it")) out.add("[speech] consequential")
-        if (!SpeechPick.mentions("open chrome please", "Chrome") || SpeechPick.mentions("open chromecast", "Chrome")) out.add("[speech] mentions")
-        return out
-    }
-
     /** Vajra Live: the session setup and reading what Gemini's Live API sends. */
     fun liveChecks(): List<String> {
         val out = ArrayList<String>()
@@ -695,49 +673,10 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         if (LiveText.read("""{"setupComplete":{}}""") != listOf(LiveText.Event.Ready)) out.add("[live] setup complete")
         if (LiveText.read("""{"serverContent":{"interrupted":true}}""") != listOf(LiveText.Event.Interrupted)) out.add("[live] interrupted")
         if (LiveText.read("""{"sessionResumptionUpdate":{"newHandle":"h9","resumable":true}}""") != listOf(LiveText.Event.Handle("h9"))) out.add("[live] handle")
+        if (!LiveText.safeUrl("https://www.google.com/maps/dir/?api=1&destination=Dapoli") || LiveText.safeUrl("upi://pay?am=5") ||
+            LiveText.safeUrl("https://wa.me/91999?text=hi") || LiveText.safeUrl("https://shop.in/x?amount=500")) out.add("[live] safe links")
         val resp = LiveText.toolResponse(listOf(LiveText.Result("c1", "tap", "tapped")))
         if (!resp.contains("\"functionResponses\"") || !resp.contains("\"c1\"")) out.add("[live] tool response $resp")
-        return out
-    }
-
-    /** Splitting chained commands into parallel jobs. */
-    fun graphChecks(): List<String> {
-        val out = ArrayList<String>()
-        val plan = """
-            A = route here -> Dapoli
-            B = contact Madhura
-            C = write Tell Madhura the plan is on 8 October, we have to go, and ask if she's ready. Include this route link: {A}
-            D = send whatsapp B C
-        """.trimIndent()
-        val nodes = GraphText.parse(plan)
-        if (nodes == null) out.add("[graph] good plan refused")
-        else {
-            val w = GraphText.waves(nodes)!!.map { wave -> wave.map { it.id } }
-            // A and B together, then C (needs A's link), then D. The span is 3 rounds, not 4 sequential jobs.
-            if (w != listOf(listOf("A", "B"), listOf("C"), listOf("D"))) out.add("[graph] waves $w")
-        }
-        val url = GraphText.routeUrl("here -> Dapoli")
-        if (url != "https://www.google.com/maps/dir/?api=1&destination=Dapoli&travelmode=driving") out.add("[graph] route $url")
-        if (!GraphText.routeUrl("Andheri West -> Powai").contains("origin=Andheri+West")) out.add("[graph] route with origin")
-        if (GraphText.fill("go {A} now", mapOf("A" to "x")) != "go x now") out.add("[graph] fill")
-        // Unusable plans fall back to the normal path.
-        fun bad(p: String, why: String) { if (GraphText.parse(p) != null) out.add("[graph] should refuse: $why") }
-        bad("none", "single step")
-        bad("A = route here -> Goa", "one job only")
-        bad("A = contact Madhura\nB = send whatsapp A C", "missing job C")
-        bad("A = write hi {B}\nB = write hi {A}", "a loop")
-        bad("A = route here -> Goa\nB = write hi\nC = send whatsapp A B", "sending to a route, not a person")
-        bad("A = delete everything\nB = write hi", "unknown job")
-        // Any app, web page or link.
-        val any = GraphText.parse("A = do In Canva, make an Instagram post saying Diwali sale 20% off\nB = contact Rahul\nC = write Tell Rahul the Diwali post is ready\nD = send google messages B C")
-        if (any == null) out.add("[graph] any-app plan refused")
-        else {
-            if (GraphText.sendParts(any.last().args) != Triple("google messages", "B", "C")) out.add("[graph] send parts")
-            if (GraphText.waves(any)!!.first().map { it.id } != listOf("A", "B", "C")) out.add("[graph] any-app waves")
-        }
-        if (GraphText.parse("A = link https://www.amazon.in/s?k=trimmer\nB = show A") == null) out.add("[graph] link + show refused")
-        bad("A = link upi://pay?am=500\nB = show A", "unsafe link")
-        if (GraphText.parse("A = agent open Swiggy and find biryani\nB = info what time does Swiggy close")?.first()?.op != "do") out.add("[graph] agent = do")
         return out
     }
 
@@ -772,52 +711,9 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         dir("pause", true, false, true, 20.0, EarsText.Verdict.ACCEPT)
         dir("stop", true, false, true, 5.0, EarsText.Verdict.IGNORE)
         dir("vajra stop", true, true, true, 5.0, EarsText.Verdict.ACCEPT)
-        dir("find the best route to dapoli and send it to madhura", true, false, false, 22.0, EarsText.Verdict.ASK_AI)
+        dir("find the best route to dapoli and send it to madhura", true, false, false, 22.0, EarsText.Verdict.ACCEPT)
+        dir("we should have gone to dapoli last year", true, false, false, 12.0, EarsText.Verdict.IGNORE)
         if (EarsText.clean("Text on WhatsApp to Prajwal Bakshi that it went excellent.", h) != "Text on WhatsApp to Prajwal Bakshi that it went excellent") out.add("[ears] clean")
-        return out
-    }
-
-    /** Getting ready while you talk: which app, which person, following changes of mind. */
-    fun prepChecks(): List<String> {
-        val out = ArrayList<String>()
-        fun t(heard: String, app: String?, who: String?) {
-            val p = PrepText.prep(heard)
-            if (p.app != app || p.contact != who) out.add("[prep] \"$heard\" -> ${p.app}/${p.contact}, want $app/$who")
-        }
-        // The app is ready as soon as it's said; the name only once it's complete.
-        t("text on whatsapp", "WhatsApp", null)
-        t("text on whatsapp to prajwal", "WhatsApp", null)
-        t("text on whatsapp to prajwal bakshi about today's plan", "WhatsApp", "prajwal bakshi")
-        t("text on whatsapp to prajwal bakshi about today's plan on how we did it on youtube and it went excellent", "WhatsApp", "prajwal bakshi")
-        // Changes of mind.
-        t("text on whatsapp no no no telegram", "Telegram", null)
-        t("text on whatsapp no no no telegram no no no youtube", "YouTube", null)
-        t("whatsapp no no just normal sms", "Messages", null)
-        t("message on whatsapp actually sms to mom saying i'm late", "Messages", "mom")
-        t("send it on telegram not whatsapp to rahul about the trip", "Telegram", "rahul")
-        t("not whatsapp telegram", "Telegram", null)
-        // App names inside the message are not where to send it.
-        t("tell prajwal that i watched it on youtube", null, null)
-        t("message prajwal about the youtube video", null, null)
-        t("whatsapp prajwal that instagram is down", "WhatsApp", "prajwal")
-        // Hinglish.
-        t("prajwal ko whatsapp pe message karo ki kal milte hain", "WhatsApp", "prajwal")
-        t("whatsapp pe rahul ko bolo ki main late hoon", "WhatsApp", "rahul")
-        // The AI's one safe step.
-        fun ai(reply: String, want: PrepText.Step) { val got = PrepText.parseAi(reply); if (got != want) out.add("[prep-ai] \"$reply\" -> $got") }
-        ai("open Adobe Premiere Rush", PrepText.Step.Open("Adobe Premiere Rush"))
-        ai("url https://www.google.com/maps/dir/?api=1&origin=Andheri&destination=Powai&travelmode=driving",
-            PrepText.Step.Url("https://www.google.com/maps/dir/?api=1&origin=Andheri&destination=Powai&travelmode=driving"))
-        ai("none", PrepText.Step.None)
-        ai("open none", PrepText.Step.None)
-        ai("url https://wa.me/919999999999?text=hi", PrepText.Step.None)
-        ai("url upi://pay?pa=x@ybl&am=500", PrepText.Step.None)
-        ai("url https://shop.example.com/checkout?amount=500", PrepText.Step.None)
-        ai("url intent://scan/#Intent;scheme=zxing;end", PrepText.Step.None)
-        ai("Sure! I would open Maps.", PrepText.Step.None)
-        // Nothing to get ready.
-        t("what time is it", null, null)
-        t("open settings and turn on dark theme", null, null)
         return out
     }
 
@@ -879,7 +775,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + earsChecks() + graphChecks() + liveChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + conductorChecks() + earsChecks() + liveChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

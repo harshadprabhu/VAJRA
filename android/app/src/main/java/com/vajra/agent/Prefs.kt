@@ -144,8 +144,8 @@ class Prefs(context: Context) {
 
     /** Team mode (the Conductor): all connected AIs share the work. On by default (Harshad, Dec 2026). */
     var swarm: Boolean
-        get() = sp.getBoolean("team_mode", true)
-        set(v) = sp.edit().putBoolean("team_mode", v).apply()
+        get() = sp.getBoolean("team_mode_v2", false) // off: one AI (Harshad, Dec 17 2026: many AIs made it lag)
+        set(v) = sp.edit().putBoolean("team_mode_v2", v).apply()
 
     /** Which AIs join the swarm: provider ids plus Swarm.PHONE for the on-device model. */
     var swarmMembers: Set<String>

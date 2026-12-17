@@ -11,14 +11,12 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * Vajra's AI ears: Vajra records the microphone itself, notices when you start and stop talking, and has
  * an AI (Groq Whisper, Mistral Voxtral or Gemini, with your key) write down exactly what you said, with
- * your contacts' and apps' names as spelling hints. While you're still talking it transcribes what it has
- * so far (on a fast AI) so Vajra can get ready early. Used instead of the phone's recogniser, which drops
+ * your contacts' and apps' names as spelling hints. Used instead of the phone's recogniser, which drops
  * words ("excellent draw" -> "excellent").
  */
 class Ears(
     private val service: VajraService,
     private val onStart: () -> Unit,
-    private val onPartial: (String) -> Unit,
     private val onFinal: (text: String, msAfterYouStopped: Long, who: String, snrDb: Double) -> Unit,
     private val onFail: (String) -> Unit,
 ) {
@@ -26,9 +24,7 @@ class Ears(
         private set
     @Volatile private var paused = false
     private var thread: Thread? = null
-    private val partialWorker = Executors.newSingleThreadExecutor()
     private val finalWorker = Executors.newCachedThreadPool()
-    @Volatile private var partialBusy = false
     @Volatile private var utterance = 0
 
     /** Vajra is talking: don't listen to itself. */
@@ -57,7 +53,6 @@ class Ears(
             val preroll = ArrayDeque<ByteArray>()
             var vad = EarsText.Vad()
             var speech: ByteArrayOutputStream? = null
-            var lastPartialBytes = 0
             var wasPaused = false
             try {
                 rec.startRecording()
@@ -75,7 +70,7 @@ class Ears(
                         preroll.addLast(copy); if (preroll.size > 15) preroll.removeFirst() // 300 ms before you started
                         if (event == EarsText.Event.START) {
                             speech = ByteArrayOutputStream().also { out -> preroll.forEach { out.write(it) } }
-                            preroll.clear(); lastPartialBytes = 0; utterance++
+                            preroll.clear(); utterance++
                             onStart()
                         }
                         continue
@@ -88,9 +83,6 @@ class Ears(
                         if (tooLong) vad = EarsText.Vad()
                     } else if (!vad.speaking) {
                         speech = null // a cough or click, not speech
-                    } else if (s.size() - lastPartialBytes >= rate * 2 * 16 / 10) { // every 1.6 s of talking
-                        lastPartialBytes = s.size()
-                        partial(s.toByteArray(), utterance)
                     }
                 }
             } catch (e: Exception) {
@@ -106,22 +98,6 @@ class Ears(
     fun stop() { running = false }
 
     private fun hint() = EarsText.hint(VoiceIn.names(service, service.apps))
-
-    /** While you're still talking: what you've said so far, on a fast AI, only with budget to spare. */
-    private fun partial(pcm: ByteArray, id: Int) {
-        if (partialBusy) return
-        val prefs = Prefs(service)
-        val p = Stt.providers(prefs).firstOrNull { it != Providers.GEMINI } ?: return // Gemini is too slow for this
-        if (!Stt.budget(p).canUse(System.currentTimeMillis(), reserve = 4)) return
-        partialBusy = true
-        partialWorker.execute {
-            try {
-                val text = Stt.transcribe(prefs, p, VoiceIn.wav(pcm), hint())
-                if (text.isNotBlank() && id == utterance) onPartial(text)
-            } catch (_: Exception) {
-            } finally { partialBusy = false }
-        }
-    }
 
     /**
      * You've stopped: the whole recording to the best AI; if it hasn't answered in 1.8 s, the next one is

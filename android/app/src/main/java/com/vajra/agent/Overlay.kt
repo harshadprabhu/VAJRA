@@ -448,10 +448,6 @@ class Overlay(private val service: VajraService) {
     var listening = false
         private set
     private var loopRecognizer: SpeechRecognizer? = null
-    private val voiceIn = VoiceIn(service)
-    @Volatile private var injected = false
-    private var onDeviceNow = false
-    @Volatile private var listenStartedAt = 0L
     private val restart = Runnable { listenLoop() }
 
     fun toggleListening() = setListening(!listening)
@@ -481,7 +477,6 @@ class Overlay(private val service: VajraService) {
             loopRecognizer?.cancel()
             loopRecognizer?.destroy()
             loopRecognizer = null
-            voiceIn.stop()
             ListenService.stop(service)
             LogBus.log("Muted.")
         }
@@ -508,23 +503,13 @@ class Overlay(private val service: VajraService) {
         if (ears?.running == true) return
         loopRecognizer?.cancel(); loopRecognizer?.destroy(); loopRecognizer = null
         ears = Ears(service,
-            onStart = { bubble?.post {
-                paintBubble(hearing = true); speechStartAt = System.currentTimeMillis()
-                readyApp = null; readyContact = null; readyUrl = null; aiAskedAt = 0; aiCalls = 0; lastPartial = ""
-            } },
-            onPartial = { p -> bubble?.post {
-                if (p == lastPartial) return@post
-                lastPartial = p
-                bubble?.removeCallbacks(earlyRun)
-                bubble?.postDelayed(earlyRun, 150)
-                getReady(p)
-            } },
+            onStart = { bubble?.post { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() } },
             onFinal = { text, ms, who, snr -> bubble?.post {
-                paintBubble(); bubble?.removeCallbacks(earlyRun)
+                paintBubble()
                 earsFailures = 0
                 if (text.isBlank()) return@post
                 LogBus.log("Speech ($who): \"$text\" ready $ms ms after you stopped, %.0f dB above the room".format(snr))
-                finishHeard(text, snr)
+                heard(text, snr)
             } },
             onFail = { why -> bubble?.post {
                 paintBubble()
@@ -539,90 +524,21 @@ class Overlay(private val service: VajraService) {
         LogBus.log("Listening with AI ears (${Stt.providers(Prefs(service)).joinToString(", ") { Providers.info(it).name }}).")
     }
 
-    /** The whole sentence is in: run it (or only the part not already started early). */
-    private fun finishHeard(said: String, snrDb: Double = 99.0) {
-        val early = startedEarly
-        startedEarly = null; lastPartial = ""
-        if (said.isEmpty()) return
-        val full = Lang.normalise(said)
-        val rest = early?.let { e -> Regex("^${Regex.escape(e)}\\s+(?:and then|and|then)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(full)?.groupValues?.get(1) }
-        when {
-            early == null -> heard(said, snrDb)
-            full.equals(early, true) -> {}
-            rest != null -> heard(rest, snrDb)
-            else -> heard(said, snrDb)
-        }
-    }
-
-    // ---------------- Vajra Live ----------------
-
-    private var live: LiveSession? = null
-    @Volatile private var liveFailures = 0
-
-    /** Live when switched on and a Gemini key is connected; after two failures, the normal path for now. */
-    private fun liveOn(): Boolean {
-        val prefs = Prefs(service)
-        return prefs.liveMode && liveFailures < 2 && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.readyFor(Providers.GEMINI)
-    }
-
-    private fun startLive() {
-        if (live?.running == true) return
-        loopRecognizer?.cancel(); loopRecognizer?.destroy(); loopRecognizer = null
-        ears?.stop(); ears = null
-        live = LiveSession(service) { why ->
-            bubble?.post {
-                liveFailures++
-                live = null
-                LogBus.log("Vajra Live stopped ($why); using the normal path.")
-                if (listening) scheduleRestart(500)
-            }
-        }.also { it.start() }
-        paintBubble(hearing = true)
-    }
-
     private fun listenLoop() {
         if (!listening) return
         if (liveOn()) { startLive(); return }
         if (aiEarsOn()) { startEars(); return }
-        if (loopRecognizer != null && onDeviceNow != VoiceIn.useOnDevice) { loopRecognizer?.destroy(); loopRecognizer = null }
-        val r = loopRecognizer ?: (if (VoiceIn.useOnDevice && android.os.Build.VERSION.SDK_INT >= 31)
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(service) else SpeechRecognizer.createSpeechRecognizer(service))
-            .also { loopRecognizer = it; onDeviceNow = VoiceIn.useOnDevice }
+        val r = loopRecognizer ?: SpeechRecognizer.createSpeechRecognizer(service).also { loopRecognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { readyApp = null; readyContact = null; readyUrl = null; aiAskedAt = 0; aiCalls = 0 }
+            override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { paintBubble(); speechEndAt = System.currentTimeMillis(); if (injected) voiceIn.stop() }
-            override fun onPartialResults(partialResults: Bundle?) {
-                // Start simple commands before you've finished the sentence (like a person would).
-                val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
-                if (p.isEmpty() || p == lastPartial) return
-                lastPartial = p
-                bubble?.removeCallbacks(earlyRun)
-                bubble?.postDelayed(earlyRun, 300)
-                getReady(p)
-            }
+            override fun onEndOfSpeech() { paintBubble(); speechEndAt = System.currentTimeMillis() }
+            override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
-                bubble?.removeCallbacks(earlyRun)
                 paintBubble()
-                if (injected) {
-                    voiceIn.stop()
-                    val quick = System.currentTimeMillis() - listenStartedAt < 1500
-                    if (quick && error in setOf(SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_AUDIO, 13 /* language/source unsupported */)) VoiceIn.refused()
-                    // You spoke (Vajra's copy has speech) but the recogniser heard nothing: it isn't taking
-                    // Vajra's audio. Stop handing it over at once, so the next try uses the microphone directly.
-                    if ((error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && voiceIn.lastSpeech() != null) {
-                        VoiceIn.supported = false
-                        LogBus.log("Voice: the recogniser wasn't hearing Vajra's audio; using the microphone directly.")
-                    }
-                    // Nothing recognised but you did speak: the on-phone model gets a listen.
-                    if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        val wav = voiceIn.lastSpeech()
-                        if (wav != null && LocalModel.isLoaded && LocalModel.hasAudio) decideThenAct(emptyList(), wav)
-                    }
-                }
                 if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                     error == SpeechRecognizer.ERROR_CLIENT
                 ) {
@@ -632,34 +548,9 @@ class Overlay(private val service: VajraService) {
             }
             override fun onResults(results: Bundle?) {
                 paintBubble()
-                bubble?.removeCallbacks(earlyRun)
-                val all = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val conf = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
-                val heardList = all.mapIndexed { i, t -> SpeechPick.Heard(t, conf?.getOrNull(i) ?: -1f) }
-                val wav = if (injected) voiceIn.lastSpeech().also { voiceIn.stop(); VoiceIn.accepted() } else null
-                val said = all.firstOrNull()?.trim().orEmpty()
-                // Several guesses, or a doubt worth a second listen: decide off the main thread, then act.
-                if (startedEarly == null && mode != Mode.CONFIRM && Sessions.active == null && said.isNotEmpty() &&
-                    (heardList.size > 1 || (conf?.firstOrNull() ?: 1f) < 0.6f)) {
-                    lastPartial = ""
-                    logSpeechTiming(said)
-                    decideThenAct(heardList, wav)
-                    scheduleRestart(120)
-                    return
-                }
-                val early = startedEarly
-                startedEarly = null; lastPartial = ""
-                if (said.isNotEmpty()) {
-                    logSpeechTiming(said, early != null)
-                    val full = Lang.normalise(said)
-                    val rest = early?.let { e -> Regex("^${Regex.escape(e)}\\s+(?:and then|and|then)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(full)?.groupValues?.get(1) }
-                    when {
-                        early == null -> heard(said)
-                        full.equals(early, true) -> {} // already done while you were speaking
-                        rest != null -> heard(rest)    // "open whatsapp ... and message andy": first part already ran
-                        else -> heard(said)
-                    }
-                }
+                // The recogniser's own best guess, as it is: no second-guessing layers.
+                val said = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                if (said.isNotEmpty()) { logSpeechTiming(said); heard(said) }
                 scheduleRestart(120)
             }
         })
@@ -668,7 +559,7 @@ class Overlay(private val service: VajraService) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
             // The online recogniser is far more accurate (Indian English, names, Hinglish); it falls back to
             // the offline one by itself when there's no network.
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5) // several guesses, so Vajra can pick the right one
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
                     ArrayList(VoiceIn.names(service, service.apps).take(100)))
@@ -677,190 +568,25 @@ class Overlay(private val service: VajraService) {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 350L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 300L)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
-        injected = voiceIn.attach(intent) // Vajra keeps a copy of what you say (for a second listen)
-        listenStartedAt = System.currentTimeMillis()
         try {
             r.startListening(intent)
         } catch (e: Exception) {
-            voiceIn.stop()
             scheduleRestart(1000)
         }
     }
 
     /** Speed log: how long the phone's recogniser took after you stopped talking. */
-    private fun logSpeechTiming(said: String, early: Boolean = false) {
+    private fun logSpeechTiming(said: String) {
         val now = System.currentTimeMillis()
         if (speechEndAt > 0) LogBus.log("Speech: \"$said\" ready ${now - speechEndAt} ms after you stopped" +
             (if (speechStartAt > 0) " (you spoke for ${speechEndAt - speechStartAt} ms)" else "") +
-            (if (early) ", already started early" else "") + (if (injected) "" else " [recogniser's own mic]"))
+            " [phone recogniser]")
         speechEndAt = 0; speechStartAt = 0
     }
 
-    /** Weigh what was heard (and maybe let Gemma listen again), then act on it. */
-    private fun decideThenAct(heardList: List<SpeechPick.Heard>, wav: ByteArray?) {
-        Thread {
-            val text = try { Hearing.decide(service, heardList, wav) } catch (e: Exception) { heardList.firstOrNull()?.text }
-            bubble?.post {
-                if (text.isNullOrBlank()) note("Okay — say it again.", error = false, ms = 2500)
-                else heard(text)
-            }
-        }.start()
-    }
-
-    /** Tests on the emulator (no microphone): hear this recording as if it were spoken now. */
-    fun hearRecording(pcm: ByteArray) {
-        voiceIn.useRecording(pcm)
-        if (!listening) setListening(true)
-        else { bubble?.removeCallbacks(restart); loopRecognizer?.cancel(); listenLoop() }
-    }
-
-    /** Tests: act as if the recogniser returned these guesses. */
-    fun hearGuesses(list: List<SpeechPick.Heard>) = decideThenAct(list, null)
-
-    private var lastPartial = ""
     @Volatile private var speechStartAt = 0L
     @Volatile private var speechEndAt = 0L
-    @Volatile private var startedEarly: String? = null
-
-    /**
-     * Words heard so far haven't changed for a moment and are a complete, harmless instant command
-     * ("open whatsapp", "torch on", "volume up"): do it now, before the recogniser finishes.
-     * Anything that sends, pays, calls, needs the AI, or might continue ("open whatsapp and ...") waits.
-     */
-    private val earlyRun = Runnable {
-        val p = Lang.normalise(lastPartial)
-        if (p.isBlank() || startedEarly != null || mode == Mode.CONFIRM || Sessions.active != null || mediaPlaying()) return@Runnable
-        if (Prefs(service).wakeWord || Agent.get(service).running) return@Runnable
-        if (Intents.clauses(p).size > 1 || Regex("\\b(?:and|then|to|with|on|in|for|the|a|my)$", RegexOption.IGNORE_CASE).containsMatchIn(p)) return@Runnable
-        val intent = Intents.parse(p)
-        // "open" only for well-known app names, so a half-heard "open you..." doesn't open the wrong app.
-        // Never open an app on half-heard words ("open you..." isn't "open YouTube" yet): only harmless ones.
-        val safe = intent?.optString("type") in setOf("home", "back", "scroll", "recents") ||
-            Rules.everyday(p)?.kind in setOf("torch", "volume_up", "volume_down", "volume_set", "volume_max", "mute", "unmute",
-                "media_key", "setting", "brightness", "time", "date", "battery")
-        if (!safe) return@Runnable
-        startedEarly = p
-        LogBus.log("Started early (still listening, ${if (speechStartAt > 0) System.currentTimeMillis() - speechStartAt else 0} ms after you began): $p")
-        Agent.get(service).start(p, goHome = false)
-    }
-
-    // ---------------- getting ready while you talk ----------------
-
-    @Volatile private var readyApp: String? = null
-    @Volatile private var readyContact: String? = null
-    private val readyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
-    @Volatile private var readyLatest = ""
-
-    /**
-     * While you're still talking, opens the app you named (and the person's chat) so it's ready when
-     * you finish: "text on WhatsApp to Prajwal..." opens WhatsApp at once, then Prajwal's chat. Change
-     * your mind ("no no, Telegram... no, just normal SMS") and it switches. Only opens things: nothing
-     * is typed or sent until the whole sentence is in.
-     */
-    private fun getReady(partial: String) {
-        if (mode == Mode.CONFIRM || Sessions.active != null || startedEarly != null || mediaPlaying()) return
-        val agent = Agent.get(service)
-        if (agent.running) return
-        var heardNow = Lang.normalise(partial)
-        if (Prefs(service).wakeWord) {
-            heardNow = Regex("^(?:hey |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)[,.!]?\\s*(.*)$", RegexOption.IGNORE_CASE)
-                .matchEntire(partial.trim())?.groupValues?.get(1) ?: return
-        }
-        readyLatest = heardNow
-        readyWorker.execute {
-            if (heardNow != readyLatest) return@execute // newer words already arrived
-            val prep = PrepText.prep(heardNow)
-            val app = prep.app ?: run { askAiToGetReady(heardNow); return@execute }
-            // Maps, YouTube and the like: the app opens now, and the AI gets the route or search ready next.
-            if (app !in PrepText.CHAT_APPS) askAiToGetReady(heardNow)
-            try {
-                if (app != readyApp) {
-                    val found = service.apps.find(app) ?: return@execute
-                    if (Agent.get(service).running) return@execute
-                    service.apps.launch(found)
-                    LogBus.log("Getting ready (still listening): opened ${found.label}" + (readyApp?.let { " instead of $it" } ?: ""))
-                    readyApp = app; readyContact = null
-                }
-                val who = prep.contact ?: return@execute
-                if (who == readyContact || app !in PrepText.CHAT_APPS) return@execute
-                if (service.checkSelfPermission(Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return@execute
-                val person = Contacts.findPhone(service, who) ?: return@execute
-                // Only a clear match ("prajwal" -> "Prajwal Bakshi"), never a guess.
-                val d = person.name.lowercase()
-                if (!(d == who || d.startsWith("$who ") || d.startsWith(who) && who.contains(' ') || d.split(' ').firstOrNull() == who)) return@execute
-                val number = person.phone ?: return@execute
-                val intent = if (app == "WhatsApp")
-                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=" +
-                        (Contacts.whatsAppNumber(service, person.name) ?: Contacts.waNumber(number)))).setPackage("com.whatsapp")
-                else Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(number)))
-                if (Agent.get(service).running) return@execute
-                service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                readyContact = who
-                LogBus.log("Getting ready (still listening): opened ${person.name}'s chat")
-            } catch (e: Exception) {
-                LogBus.log("Getting ready: ${e.message?.take(60)}")
-            }
-        }
-    }
-
-    @Volatile private var readyUrl: String? = null
-    @Volatile private var aiAskedAt = 0
-    @Volatile private var aiBusy = false
-    @Volatile private var aiLastAt = 0L
-    @Volatile private var aiCalls = 0
-    private val aiReadyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
-
-    /**
-     * Anything the rules don't know (any app, a route, a web page): the fastest connected AI names one safe
-     * first step from the words so far, and Vajra takes it while you keep talking. Asked again as more
-     * words come (every 2 new words), so a change of mind switches it. Text only; no screen is sent.
-     */
-    private fun askAiToGetReady(words: String) {
-        val count = words.split(' ').count { it.isNotBlank() }
-        if (count < 2 || count < aiAskedAt + 2 || aiBusy) return
-        // At most one every 1.5 s and 4 per sentence: getting ready must never use up the AI's budget.
-        val now = System.currentTimeMillis()
-        if (now - aiLastAt < 1500 || aiCalls >= 4) return
-        val prefs = Prefs(service)
-        if (prefs.mode == Prefs.MODE_LOCAL_ONLY) return
-        val conductor = Conductor(service, prefs)
-        val app = service.currentPackage()
-        // A spare AI (not the one that will do the main work), with budget to spare.
-        val quick = conductor.spare(app) ?: return
-        aiAskedAt = count; aiBusy = true; aiLastAt = now; aiCalls++
-        Conductor.budget(quick).used(now)
-        aiReadyWorker.execute {
-            try {
-                val t0 = System.currentTimeMillis()
-                val reply = LlmClient(prefs).chat(PrepText.AI_PROMPT, "Words so far: $words\nApp on screen: ${service.currentAppLabel()}",
-                    provider = quick, maxTokens = 60, fast = true)
-                if (words != readyLatest && !readyLatest.startsWith(words)) return@execute // you've moved on
-                if (Agent.get(service).running || startedEarly != null) return@execute
-                val ms = System.currentTimeMillis() - t0
-                when (val step = PrepText.parseAi(reply)) {
-                    is PrepText.Step.Open -> {
-                        val found = service.apps.find(step.app) ?: return@execute
-                        if (found.label == readyApp) return@execute
-                        service.apps.launch(found)
-                        readyApp = found.label; readyContact = null; readyUrl = null
-                        LogBus.log("Getting ready (still listening, ${Providers.info(quick).name} ${ms} ms): opened ${found.label}")
-                    }
-                    is PrepText.Step.Url -> {
-                        if (step.url == readyUrl) return@execute
-                        service.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(step.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        readyUrl = step.url; readyApp = null; readyContact = null
-                        LogBus.log("Getting ready (still listening, ${Providers.info(quick).name} ${ms} ms): ${step.url.take(90)}")
-                    }
-                    PrepText.Step.None -> {}
-                }
-            } catch (e: Exception) {
-                // Getting ready is a bonus: a busy AI just means the full sentence does all the work.
-                if (e is LlmClient.AiError && e.code == 429) Conductor.budget(quick).tooMany(System.currentTimeMillis())
-            } finally { aiBusy = false }
-        }
-    }
 
     /** Pause the microphone while Vajra is talking, so it doesn't hear itself. */
     fun onSpeaking(on: Boolean) {
@@ -879,7 +605,7 @@ class Overlay(private val service: VajraService) {
     /**
      * Something was said near the phone. Was it said TO Vajra? While a video or music plays, its dialogue
      * reaches the mic too, so: "Vajra ..." always counts; a known command spoken close to the phone counts;
-     * far-away or long speech is ignored; anything else a quick AI judges (command, or dialogue?).
+     * far-away or long speech is ignored.
      */
     private fun heard(raw: String, snrDb: Double = 99.0) {
         if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 700) return
@@ -894,19 +620,6 @@ class Overlay(private val service: VajraService) {
         when (EarsText.directed(t, media, wake, known, snrDb)) {
             EarsText.Verdict.ACCEPT -> heardDirected(raw)
             EarsText.Verdict.IGNORE -> LogBus.log("Ignored (sounded like the video, not you): ${t.take(60)}")
-            EarsText.Verdict.ASK_AI -> {
-                val prefs = Prefs(service)
-                val judge = Conductor(service, prefs).spare(service.currentPackage())
-                if (judge == null) { LogBus.log("Ignored while media plays (say \"Vajra\" first): ${t.take(60)}"); return }
-                Thread {
-                    val ok = try {
-                        LlmClient(prefs).chat(EarsText.DIRECTED_PROMPT, t, provider = judge, maxTokens = 4, fast = true).uppercase().contains("COMMAND")
-                    } catch (_: Exception) { false }
-                    bubble?.post {
-                        if (ok) heardDirected(raw) else LogBus.log("Ignored (${Providers.info(judge).name}: not said to Vajra): ${t.take(60)}")
-                    }
-                }.start()
-            }
         }
     }
 
