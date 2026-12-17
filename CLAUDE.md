@@ -185,6 +185,11 @@ accessibility), not screenshots or video.
   Gemini starts at 10/min): 429 halves it and pauses 15 s. Background jobs (getting ready, checks) use
   Conductor.spare(): a different AI with 3 calls of headroom; getting ready max 4 calls per sentence, 1 per 1.5 s.
   The "done" double-check runs only after getting stuck or 4+ turns. No more racing every AI on every call.
+- "Which AI does what" (Dec 18 2026): chips switch each AI on/off (Prefs.swarmMembers; Prefs.usable = set up AND on;
+  an off AI is never used, incl. Live and AI ears). Jobs (Prefs.roleFor: auto | provider | off): act (screen work),
+  quick (answers/planning), web (live info), stt (AI ears); plus "hearing" = Live / AI ears / phone recogniser
+  (liveMode/aiEars). Conductor.order puts the chosen AI first; "Use the recommended setup" = act ChatGPT>Claude>Gemini,
+  quick Groq>Cerebras>Gemini, web Perplexity, stt Groq, hearing Live. "Back each other up" = team mode.
 - Team mode (`team_mode_v2`, default OFF since Dec 17 2026) uses every connected AI ticked in the Team card; off = main AI only.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).

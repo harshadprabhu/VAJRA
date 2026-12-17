@@ -15,7 +15,8 @@ object Stt {
     /** Who can transcribe, fastest first. */
     fun providers(prefs: Prefs): List<String> =
         if (prefs.mode == Prefs.MODE_LOCAL_ONLY) emptyList()
-        else listOf(Providers.GROQ, Providers.MISTRAL, Providers.GEMINI).filter { prefs.readyFor(it) }
+        else listOf(Providers.GROQ, Providers.MISTRAL, Providers.GEMINI).filter { prefs.usable(it) }
+            .sortedBy { if (it == prefs.roleFor("stt")) 0 else 1 } // the one you chose first
 
     fun budget(p: String) = Conductor.budget("stt:$p")
 

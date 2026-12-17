@@ -18,13 +18,20 @@ import java.net.URL
 class Conductor(private val context: Context, private val prefs: Prefs) {
 
     /** The AIs that can take part right now. */
+    /**
+     * The AIs Vajra may use: only switched-on ones. Team mode on: all of them. Off: just the ones you gave a
+     * job to, plus your main AI.
+     */
     fun connected(): List<String> {
         if (prefs.mode == Prefs.MODE_LOCAL_ONLY) return emptyList()
-        if (!prefs.swarm) return listOf(prefs.provider).filter { prefs.readyFor(it) }
-        val picked = prefs.swarmMembers
-        return Providers.ALL.filter { prefs.readyFor(it) && it in picked }
-            .ifEmpty { listOf(prefs.provider).filter { prefs.readyFor(it) } }
+        val on = Providers.ALL.filter { prefs.usable(it) }
+        if (prefs.swarm) return on
+        val chosen = (listOf("act", "quick", "web").map { prefs.roleFor(it) } + prefs.provider).filter { it in on }.distinct()
+        return chosen.ifEmpty { on.take(1) }
     }
+
+    private fun pinned(job: ConductorText.Job): String? =
+        prefs.roleFor(if (job == ConductorText.Job.QUICK) "quick" else "act").takeIf { it != "auto" && it != "off" && prefs.usable(it) }
 
     private fun candidates(app: String): List<ConductorText.Candidate> {
         val board = synchronized(LOCK) { ConductorText.decode(prefs.scoreboard) }
@@ -38,7 +45,13 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
     /** Who should do [job] on [app], best first. Your main AI wins ties while nothing is known yet. */
     fun order(job: ConductorText.Job, app: String, needVision: Boolean = false): List<String> {
         val ranked = ConductorText.rank(candidates(app), job, needVision)
-        val list = if (prefs.swarm) ranked else listOf(prefs.provider).filter { it in ranked }
+        // The AI you chose for this job goes first; without a choice, team off means your main AI.
+        val first = pinned(job) ?: if (prefs.swarm) null else prefs.provider.takeIf { it in ranked }
+        val list = when {
+            first == null -> ranked
+            prefs.swarm -> listOf(first) + (ranked - first)
+            else -> listOf(first) + ranked.filter { it != first && it in connected() && job != ConductorText.Job.ACT }
+        }.filter { it in ranked || it == first }
         // An AI that's out of its per-minute budget goes last (it would only answer "busy").
         val now = System.currentTimeMillis()
         return list.sortedBy { if (budget(it).canUse(now)) 0 else 1 }
@@ -136,7 +149,11 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
     fun roles(app: String, needVision: Boolean) = ConductorText.roles(candidates(app), needVision)
 
     /** Perplexity answers questions about now (news, prices, scores) when you've connected it. */
-    fun webAI(): String? = Providers.PERPLEXITY.takeIf { it in connected() }
+    fun webAI(): String? = when (val r = prefs.roleFor("web")) {
+        "off" -> null
+        "auto" -> Providers.PERPLEXITY.takeIf { prefs.usable(it) }
+        else -> r.takeIf { prefs.usable(it) }
+    }
 
     /** Learns from every result: who succeeded, and how fast, overall and on this app. */
     fun record(p: String, app: String, success: Boolean, ms: Long, firstMs: Long? = null) = synchronized(LOCK) {

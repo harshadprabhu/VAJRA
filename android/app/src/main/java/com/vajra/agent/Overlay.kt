@@ -549,7 +549,7 @@ class Overlay(private val service: VajraService) {
     /** Live when switched on and a Gemini key is connected; after two failures, the normal path for now. */
     private fun liveOn(): Boolean {
         val prefs = Prefs(service)
-        return prefs.liveMode && liveFailures < 2 && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.readyFor(Providers.GEMINI)
+        return prefs.liveMode && liveFailures < 2 && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.usable(Providers.GEMINI)
     }
 
     private fun startLive() {

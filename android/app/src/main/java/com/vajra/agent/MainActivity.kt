@@ -39,6 +39,79 @@ class MainActivity : Activity() {
     private lateinit var aiDetails: LinearLayout
     private lateinit var swarmChips: FlowLayout
     private lateinit var swarmCount: TextView
+    private lateinit var jobRows: LinearLayout
+
+    private fun name(p: String) = Providers.info(p).name
+
+    /** The jobs, what each can be set to, and how to show the current choice. */
+    private fun jobChoices(job: String): List<Pair<String, String>> {
+        val on = Providers.ALL.filter { prefs.usable(it) }
+        return when (job) {
+            "hearing" -> listOfNotNull(
+                ("live" to "Vajra Live (Gemini's voice)").takeIf { prefs.usable(Providers.GEMINI) },
+                ("ears" to "AI ears (an AI writes down your words)").takeIf { Stt.providers(prefs).isNotEmpty() },
+                "phone" to "The phone's own recogniser")
+            "stt" -> listOf("auto" to "Automatic (fastest first)") +
+                listOf(Providers.GROQ, Providers.MISTRAL, Providers.GEMINI).filter { prefs.usable(it) }.map { it to name(it) }
+            "web" -> listOf("auto" to "Automatic (Perplexity if on)", "off" to "Off") + on.map { it to name(it) }
+            else -> listOf("auto" to "Automatic (fastest accurate, measured)") + on.map { it to name(it) }
+        }
+    }
+
+    private fun jobValue(job: String): String = when (job) {
+        "hearing" -> when { prefs.liveMode && prefs.usable(Providers.GEMINI) -> "live"; prefs.aiEars && Stt.providers(prefs).isNotEmpty() -> "ears"; else -> "phone" }
+        else -> prefs.roleFor(job)
+    }
+
+    private fun setJob(job: String, v: String) {
+        if (job == "hearing") { prefs.liveMode = v == "live"; prefs.aiEars = v != "phone"; toast("Mute and unmute the bubble to switch") }
+        else prefs.setRole(job, v)
+        refreshSwarm(); refreshHero()
+    }
+
+    private val JOBS = listOf(
+        "hearing" to "Hearing you and talking back",
+        "act" to "Doing tasks on the screen",
+        "quick" to "Quick answers and planning",
+        "web" to "Live web answers (news, prices)",
+        "stt" to "Writing down your words (AI ears)",
+    )
+
+    private fun refreshJobs() {
+        if (!::jobRows.isInitialized) return
+        jobRows.removeAllViews()
+        for ((job, title) in JOBS) {
+            val choices = jobChoices(job)
+            val cur = jobValue(job)
+            val label = choices.firstOrNull { it.first == cur }?.second ?: (if (cur == "auto") "Automatic" else "${name(cur)} (switched off)")
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(0, ui.px(10), 0, ui.px(10)); isClickable = true
+                addView(ui.text(title, 14.5f, Ui.TEXT, ui.medium))
+                addView(ui.text("$label  ›", 13.5f, Ui.BLUE))
+                setOnClickListener {
+                    val idx = choices.indexOfFirst { it.first == cur }
+                    android.app.AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle(title)
+                        .setSingleChoiceItems(choices.map { it.second }.toTypedArray(), idx) { d, which -> setJob(job, choices[which].first); d.dismiss() }
+                        .setNegativeButton("Cancel", null).show()
+                }
+            }
+            if (jobRows.childCount > 0) jobRows.addView(ui.divider())
+            jobRows.addView(row)
+        }
+    }
+
+    /** What we recommend: ChatGPT does the screen work, the fastest AI answers, Gemini Live listens, Groq writes. */
+    private fun recommendedJobs() {
+        val u = { p: String -> prefs.usable(p) }
+        prefs.setRole("act", listOf(Providers.CHATGPT, Providers.CLAUDE, Providers.GEMINI).firstOrNull(u) ?: "auto")
+        prefs.setRole("quick", listOf(Providers.GROQ, Providers.CEREBRAS, Providers.GEMINI).firstOrNull(u) ?: "auto")
+        prefs.setRole("web", if (u(Providers.PERPLEXITY)) Providers.PERPLEXITY else "auto")
+        prefs.setRole("stt", listOf(Providers.GROQ, Providers.MISTRAL, Providers.GEMINI).firstOrNull(u) ?: "auto")
+        prefs.liveMode = u(Providers.GEMINI); prefs.aiEars = Stt.providers(prefs).isNotEmpty()
+        refreshSwarm(); refreshHero()
+        toast("Recommended setup chosen")
+    }
     private lateinit var modelRow: FrameLayout
     private lateinit var logView: TextView
     private var waitingForKey: String? = null
@@ -247,14 +320,20 @@ class MainActivity : Activity() {
         col.addView(aiCard)
 
         // Swarm
-        col.addView(ui.section("Team"))
-        val swarm = ui.card(18, 8)
-        swarm.addView(ui.toggleRow("Use all my AIs together",
-            "The Conductor gives each AI the job it's best at, learns who does best on each app, and switches when one is busy.", prefs.swarm) {
+        col.addView(ui.section("Which AI does what"))
+        val swarm = ui.card(18, 12)
+        swarm.addView(ui.sub("Tap an AI to switch it on or off. A switched-off AI is never used.").apply { setPadding(0, ui.px(6), 0, ui.px(4)) })
+        swarmChips = FlowLayout(this, ui.px(8)).apply { setPadding(0, ui.px(4), 0, ui.px(8)) }
+        swarm.addView(swarmChips)
+        jobRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        swarm.addView(jobRows)
+        swarm.addView(ui.space(8))
+        swarm.addView(ui.glassButton("Use the recommended setup") { recommendedJobs() })
+        swarm.addView(ui.space(6))
+        swarm.addView(ui.toggleRow("Back each other up",
+            "When an AI is slow or busy, another switched-on AI takes over. Off: only the AIs chosen above.", prefs.swarm) {
             prefs.swarm = it; refreshSwarm(); refreshHero()
         })
-        swarmChips = FlowLayout(this, ui.px(8)).apply { setPadding(0, ui.px(4), 0, ui.px(4)) }
-        swarm.addView(swarmChips)
         swarmCount = ui.sub("").apply { setPadding(0, ui.px(8), 0, ui.px(10)) }
         swarm.addView(swarmCount)
         col.addView(swarm)
@@ -576,6 +655,7 @@ class MainActivity : Activity() {
     private fun refreshSwarm() {
         if (!::swarmChips.isInitialized) return
         swarmChips.removeAllViews()
+        refreshJobs()
         for (m in Providers.ALL.filter { prefs.readyFor(it) } + Swarm.PHONE) {
             val ready = if (m == Swarm.PHONE) LocalModel.isDownloaded(this) else prefs.readyFor(m)
             val picked = m in prefs.swarmMembers
@@ -599,9 +679,8 @@ class MainActivity : Activity() {
         }
         val c = Conductor(this, prefs)
         val n = c.connected().size
-        swarmCount.text = if (n >= 2 && prefs.swarm) c.describe() else if (n >= 2) "Team mode is off: only your main AI is used."
-            else "Connect two or more AIs above to work as a team (now $n)."
-        swarmCount.setTextColor(if (n >= 2 && prefs.swarm) Ui.GOOD else Ui.SUB)
+        swarmCount.text = if (n == 0) "No AI switched on. Set one up in Your AI." else if (prefs.swarm && n >= 2) "$n AIs can back each other up." else ""
+        swarmCount.setTextColor(Ui.SUB)
     }
 
     // ------------------------------------------------------------------ on-phone model

@@ -21,7 +21,7 @@ object Swarm {
     fun members(context: Context, prefs: Prefs): List<String> {
         val picked = prefs.swarmMembers
         val cloud = if (prefs.mode == Prefs.MODE_LOCAL_ONLY) emptyList()
-            else Providers.ALL.filter { it in picked && prefs.readyFor(it) }
+            else Providers.ALL.filter { it in picked && prefs.usable(it) }
                 .sortedBy { if (it == prefs.provider) 0 else 1 } // your main AI first
         val phone = PHONE in picked && prefs.mode != Prefs.MODE_SERVER_ONLY && LocalModel.isDownloaded(context)
         return if (phone) cloud + PHONE else cloud

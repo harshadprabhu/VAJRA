@@ -158,7 +158,18 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("team_mode_v2", false) // off: one AI (Harshad, Dec 17 2026: many AIs made it lag)
         set(v) = sp.edit().putBoolean("team_mode_v2", v).apply()
 
-    /** Which AIs join the swarm: provider ids plus Swarm.PHONE for the on-device model. */
+    /** Set up AND switched on (the on/off chips in "Your AIs"). A switched-off AI is never used for anything. */
+    fun usable(p: String): Boolean = readyFor(p) && p in swarmMembers
+
+    /**
+     * Which AI does which job: "auto" (Vajra picks by measured speed and accuracy), a provider id, or "off".
+     * Jobs: act (works the screen), quick (quick answers and planning), web (live web answers),
+     * stt (writes down your speech for AI ears).
+     */
+    fun roleFor(job: String): String = sp.getString("role_$job", "auto") ?: "auto"
+    fun setRole(job: String, v: String) = sp.edit().putString("role_$job", v).apply()
+
+    /** Which AIs are switched on: provider ids plus Swarm.PHONE for the on-device model. */
     var swarmMembers: Set<String>
         get() = sp.getString("swarm_members", null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
             ?: Providers.ALL.toSet()
