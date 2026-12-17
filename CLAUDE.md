@@ -74,6 +74,15 @@ accessibility), not screenshots or video.
   Home = `Orb` (the real bubble, glowing) + guided setup steps (accessibility, mic, AI) → "Ready" chips;
   Recent list with ✓/✕ (`RecentText`, tested); AI rows with Connected/In use pills; swarm chips; Thinking
   (segmented mode + on-phone model); Behaviour toggles; debug log folded away. Bubble notes use the same glass.
+  Vajra Agent (`AgentLoop.kt`, language in `AgentText.kt`, tested in NluCorpus.agentChecks): the path for
+  any task the rules don't cover (Harshad: "it only handles pre-made scenarios"). Each turn: look (numbered
+  elements [N] + a screenshot with the same numbers when pictures matter: few/unlabelled elements, web views,
+  after a failure, or when the AI writes `look`), the AI streams exact commands (tap #N, tap X Y, type #N "x"
+  enter, scroll, back/home, open <app>, wait, done:, ask:), each runs as it arrives; after any screen-changing
+  command Vajra looks again (no blind guessing). Elements are re-read before acting and refused if changed.
+  Stuck (screen unchanged) -> tell the AI, use the stronger model; 3x -> ask the user. Risky labels confirm.
+  Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
+  cloud_screenshots_v2). Phone-only mode keeps the older planner.
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
   failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).
@@ -98,7 +107,8 @@ accessibility), not screenshots or video.
 
 ## Privacy decisions
 
-- Screenshots stay on the phone unless Harshad ticks "Send screenshots to the cloud AI" (off by default).
+- Screenshots go to the AI the user chose only when an agent step needs them; on by default since Dec 17 2026
+  (Harshad: "whichever gives the fastest result"). Switch: "Let your AI see the screen". Vajra Free never gets them.
 
 ## Later (server work, parked by Harshad)
 

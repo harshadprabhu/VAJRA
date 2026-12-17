@@ -46,8 +46,8 @@ class Prefs(context: Context) {
 
     /** Let the cloud AI see screenshots (off: only text about the screen is sent). */
     var cloudScreenshots: Boolean
-        get() = sp.getBoolean("cloud_screenshots", false)
-        set(v) = sp.edit().putBoolean("cloud_screenshots", v).apply()
+        get() = sp.getBoolean("cloud_screenshots_v2", true) // on by default (Harshad: fastest result), Dec 2026
+        set(v) = sp.edit().putBoolean("cloud_screenshots_v2", v).apply()
 
     /** Ask before sending a message. Off: "send hi" / "message andy ..." just sends. */
     var confirmSend: Boolean

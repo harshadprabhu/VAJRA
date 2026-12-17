@@ -1,0 +1,200 @@
+package com.vajra.agent
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/**
+ * Vajra Agent: how Vajra does tasks it has no ready-made rule for, the way a person would.
+ *
+ * Each turn it LOOKS (the screen's elements, numbered #N, plus a screenshot with the same numbers
+ * when pictures matter), the AI THINKS and writes a few exact commands ("tap #12", "type #4 \"hi\"
+ * enter", "open WhatsApp"), and Vajra ACTS on each line the moment it is written. As soon as a command
+ * changes the screen, Vajra looks again instead of guessing what comes next. If nothing changes, it
+ * tells the AI, switches to the stronger model, and after that asks you instead of flailing.
+ *
+ * Pure parts (parsing the AI's lines) live in AgentText so they are unit-tested.
+ */
+class AgentLoop(
+    private val context: android.content.Context,
+    private val prefs: Prefs,
+    private val stopped: () -> Boolean,
+    private val log: (String) -> Unit,
+) {
+    private val llm = LlmClient(prefs)
+
+    /** Returns the outcome for the user, or null if no cloud AI is set up (the phone's own path runs). */
+    fun run(service: VajraService, goal: String, done: List<String>): String? {
+        if (!prefs.isConfigured || prefs.mode == Prefs.MODE_LOCAL_ONLY) return null
+        val history = ArrayList(done)
+        var stuck = 0
+        var lastFailed = false
+        var wantsLook = false
+        val t0 = System.currentTimeMillis()
+        for (turn in 1..MAX_TURNS) {
+            if (stopped()) return "Stopped by you."
+            // --- LOOK ---
+            val tl = System.currentTimeMillis()
+            val elements = service.snapshot()
+            val ids = service.controlIds()
+            val labelsNow = AgentText.labels(elements)
+            val unlabeled = Regex("\\(no label\\)").findAll(elements).count()
+            val needPicture = prefs.cloudCanSee && (wantsLook || lastFailed || stuck > 0 || unlabeled >= 3 || ids.size < 8 || service.needsEyes())
+            val shot = if (needPicture) markedScreenshot(service, ids) else null
+            val sigBefore = service.screenSignature()
+            val user = buildString {
+                append("Goal: ").append(goal).append("\n")
+                if (history.isNotEmpty()) append("Done so far:\n").append(history.takeLast(10).joinToString("\n")).append("\n")
+                if (stuck > 0) append("Note: your last commands did not change the screen. Try something different.\n")
+                if (turn == 1) append("Installed apps: ").append(installedApps(service)).append("\n")
+                append("\nScreen now (").append(service.currentAppLabel().ifBlank { "home screen" }).append("):\n")
+                append(elements.take(3500))
+                if (shot == null && service.needsEyes()) Ocr.describe(service, 25).takeIf { it.isNotBlank() }?.let { append("\nText seen on screen:\n").append(it) }
+                if (shot != null) append("\n(The screenshot shows the same #numbers on the elements.)")
+            }
+            log("Agent turn $turn: looked in ${System.currentTimeMillis() - tl} ms" + if (shot != null) " (with screenshot)" else "")
+            wantsLook = false
+
+            // --- THINK (streamed) + ACT on each line as it arrives ---
+            val lines = LinkedBlockingQueue<String>()
+            val END = "\u0000end"
+            val cancel = LlmClient.Cancel()
+            val strong = stuck > 0 // the bigger model when the quick one didn't get anywhere
+            val tt = System.currentTimeMillis()
+            val writer = Thread {
+                val split = PlanText.Splitter()
+                try {
+                    val onText: (String) -> Unit = { piece -> split.feed(piece).forEach { lines.put(it) } }
+                    if (shot == null && Swarm.active(context, prefs))
+                        Swarm.race(context, prefs, AgentText.PROMPT, user, 260, onText = onText)
+                    else llm.stream(AgentText.PROMPT, user, shot, 260, cancel = cancel, fast = !strong, onText = onText)
+                    split.flush().forEach { lines.put(it) }
+                } catch (e: LlmClient.AiError) {
+                    lines.put("\u0000fatal " + (e.message ?: "AI error"))
+                } catch (e: Exception) {
+                    if (!cancel.cancelled) lines.put("\u0000error " + (e.message ?: "AI error"))
+                } finally { lines.put(END) }
+            }
+            writer.start()
+
+            var acted = 0
+            var changed = false
+            lastFailed = false
+            var first = true
+            while (true) {
+                val line = lines.poll(25, TimeUnit.SECONDS) ?: "\u0000error the AI took too long"
+                if (line == END) break
+                if (stopped()) { cancel.cancel(); return "Stopped by you." }
+                if (line.startsWith("\u0000fatal")) { cancel.cancel(); return line.removePrefix("\u0000fatal ") }
+                if (line.startsWith("\u0000error")) { log("Agent: ${line.removePrefix("\u0000error ")}"); lastFailed = true; break }
+                if (first) { log("Agent turn $turn: first command after ${System.currentTimeMillis() - tt} ms"); first = false }
+                val cmd = AgentText.parse(line)
+                when (cmd) {
+                    is AgentText.Cmd.Done -> { cancel.cancel(); log("Agent: done in ${System.currentTimeMillis() - t0} ms"); return cmd.text.ifBlank { "Done." } }
+                    is AgentText.Cmd.Ask -> { cancel.cancel(); return "Question: " + cmd.text }
+                    is AgentText.Cmd.Look -> { wantsLook = true; cancel.cancel(); break }
+                    is AgentText.Cmd.Unknown -> { log("Agent: ignored \"$line\""); continue }
+                    else -> {}
+                }
+                val result = try { act(service, cmd, labelsNow) } catch (e: Exception) { "failed: ${e.message}" }
+                acted++
+                log("Agent: $line -> $result")
+                history.add("${history.size + 1}. $line -> $result")
+                if (result.startsWith("failed") || result.startsWith("refused")) { lastFailed = true; cancel.cancel(); break }
+                if (AgentText.changesScreen(cmd)) {
+                    // Look again rather than act on a screen we haven't seen yet.
+                    cancel.cancel()
+                    service.waitForSettle(if (cmd is AgentText.Cmd.Open) 1500 else 900)
+                    changed = true
+                    break
+                }
+                if (acted >= 3) { cancel.cancel(); break }
+            }
+            writer.join(1500)
+            if (stopped()) return "Stopped by you."
+            if (acted == 0 && !wantsLook && !lastFailed) {
+                stuck++
+                if (stuck >= 3) return "I couldn't work out the next step for \"$goal\". Can you tell me a bit more?"
+                continue
+            }
+            if (!changed) service.waitForSettle(500)
+            stuck = if (acted > 0 && service.screenSignature() == sigBefore && !lastFailed) stuck + 1 else 0
+            if (stuck >= 3) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
+        }
+        return "I stopped after $MAX_TURNS steps without finishing \"$goal\"."
+    }
+
+    private fun act(service: VajraService, cmd: AgentText.Cmd, labelsNow: Map<Int, String>): String {
+        // Elements are re-read just before acting: if one changed or vanished, refuse rather than tap the wrong thing.
+        fun check(id: Int): String? {
+            if (!service.hasControl(id)) return "refused: #$id isn't on this screen"
+            val now = service.controlLabel(id) ?: return "refused: #$id has gone from the screen"
+            val was = labelsNow[id].orEmpty()
+            // Unlabelled elements can't be compared by words; labelled ones must still say the same thing.
+            if (now.isNotBlank() && was.isNotBlank() && was != "(no label)" && now.take(50) != was.take(50))
+                return "refused: #$id changed (now \"${now.take(30)}\")"
+            return null
+        }
+        fun risky(id: Int?): Boolean {
+            val label = id?.let { labelsNow[it] }.orEmpty()
+            if (!RISKY.containsMatchIn(label)) return false
+            // Sending a message follows your "ask before sending" setting; money, deleting and posting always ask.
+            if (Regex("^\\s*send\\b", RegexOption.IGNORE_CASE).containsMatchIn(label) && !prefs.confirmSend) return false
+            return true
+        }
+        return when (cmd) {
+            is AgentText.Cmd.Tap -> {
+                check(cmd.id)?.let { return it }
+                if (risky(cmd.id) && !service.askConfirm("Tap \"${labelsNow[cmd.id]}\"?")) return "refused: you said no"
+                service.click(cmd.id, long = cmd.long)
+            }
+            is AgentText.Cmd.TapXY -> service.tapAt(cmd.x, cmd.y)
+            is AgentText.Cmd.Type -> {
+                if (SECRET.containsMatchIn(cmd.text)) return "refused: I never type passwords, PINs or OTPs"
+                cmd.id?.let { id -> check(id)?.let { return it } }
+                service.type(cmd.id, cmd.text, cmd.enter)
+            }
+            is AgentText.Cmd.Scroll -> service.scroll(null, cmd.direction)
+            is AgentText.Cmd.Key -> service.global(cmd.key)
+            is AgentText.Cmd.Open -> service.launch(cmd.app)
+            is AgentText.Cmd.Wait -> { Thread.sleep(1200); "waited" }
+            else -> "failed: not an action"
+        }
+    }
+
+    /** The screenshot with each element's number drawn on it, small enough to send quickly. */
+    private fun markedScreenshot(service: VajraService, ids: Set<Int>): String? {
+        val shot = service.screenBitmap() ?: return null
+        val marked = shot.copy(Bitmap.Config.ARGB_8888, true)
+        val c = Canvas(marked)
+        val frame = Paint().apply { color = Color.rgb(255, 40, 120); style = Paint.Style.STROKE; strokeWidth = 4f }
+        val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 30f; isFakeBoldText = true }
+        val tagBg = Paint().apply { color = Color.rgb(255, 40, 120) }
+        for (id in ids) {
+            val r = service.controlBounds(id) ?: continue
+            if (r.width() <= 0 || r.height() <= 0) continue
+            c.drawRect(r, frame)
+            val t = "$id"
+            c.drawRect(r.left.toFloat(), r.top.toFloat(), r.left + 18f * t.length + 10, r.top + 34f, tagBg)
+            c.drawText(t, r.left + 5f, r.top + 28f, tag)
+        }
+        val scale = 900f / maxOf(marked.width, marked.height)
+        val small = if (scale < 1f) Bitmap.createScaledBitmap(marked, (marked.width * scale).toInt(), (marked.height * scale).toInt(), true) else marked
+        val f = File(service.cacheDir, "agent-screen.jpg")
+        f.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 72, it) }
+        return f.path
+    }
+
+    private fun installedApps(service: VajraService): String =
+        service.apps.all().map { it.label }.distinct().sorted().take(120).joinToString(", ")
+
+    companion object {
+        const val MAX_TURNS = 15
+        private val RISKY = Regex("\\b(?:pay|payment|purchase|buy|checkout|place order|order now|delete|remove|uninstall|transfer|upi|post|publish|submit|confirm|sign out|log ?out|unsubscribe|send)\\b", RegexOption.IGNORE_CASE)
+        private val SECRET = Regex("\\b(?:password|passcode|otp|pin|cvv)\\b", RegexOption.IGNORE_CASE)
+    }
+}

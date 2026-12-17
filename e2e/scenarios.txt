@@ -1,5 +1,6 @@
 # Vajra benchmark. One test per line:
-#   category ;; command (as a speech recogniser would write it) ;; app on screen afterwards (regex or -) ;; what the result should say (regex or -)
+#   category ;; command (as a speech recogniser would write it) ;; app on screen afterwards (regex or -) ;; what the result should say (regex or -) [;; text that must be on the screen afterwards (regex)]
+# 'new' = tasks with no ready-made rule: the Vajra Agent must work them out from the screen.
 # @home presses Home first. @stoptest <command>: start it, press Stop after 6 s, Vajra must stop within 5 s.
 # Targets: instant commands under 1 s, AI-planned first step under 2.5 s, overall accuracy 90%+.
 
@@ -70,5 +71,29 @@ swarm ;; open settings and open sound settings ;; com.android.settings ;; -
 @home
 swarm ;; what is the boiling point of water in fahrenheit ;; - ;; 212
 swarm ;; turn off swarm mode ;; - ;; swarm mode off
+@home
+new ;; find the android version in settings ;; - ;; [0-9]|android ;; -
+@home
+new ;; what is the model name of this phone ;; - ;; [a-z0-9] ;; -
+@home
+new ;; which wifi network am i connected to ;; - ;; androidwifi ;; -
+@home
+new ;; open settings and change the screen timeout to 2 minutes ;; com.android.settings ;; - ;; 2 minutes
+@home
+new ;; how much storage is free on this phone ;; - ;; [0-9] ;; -
+@home
+new ;; make the font size the largest ;; com.android.settings ;; - ;; font size|largest|text
+@home
+new ;; open messages and start a new conversation ;; messaging ;; - ;; to|new conversation|type a name
+@home
+new ;; open files and show me the downloads folder ;; documentsui ;; - ;; download
+@home
+new ;; in contacts create a new contact named test user ;; contacts ;; - ;; test user
+@home
+new ;; open the clock app and add a new alarm for 7:15 am called gym ;; - ;; - ;; 7:15|gym
+@home
+new ;; open chrome and go to wikipedia.org and search for mumbai ;; com.android.chrome ;; - ;; mumbai
+@home
+new ;; turn off the automatic brightness ;; - ;; - ;; -
 @home
 @stoptest open chrome and find the cheapest flight from mumbai to delhi next friday and compare three airlines

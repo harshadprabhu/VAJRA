@@ -163,7 +163,7 @@ class MainActivity : Activity() {
         modelRow = FrameLayout(this)
         think.addView(modelRow)
         think.addView(ui.toggleRow("Let the phone's model see the screen", "Screenshots never leave the phone.", prefs.vision) { prefs.vision = it })
-        think.addView(ui.toggleRow("Send screenshots to your AI", "Lets it see icons and pictures. Off by default.", prefs.cloudScreenshots) { prefs.cloudScreenshots = it })
+        think.addView(ui.toggleRow("Let your AI see the screen", "Needed for new tasks: screenshots go only to the AI you chose, when a step needs them.", prefs.cloudScreenshots) { prefs.cloudScreenshots = it })
         col.addView(think)
 
         // Behaviour

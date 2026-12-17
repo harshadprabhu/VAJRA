@@ -78,14 +78,16 @@ while IFS= read -r line <&3; do
   cmd="$(echo "$line" | awk -F' ;; ' '{print $2}' | sed 's/^ *//; s/ *$//')"
   wantpkg="$(echo "$line" | awk -F' ;; ' '{print $3}' | sed 's/^ *//; s/ *$//')"
   wantres="$(echo "$line" | awk -F' ;; ' '{print $4}' | sed 's/^ *//; s/ *$//')"
+  wantscreen="$(echo "$line" | awk -F' ;; ' '{print $5}' | sed 's/^ *//; s/ *$//')"
+  limit=60; [ "$cat_" = "new" ] && limit=120
   n=$((n+1))
   before=$(results)
   t0=$(date +%s)
   adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null
-  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt 60 ]; do sleep 0.7; done
+  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt $limit ]; do sleep 0.7; done
   sleep 1.2
   if [ "$(results)" -le "$before" ]; then
-    res="(no result in 60 s)"
+    res="(no result in $limit s)"
     adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; s0=$(date +%s)
     while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - s0 )) -lt 60 ]; do sleep 1; done
     res="$res; stopped after $(( $(date +%s) - s0 )) s"
@@ -98,13 +100,20 @@ while IFS= read -r line <&3; do
   echo "$seg" | grep -q '^Planner \[' && path=ai-plan
   echo "$seg" | grep -qE '^Step [0-9]+ \[(server|phone)' && path=ai-steps
   echo "$seg" | grep -q '^Answer \[' && path=ai-answer
-  first="$(echo "$seg" | grep -oE 'first step after [0-9]+ ms' | head -1 | tr -dc 0-9)"
+  echo "$seg" | grep -q '^Agent turn' && path="agent ($(echo "$seg" | grep -c '^Agent turn') turns)"
+  first="$(echo "$seg" | grep -oE 'first (step|command) after [0-9]+ ms' | head -1 | tr -dc 0-9)"
   pkg="$(fg)"
   name=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   shot "$name"
   ok=1
   if [ "$wantpkg" != "-" ] && ! echo "$pkg" | grep -Eqi "$wantpkg"; then ok=0; fi
   if [ "$wantres" != "-" ] && ! echo "$res" | grep -Eqi "$wantres"; then ok=0; fi
+  # The words that should now be on screen (read from the screen itself).
+  if [ -n "$wantscreen" ] && [ "$wantscreen" != "-" ]; then
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    seen="$(adb shell cat /sdcard/ui.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed 's/^[a-z-]*="//; s/"$//' | tr '\n' ' ')"
+    echo "$seen $res" | grep -Eqi "$wantscreen" || ok=0
+  fi
   if echo "$res" | grep -Eqi "^(Error:|\(no result|Question:|I'm not sure|I didn't|I couldn't|Couldn't|.* is busy|.*didn't accept)"; then ok=0; fi
   if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
   ms=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)

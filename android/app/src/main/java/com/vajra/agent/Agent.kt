@@ -221,7 +221,10 @@ class Agent private constructor(private val context: Context) {
         if (instant == 0) answerQuestion(service, fullCommand)?.let { return it }
         // 2) Whatever is left goes to the AI model, with the instant steps as context.
         val command = if (instant == 0) fullCommand else parts.drop(instant).joinToString(" and ")
-        // Fast path: the AI writes simple steps and each runs the moment its line is written.
+        // New tasks: the Vajra Agent looks at the screen, the AI writes exact steps (tap #N, type...),
+        // each runs the moment it is written, and Vajra looks again after every screen change.
+        AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, command, history)?.let { return it }
+        // No cloud AI set up: the phone's own model plans instead.
         planAndRun(service, command, history)?.let { return it }
         val trainingPairs = ArrayList<Pair<String, String>>()
         val recipe = recipes.find(command)

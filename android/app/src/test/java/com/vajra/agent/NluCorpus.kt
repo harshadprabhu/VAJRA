@@ -615,11 +615,42 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** The Vajra Agent's command language must parse exactly, however the AI formats it. */
+    fun agentChecks(): List<String> {
+        val out = ArrayList<String>()
+        fun t(line: String, want: AgentText.Cmd) { val got = AgentText.parse(line); if (got != want) out.add("[agent] \"$line\" -> $got (expected $want)") }
+        t("tap #12", AgentText.Cmd.Tap(12))
+        t("- Tap [7]", AgentText.Cmd.Tap(7))
+        t("1. click #3", AgentText.Cmd.Tap(3))
+        t("long press #5", AgentText.Cmd.Tap(5, long = true))
+        t("tap 540 1200", AgentText.Cmd.TapXY(540, 1000))
+        t("tap (120, 880)", AgentText.Cmd.TapXY(120, 880))
+        t("type #4 \"hello there\"", AgentText.Cmd.Type(4, "hello there", false))
+        t("type #4 \"lofi music\" enter", AgentText.Cmd.Type(4, "lofi music", true))
+        t("type \"buy milk\"", AgentText.Cmd.Type(null, "buy milk", false))
+        t("type \"weather\" and search", AgentText.Cmd.Type(null, "weather", true))
+        t("scroll down", AgentText.Cmd.Scroll("down"))
+        t("swipe left", AgentText.Cmd.Scroll("left"))
+        t("back", AgentText.Cmd.Key("back"))
+        t("go home", AgentText.Cmd.Key("home"))
+        t("open WhatsApp", AgentText.Cmd.Open("WhatsApp"))
+        t("open the Clock app", AgentText.Cmd.Open("Clock"))
+        t("done: Dark theme is on", AgentText.Cmd.Done("Dark theme is on"))
+        t("ask: Which Andy?", AgentText.Cmd.Ask("Which Andy?"))
+        t("look", AgentText.Cmd.Look)
+        t("wait", AgentText.Cmd.Wait)
+        if (AgentText.parse("I will now tap the button") !is AgentText.Cmd.Unknown) out.add("[agent] prose must not become an action")
+        val labels = AgentText.labels("Active app: x\n[12] Button: Send | Send message (tap) @900,950\n[3] TextView: Display @500,300")
+        if (labels != mapOf(12 to "Send | Send message", 3 to "Display")) out.add("[agent] labels: $labels")
+        if (!AgentText.changesScreen(AgentText.Cmd.Type(1, "x", true)) || AgentText.changesScreen(AgentText.Cmd.Type(1, "x", false))) out.add("[agent] changesScreen")
+        return out
+    }
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

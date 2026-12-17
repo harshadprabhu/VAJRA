@@ -130,6 +130,18 @@ class VajraService : AccessibilityService() {
 
     fun hasControl(id: Int) = nodes.containsKey(id)
 
+    /** Where element [id] of the last snapshot is, in screen pixels (for the numbered screenshot). */
+    fun controlBounds(id: Int): Rect? = nodes[id]?.let { n -> Rect().also { n.getBoundsInScreen(it) } }
+
+    /** Element [id]'s words now (re-read live), so an action can refuse if the screen changed under it. */
+    fun controlLabel(id: Int): String? = nodes[id]?.let { n ->
+        if (!n.refresh()) return null // gone from the screen
+        listOfNotNull(n.text, n.contentDescription).joinToString(" | ") { it.toString().trim() }
+    }
+
+    /** Ids of the last snapshot, so the screenshot can be numbered the same way. */
+    fun controlIds(): Set<Int> = nodes.keys.toSet()
+
     /** How many readable controls the last snapshot found. */
     fun controlCount() = nodes.size
 
