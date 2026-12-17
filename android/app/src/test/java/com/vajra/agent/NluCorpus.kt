@@ -681,6 +681,38 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** Getting ready while you talk: which app, which person, following changes of mind. */
+    fun prepChecks(): List<String> {
+        val out = ArrayList<String>()
+        fun t(heard: String, app: String?, who: String?) {
+            val p = PrepText.prep(heard)
+            if (p.app != app || p.contact != who) out.add("[prep] \"$heard\" -> ${p.app}/${p.contact}, want $app/$who")
+        }
+        // The app is ready as soon as it's said; the name only once it's complete.
+        t("text on whatsapp", "WhatsApp", null)
+        t("text on whatsapp to prajwal", "WhatsApp", null)
+        t("text on whatsapp to prajwal bakshi about today's plan", "WhatsApp", "prajwal bakshi")
+        t("text on whatsapp to prajwal bakshi about today's plan on how we did it on youtube and it went excellent", "WhatsApp", "prajwal bakshi")
+        // Changes of mind.
+        t("text on whatsapp no no no telegram", "Telegram", null)
+        t("text on whatsapp no no no telegram no no no youtube", "YouTube", null)
+        t("whatsapp no no just normal sms", "Messages", null)
+        t("message on whatsapp actually sms to mom saying i'm late", "Messages", "mom")
+        t("send it on telegram not whatsapp to rahul about the trip", "Telegram", "rahul")
+        t("not whatsapp telegram", "Telegram", null)
+        // App names inside the message are not where to send it.
+        t("tell prajwal that i watched it on youtube", null, null)
+        t("message prajwal about the youtube video", null, null)
+        t("whatsapp prajwal that instagram is down", "WhatsApp", "prajwal")
+        // Hinglish.
+        t("prajwal ko whatsapp pe message karo ki kal milte hain", "WhatsApp", "prajwal")
+        t("whatsapp pe rahul ko bolo ki main late hoon", "WhatsApp", "rahul")
+        // Nothing to get ready.
+        t("what time is it", null, null)
+        t("open settings and turn on dark theme", null, null)
+        return out
+    }
+
     /** The Conductor's judgement: who does which job, learning from results. */
     fun conductorChecks(): List<String> {
         val out = ArrayList<String>()
@@ -717,7 +749,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

@@ -498,7 +498,7 @@ class Overlay(private val service: VajraService) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(service) else SpeechRecognizer.createSpeechRecognizer(service))
             .also { loopRecognizer = it; onDeviceNow = VoiceIn.useOnDevice }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) { readyApp = null; readyContact = null }
             override fun onBeginningOfSpeech() { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -510,6 +510,7 @@ class Overlay(private val service: VajraService) {
                 lastPartial = p
                 bubble?.removeCallbacks(earlyRun)
                 bubble?.postDelayed(earlyRun, 300)
+                getReady(p)
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
@@ -652,6 +653,63 @@ class Overlay(private val service: VajraService) {
         startedEarly = p
         LogBus.log("Started early (still listening, ${if (speechStartAt > 0) System.currentTimeMillis() - speechStartAt else 0} ms after you began): $p")
         Agent.get(service).start(p, goHome = false)
+    }
+
+    // ---------------- getting ready while you talk ----------------
+
+    @Volatile private var readyApp: String? = null
+    @Volatile private var readyContact: String? = null
+    private val readyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var readyLatest = ""
+
+    /**
+     * While you're still talking, opens the app you named (and the person's chat) so it's ready when
+     * you finish: "text on WhatsApp to Prajwal..." opens WhatsApp at once, then Prajwal's chat. Change
+     * your mind ("no no, Telegram... no, just normal SMS") and it switches. Only opens things: nothing
+     * is typed or sent until the whole sentence is in.
+     */
+    private fun getReady(partial: String) {
+        if (mode == Mode.CONFIRM || Sessions.active != null || startedEarly != null) return
+        val agent = Agent.get(service)
+        if (agent.running) return
+        var heardNow = Lang.normalise(partial)
+        if (Prefs(service).wakeWord) {
+            heardNow = Regex("^(?:hey |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)[,.!]?\\s*(.*)$", RegexOption.IGNORE_CASE)
+                .matchEntire(partial.trim())?.groupValues?.get(1) ?: return
+        }
+        readyLatest = heardNow
+        readyWorker.execute {
+            if (heardNow != readyLatest) return@execute // newer words already arrived
+            val prep = PrepText.prep(heardNow)
+            val app = prep.app ?: return@execute
+            try {
+                if (app != readyApp) {
+                    val found = service.apps.find(app) ?: return@execute
+                    if (Agent.get(service).running) return@execute
+                    service.apps.launch(found)
+                    LogBus.log("Getting ready (still listening): opened ${found.label}" + (readyApp?.let { " instead of $it" } ?: ""))
+                    readyApp = app; readyContact = null
+                }
+                val who = prep.contact ?: return@execute
+                if (who == readyContact || app !in PrepText.CHAT_APPS) return@execute
+                if (service.checkSelfPermission(Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return@execute
+                val person = Contacts.findPhone(service, who) ?: return@execute
+                // Only a clear match ("prajwal" -> "Prajwal Bakshi"), never a guess.
+                val d = person.name.lowercase()
+                if (!(d == who || d.startsWith("$who ") || d.startsWith(who) && who.contains(' ') || d.split(' ').firstOrNull() == who)) return@execute
+                val number = person.phone ?: return@execute
+                val intent = if (app == "WhatsApp")
+                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=" +
+                        (Contacts.whatsAppNumber(service, person.name) ?: Contacts.waNumber(number)))).setPackage("com.whatsapp")
+                else Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(number)))
+                if (Agent.get(service).running) return@execute
+                service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                readyContact = who
+                LogBus.log("Getting ready (still listening): opened ${person.name}'s chat")
+            } catch (e: Exception) {
+                LogBus.log("Getting ready: ${e.message?.take(60)}")
+            }
+        }
     }
 
     /** Pause the microphone while Vajra is talking, so it doesn't hear itself. */
