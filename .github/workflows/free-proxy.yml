@@ -1,0 +1,46 @@
+# Deploys the Vajra Free proxy (server/free-proxy) to Cloudflare Workers (free plan).
+# Needs repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GROQ_API_KEY,
+# and optionally OPENROUTER_API_KEY. Runs when the proxy changes, or by hand.
+name: Free proxy
+
+on:
+  push:
+    branches: [main]
+    paths: ["server/free-proxy/**", ".github/workflows/free-proxy.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check setup
+        id: check
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "Cloudflare isn't set up yet (add the secrets described in server/free-proxy/README.md). Skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: "22"
+      - name: Deploy
+        if: steps.check.outputs.ready == 'true'
+        working-directory: server/free-proxy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          npx --yes wrangler@4 deploy
+          # Keys go in as Worker secrets (never in the code). Skips any you haven't added.
+          for name in GROQ_API_KEY OPENROUTER_API_KEY; do
+            if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx --yes wrangler@4 secret put "$name"; fi
+          done
+          echo "Done. Put the workers.dev address shown above into the repo variable VAJRA_FREE_URL."

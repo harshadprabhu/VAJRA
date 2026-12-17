@@ -32,6 +32,8 @@ jobs:
 
       - name: Build APK
         working-directory: android
+        env:
+          VAJRA_FREE_URL: ${{ vars.VAJRA_FREE_URL }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK

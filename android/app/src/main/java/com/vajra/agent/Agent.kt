@@ -623,7 +623,7 @@ class Agent private constructor(private val context: Context) {
         service.setStatus("Step $step: asking the server...")
         var lastError: Exception? = null
         // The cloud AI sees the screen too, only if you allowed screenshots to leave the phone.
-        val cloudShot = if (prefs.cloudScreenshots) shot ?: service.screenshotToFile() else null
+        val cloudShot = if (prefs.cloudCanSee) shot ?: service.screenshotToFile() else null
         repeat(3) {
             try {
                 val d = parse(llm.chat(SYSTEM_PROMPT, user, cloudShot))

@@ -54,8 +54,64 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("confirm_send", false)
         set(v) = sp.edit().putBoolean("confirm_send", v).apply()
 
+    /** Which cloud AI Vajra uses: see [Providers]. New installs start on the free tier. */
+    var provider: String
+        get() = sp.getString("provider", null) ?: if (baseUrl.isNotEmpty()) Providers.CUSTOM else Providers.FREE
+        set(v) = sp.edit().putString("provider", v).apply()
+
+    /** The user's own key for a provider (Claude, Gemini, OpenRouter). Stays on the phone. */
+    fun keyFor(p: String): String = if (p == Providers.CUSTOM) apiKey else sp.getString("key_$p", "") ?: ""
+    fun setKeyFor(p: String, v: String) {
+        if (p == Providers.CUSTOM) apiKey = v else sp.edit().putString("key_$p", v.trim()).apply()
+    }
+
+    /** The model picked for a provider, or the provider's default. */
+    fun modelFor(p: String): String = if (p == Providers.CUSTOM) model else
+        sp.getString("model_$p", null)?.takeIf { it.isNotBlank() } ?: Providers.defaultModel(p)
+    fun setModelFor(p: String, v: String) {
+        if (p == Providers.CUSTOM) model = v else sp.edit().putString("model_$p", v.trim()).apply()
+    }
+
+    /** A random id for this install, so the free tier can share its limits fairly. Not tied to the person. */
+    val deviceId: String
+        get() = sp.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also {
+            sp.edit().putString("device_id", it).apply()
+        }
+
+    // Sign in with ChatGPT (tokens stay on the phone).
+    var chatgptClientId: String
+        get() = sp.getString("cg_client_id", "") ?: ""
+        set(v) = sp.edit().putString("cg_client_id", v).apply()
+    val chatgptHostId: String
+        get() = sp.getString("cg_host_id", null) ?: ("urn:uuid:" + java.util.UUID.randomUUID()).also {
+            sp.edit().putString("cg_host_id", it).apply()
+        }
+    var chatgptAccess: String
+        get() = sp.getString("cg_access", "") ?: ""
+        set(v) = sp.edit().putString("cg_access", v).apply()
+    var chatgptRefresh: String
+        get() = sp.getString("cg_refresh", "") ?: ""
+        set(v) = sp.edit().putString("cg_refresh", v).apply()
+    var chatgptExpiresAt: Long
+        get() = sp.getLong("cg_expires", 0L)
+        set(v) = sp.edit().putLong("cg_expires", v).apply()
+    var chatgptEmail: String
+        get() = sp.getString("cg_email", "") ?: ""
+        set(v) = sp.edit().putString("cg_email", v).apply()
+    fun chatgptSignOut() = sp.edit().remove("cg_access").remove("cg_refresh").remove("cg_expires").remove("cg_email").apply()
+
+    /** True when the chosen cloud AI is ready to use. */
     val isConfigured: Boolean
-        get() = baseUrl.isNotEmpty() && apiKey.isNotEmpty()
+        get() = when (provider) {
+            Providers.FREE -> Providers.freeUrl.isNotEmpty()
+            Providers.CHATGPT -> chatgptRefresh.isNotEmpty() || chatgptAccess.isNotEmpty()
+            Providers.CUSTOM -> baseUrl.isNotEmpty() && apiKey.isNotEmpty()
+            else -> keyFor(provider).isNotEmpty()
+        }
+
+    /** The free tier is text-only; every other choice can look at screenshots (if the user allows it). */
+    val cloudCanSee: Boolean
+        get() = cloudScreenshots && provider != Providers.FREE
 
     companion object {
         const val MODE_LOCAL_FIRST = "local_first"

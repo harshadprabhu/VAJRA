@@ -177,33 +177,78 @@ class MainActivity : Activity() {
         }
         col.addView(modes)
 
-        // --- Setup ---
-        col.addView(heading("Cloud AI (backup when the phone gets stuck)"))
+        // --- Cloud AI: the person chooses ---
+        col.addView(heading("Your AI (for anything the phone can't do alone)"))
         col.addView(TextView(this).apply {
-            text = "Free option: Google Gemini. Get a free key at aistudio.google.com/apikey, tap the button below, " +
-                "paste the key and Save. Note: on the free plan Google may use what's sent to improve its products. " +
-                "Only the command and the screen's text are sent, plus screenshots if you tick the box."
+            text = "Pick which AI helps Vajra. Only your command and the screen's text are sent " +
+                "(plus screenshots if you tick the box). Keys and sign-ins stay on this phone."
             textSize = 13f
         })
-        val url = field("Server URL (ends in /v1)", prefs.baseUrl)
-        val key = field("API key", prefs.apiKey, secret = true)
-        val model = field("Model", prefs.model)
-        col.addView(button("Use free Google Gemini") {
-            url.setText("https://generativelanguage.googleapis.com/v1beta/openai")
-            model.setText("gemini-flash-latest")
-            toast("Now paste your Gemini key and tap Save")
-        })
-        col.addView(url); col.addView(key); col.addView(model)
+        val providers = RadioGroup(this)
+        Providers.ALL.forEachIndexed { i, p ->
+            val rb = RadioButton(this).apply { id = 2000 + i; text = Providers.label(p) }
+            providers.addView(rb)
+            if (prefs.provider == p) providers.check(rb.id)
+        }
+        col.addView(providers)
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(details)
+
+        fun showDetails(p: String) {
+            details.removeAllViews()
+            fun note(t: String) = details.addView(TextView(this).apply { text = t; textSize = 13f; setPadding(0, pad / 3, 0, pad / 3) })
+            when (p) {
+                Providers.FREE -> note(
+                    if (Providers.freeUrl.isEmpty()) "Vajra Free isn't switched on in this build yet. Pick another AI for now."
+                    else "Free, no sign-in: a Qwen model on Vajra's free server, with a fair-use limit per phone. " +
+                        "Text only (no screenshots). For harder jobs, pick your own AI above."
+                )
+                Providers.CHATGPT -> {
+                    val status = TextView(this).apply { textSize = 13f }
+                    fun refresh() {
+                        status.text = if (prefs.chatgptRefresh.isNotBlank() || prefs.chatgptAccess.isNotBlank())
+                            "Signed in" + (prefs.chatgptEmail.takeIf { it.isNotBlank() }?.let { " as $it" } ?: "") +
+                                (prefs.modelFor(Providers.CHATGPT).takeIf { it.isNotBlank() }?.let { " · model $it" } ?: "")
+                        else "Not signed in. Works with eligible ChatGPT Plus and Pro plans."
+                    }
+                    refresh()
+                    details.addView(status)
+                    details.addView(button("Sign in with ChatGPT") {
+                        toast("Opening ChatGPT sign-in…")
+                        ChatGptSignIn.start(applicationContext, prefs) { problem ->
+                            runOnUiThread {
+                                refresh()
+                                toast(problem ?: "Signed in with ChatGPT")
+                                addLog(problem?.let { "ChatGPT sign-in: $it" } ?: "Signed in with ChatGPT")
+                            }
+                        }
+                    })
+                    details.addView(button("Sign out of ChatGPT") { prefs.chatgptSignOut(); refresh(); toast("Signed out") })
+                }
+                else -> {
+                    Providers.keyHelp(p).takeIf { it.isNotBlank() }?.let { note(it) }
+                    val url = if (p == Providers.CUSTOM) field("Server URL (ends in /v1)", prefs.baseUrl) else null
+                    val key = field("API key", prefs.keyFor(p), secret = true)
+                    val model = field("Model", prefs.modelFor(p))
+                    url?.let { details.addView(it) }
+                    details.addView(key); details.addView(model)
+                    details.addView(button("Save") {
+                        url?.let { prefs.baseUrl = it.text.toString() }
+                        prefs.setKeyFor(p, key.text.toString())
+                        prefs.setModelFor(p, model.text.toString())
+                        toast("Saved")
+                    })
+                }
+            }
+        }
+        showDetails(prefs.provider)
+        providers.setOnCheckedChangeListener { _, checkedId ->
+            Providers.ALL.getOrNull(checkedId - 2000)?.let { prefs.provider = it; showDetails(it) }
+        }
         col.addView(CheckBox(this).apply {
             text = "Send screenshots to the cloud AI (lets it see icons and pictures; off = they stay on the phone)"
             isChecked = prefs.cloudScreenshots
             setOnCheckedChangeListener { _, on -> prefs.cloudScreenshots = on }
-        })
-        col.addView(button("Save settings") {
-            prefs.baseUrl = url.text.toString()
-            prefs.apiKey = key.text.toString()
-            prefs.model = model.text.toString()
-            toast("Saved")
         })
 
         // --- Log ---
@@ -234,7 +279,7 @@ class MainActivity : Activity() {
         when {
             c.isEmpty() -> toast("Type or speak a command first")
             !LocalModel.isDownloaded(this) && !prefs.isConfigured ->
-                toast("Download the on-device model, or set up the server")
+                toast("Download the on-device model, or choose an AI in settings")
             LocalModel.downloading -> toast("Wait for the model download to finish")
             VajraService.instance == null -> toast("Turn on the Vajra accessibility service first")
             else -> agent.start(c, goHome = true)

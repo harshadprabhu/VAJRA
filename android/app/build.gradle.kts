@@ -16,6 +16,12 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        // Address of the Vajra Free proxy (server/free-proxy), from the repo variable VAJRA_FREE_URL.
+        buildConfigField("String", "FREE_URL", "\"${System.getenv("VAJRA_FREE_URL") ?: ""}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     // A fixed key so every build can update the installed app.

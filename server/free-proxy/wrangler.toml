@@ -1,0 +1,16 @@
+# Vajra Free: a tiny Cloudflare Worker (free plan) that holds the AI provider keys,
+# so the open-source app never contains them. Deployed by .github/workflows/free-proxy.yml.
+name = "vajra-free"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Per-device limit: 20 requests a minute (Cloudflare's built-in rate limiter, free plan).
+[[ratelimits]]
+name = "PER_DEVICE"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+[vars]
+# First choice, then backup. Both serve Qwen free (with their own daily limits).
+GROQ_MODEL = "qwen/qwen3-32b"
+OPENROUTER_MODEL = "qwen/qwen3-30b-a3b:free"

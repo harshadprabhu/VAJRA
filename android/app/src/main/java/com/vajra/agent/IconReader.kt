@@ -74,7 +74,7 @@ object IconReader {
         val prefs = Prefs(service)
         val reply = try {
             when {
-                prefs.isConfigured && prefs.cloudScreenshots -> LlmClient(prefs).chat(system, "Name every numbered icon.", file.path)
+                prefs.isConfigured && prefs.cloudCanSee -> LlmClient(prefs).chat(system, "Name every numbered icon.", file.path)
                 LocalModel.isDownloaded(service) && LocalModel.hasVision -> {
                     if (!LocalModel.isLoaded) LocalModel.load(service)
                     LocalModel.chat(system, "Name every numbered icon.", file.path, maxTokens = 260)
