@@ -219,7 +219,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
      * Opens an app's search results directly through its own link, when it has one and is installed.
      * Returns the package that opened, or null to fall back to tapping the search box.
      */
-    private fun deepSearch(app: String, q: String): String? {
+    fun deepSearch(app: String, q: String): String? {
         val e = enc(q)
         val (pkg, intent) = when (app.lowercase().trim()) {
             "youtube", "yt" -> "com.google.android.youtube" to Intent(Intent.ACTION_SEARCH).putExtra("query", q)

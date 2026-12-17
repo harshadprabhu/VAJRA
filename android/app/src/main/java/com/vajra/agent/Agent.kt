@@ -180,8 +180,12 @@ class Agent private constructor(private val context: Context) {
             // ("open YouTube and play any video", "set an alarm for 7 and open YouTube")
             if (parts.size > 1) {
                 val ts = System.currentTimeMillis()
-                val r = timed("skills") { skills.tryRun(service, parts[instant]) } ?: timed("in-app") { InApp.tryRun(service, parts[instant]) }
-                    ?: timed("everyday") { everyday.tryRun(service, parts[instant]) }
+                // Commands that mean the same on any screen ("open display settings", "set a timer") skip
+                // reading the app on screen, which can take seconds while that app is still opening.
+                val anywhere = Rules.everyday(parts[instant], Ctx(onHome = false, app = ""))?.kind in CONTEXT_FREE
+                val r = (if (anywhere) timed("everyday") { everyday.tryRun(service, parts[instant]) } else null)
+                    ?: timed("skills") { skills.tryRun(service, parts[instant]) } ?: timed("in-app") { InApp.tryRun(service, parts[instant]) }
+                    ?: (if (!anywhere) timed("everyday") { everyday.tryRun(service, parts[instant]) } else null)
                 if (r != null) {
                     log("Step ${instant + 1} [skill, ${System.currentTimeMillis() - ts} ms]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
@@ -761,6 +765,14 @@ class Agent private constructor(private val context: Context) {
     }
 
     companion object {
+        /** Everyday commands whose meaning doesn't depend on the app on screen. */
+        private val CONTEXT_FREE = setOf(
+            "setting", "settings_home", "timer", "alarm", "timers_show", "volume_up", "volume_down", "volume_set", "volume_max",
+            "mute", "unmute", "brightness", "torch", "time", "date", "battery", "calc", "new_tab", "stopwatch", "web_search",
+            "open_and_search", "open_and_play", "note_add", "notes_show", "swarm", "weather", "play_media", "ringer",
+            "list_add", "list_show", "reminder", "calendar_add",
+        )
+
         /** True right after Stop: the phone ignores taps, swipes and launches from the stopped task. */
         @Volatile var halting = false
 

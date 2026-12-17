@@ -47,7 +47,9 @@ object InApp {
                 service.waitForSettle(1500)
                 service.tapFirstMedia()?.let { l -> "Playing: $l" } ?: "Searched $app for ${cmd["q"]}."
             }
-            "app_search" -> if (service.inAppSearch(cmd["q"])) "Searched $app for ${cmd["q"]}." else null
+            // The app's own search link when it has one (instant), else its search box.
+            "app_search" -> if (Everyday(service) {}.deepSearch(app, cmd["q"]) != null || service.inAppSearch(cmd["q"]))
+                "Searched $app for ${cmd["q"]}." else null
             "fill" -> {
                 val box = service.findField(re(cmd["hint"])) ?: service.findOrOpenField() ?: return "I don't see a ${cmd["field"]} box here."
                 service.typeInto(box, cmd["value"], enter = false)
