@@ -470,14 +470,17 @@ class VajraService : AccessibilityService() {
     }
 
     /** Like a person: if it isn't on screen, scroll down a few times looking for it, then tap it. */
-    fun scrollAndTap(names: List<String>, maxScrolls: Int = 4): String? {
-        repeat(maxScrolls) {
-            if (Agent.halting) return null
-            val before = screenSignature()
-            scroll(null, "down")
-            waitForSettle(700)
-            if (screenSignature() == before) return null // reached the bottom
-            tapAnyLabel(names, ocrFallback = false)?.let { return it }
+    fun scrollAndTap(names: List<String>, maxScrolls: Int = 5): String? {
+        if (visibleNodes().none { it.isScrollable }) return null // nothing to scroll here
+        for (dir in listOf("down", "up")) {           // below first, then back up past where we started
+            for (i in 0 until if (dir == "down") maxScrolls else maxScrolls * 2) {
+                if (Agent.halting) return null
+                val before = screenSignature()
+                scroll(null, dir)
+                waitForSettle(500)
+                tapAnyLabel(names, ocrFallback = false)?.let { return it }
+                if (screenSignature() == before) break // reached the end this way
+            }
         }
         return null
     }

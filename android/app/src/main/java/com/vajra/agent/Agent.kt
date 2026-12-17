@@ -445,7 +445,7 @@ class Agent private constructor(private val context: Context) {
                         // (Messages follow your "ask before sending" setting; calls ask by themselves.)
                         if (PLAN_RISKY.containsMatchIn(k.text) && !service.askConfirm("Do this: ${k.text}?"))
                         { writer.join(5000); return "Cancelled: you declined a risky step." }
-                        val r = runInstant(service, k.text) ?: "failed: didn't understand \"${k.text}\""
+                        val r = runInstant(service, k.text.replace(" & ", " and ")) ?: "failed: didn't understand \"${k.text}\""
                         log("Step [$brain plan]: ${k.text} -> $r")
                         history.add("${history.size + 1}. ${k.text} -> $r")
                         if (r.startsWith("failed") || r.startsWith("I don't see") || r.startsWith("Couldn't") || r.startsWith("I couldn't")) {
@@ -503,7 +503,7 @@ class Agent private constructor(private val context: Context) {
         if (!live && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) {
             service.setStatus("Thinking...")
             val t0 = System.currentTimeMillis()
-            val sys = "You are Vajra, a phone assistant. Answer in one or two short sentences, plainly, for someone listening. " +
+            val sys = "You are Vajra, a phone assistant. Answer in one or two short sentences, plainly. Write numbers as digits. " +
                 "No lists, no markdown. If it depends on recent events, say so briefly."
             val out = StringBuilder()
             val who = try {

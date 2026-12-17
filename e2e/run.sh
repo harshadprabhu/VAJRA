@@ -115,7 +115,7 @@ done 3< e2e/scenarios.txt
 
 echo "" >> "$REPORT"; echo "**$pass passed, $fail failed of $n**" >> "$REPORT"
 python3 e2e/summary.py "$CSV" >> "$REPORT" || true
-dump > "$OUT/vajra-log.txt"
+dump > "$OUT/vajra-log.txt"; adb shell cat /sdcard/Android/data/$PKG/files/vajra-log-timed.txt > "$OUT/vajra-log-timed.txt" 2>/dev/null
 adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
 grep -E "AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -200 > "$OUT/crashes.txt"
 adb shell pm list packages > "$OUT/packages.txt"

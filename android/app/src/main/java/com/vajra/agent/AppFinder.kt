@@ -20,7 +20,17 @@ class AppFinder(private val context: Context) {
 
     private val launcher = context.getSystemService(LauncherApps::class.java)
 
+    /**
+     * Every launchable app. Reading app names from Android is slow (it loads each app's resources),
+     * so the list is kept for 2 minutes; installs and removals show up after that.
+     */
     fun all(): List<App> {
+        val now = System.currentTimeMillis()
+        cached?.let { if (now - cachedAt < 120_000) return it }
+        return load().also { cached = it; cachedAt = now }
+    }
+
+    private fun load(): List<App> {
         val users = try {
             context.getSystemService(UserManager::class.java).userProfiles
         } catch (_: Exception) {
@@ -68,7 +78,16 @@ class AppFinder(private val context: Context) {
     )
 
     fun findScored(spoken: String): Pair<App, Int>? {
-        val apps = all()
+        val best = findScoredIn(all(), spoken)
+        // Not found: maybe it was just installed. Look again with a fresh list (at most every 5 s).
+        if ((best == null || best.second < 70) && System.currentTimeMillis() - cachedAt > 5_000) {
+            cached = null
+            return findScoredIn(all(), spoken) ?: best
+        }
+        return best
+    }
+
+    private fun findScoredIn(apps: List<App>, spoken: String): Pair<App, Int>? {
         if (apps.isEmpty()) return null
         val want = spoken.trim().lowercase()
         val wantSq = squash(spoken)
@@ -96,11 +115,23 @@ class AppFinder(private val context: Context) {
 
     fun findByPackage(pkg: String): App? = all().firstOrNull { it.packageName == pkg }
 
+    companion object {
+        @Volatile private var cached: List<App>? = null
+        @Volatile private var cachedAt = 0L
+        private val labels = java.util.concurrent.ConcurrentHashMap<String, String>()
+    }
+
     fun launch(app: App) {
         launcher.startMainActivity(app.component, app.user, null, null)
     }
 
-    fun labelOf(pkg: String): String = findByPackage(pkg)?.label ?: pkg
+    /** The name of the app a package belongs to (asked once per package, then remembered). */
+    fun labelOf(pkg: String): String = labels.getOrPut(pkg) {
+        findByPackage(pkg)?.label ?: try {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) { pkg }
+    }
 
     /** The phone's home screen app, so "open X" on the home screen launches X. */
     fun homePackage(): String? = context.packageManager

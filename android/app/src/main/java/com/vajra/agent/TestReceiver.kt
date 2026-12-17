@@ -36,6 +36,7 @@ class TestReceiver : BroadcastReceiver() {
             "com.vajra.agent.TEST_DUMP" -> {
                 val out = File(context.getExternalFilesDir(null), "vajra-log.txt")
                 out.writeText(LogBus.all().joinToString("\n") + "\n")
+                File(context.getExternalFilesDir(null), "vajra-log-timed.txt").writeText(LogBus.timed().joinToString("\n") + "\n")
                 File(context.getExternalFilesDir(null), "vajra-state.txt").writeText(
                     "running=${Agent.get(context).running}\nservice=${VajraService.instance != null}\n")
             }

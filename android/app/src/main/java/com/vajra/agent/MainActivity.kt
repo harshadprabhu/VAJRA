@@ -205,7 +205,7 @@ class MainActivity : Activity() {
             ui.glassButton("Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_SUBJECT, "Vajra debug log")
-                    .putExtra(Intent.EXTRA_TEXT, LogBus.all().joinToString("\n").takeLast(60000))
+                    .putExtra(Intent.EXTRA_TEXT, LogBus.timed().joinToString("\n").takeLast(60000))
                 startActivity(Intent.createChooser(send, "Share debug log"))
             },
         ))
