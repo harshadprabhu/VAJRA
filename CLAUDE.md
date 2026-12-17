@@ -1,8 +1,9 @@
 # Vajra: notes for Claude
 
-Project by Harshad, going open source (his decision, Dec 2026): before the repo is made public,
-replace the committed signing key (android/app/vajra-debug.keystore, password "android") with a key
-kept in GitHub secrets. Never add code that sends screens, audio, files or personal data off the
+Project by Harshad, going open source (his decision, Dec 2026). Signing: android/app/vajra-release.p12
+is encrypted; its password is only in the GitHub secret VAJRA_KEY_PASSWORD (CI fails without it and
+checks the APK's certificate). The old vajra-debug.keystore (password "android") was retired; it is still
+in git history, so never trust it again. Never add code that sends screens, audio, files or personal data off the
 device except to the AI provider the user chose, and screenshots only when the user allows it.
 
 Product direction: free tier (instant rules + on-phone model + hosted free Qwen) and
@@ -54,8 +55,12 @@ accessibility), not screenshots or video.
   by name/OCR fails and for drawing tools. `Sketches.kt`: line drawings (sheep, cat, house...) drawn
   with the pencil tool by finger strokes; unknown things -> AI strokes. Excalidraw phone toolbar order:
   hand, select, pencil, eraser, rectangle, arrow, text, more (positional fallback).
-  Cloud AI: free Google Gemini via its OpenAI-compatible endpoint (Harshad's own free key); screenshots
-  only if he ticks the box (default off).
+  Cloud AI: the person picks one in settings (`Providers.kt`, `Prefs.provider`): Vajra Free (default;
+  `server/free-proxy` Cloudflare Worker holding Groq/OpenRouter keys, Qwen, text only, 20/min per install id,
+  URL from repo variable VAJRA_FREE_URL → BuildConfig.FREE_URL), Sign in with ChatGPT (`ChatGptSignIn.kt`:
+  OpenAI's open-source OAuth+PKCE flow, loopback 127.0.0.1:1455 listener, Responses API with store=false,
+  stream=true), Claude / Gemini / OpenRouter API keys, or another OpenAI-compatible server. `LlmClient`
+  streams from all of them. Screenshots go to the cloud only if he ticks the box (default off).
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
   failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).

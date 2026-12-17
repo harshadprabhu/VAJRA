@@ -30,11 +30,27 @@ jobs:
         working-directory: android
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Check the signing secret
+        env:
+          VAJRA_KEY_PASSWORD: ${{ secrets.VAJRA_KEY_PASSWORD }}
+        run: |
+          if [ -z "$VAJRA_KEY_PASSWORD" ]; then
+            echo "::error::Add the repository secret VAJRA_KEY_PASSWORD (Settings > Secrets and variables > Actions). Without it the APK couldn't update the installed app."
+            exit 1
+          fi
+
       - name: Build APK
         working-directory: android
         env:
           VAJRA_FREE_URL: ${{ vars.VAJRA_FREE_URL }}
+          VAJRA_KEY_PASSWORD: ${{ secrets.VAJRA_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Confirm the APK carries the Vajra key
+        run: |
+          apksigner=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $apksigner verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | tee certs.txt
+          grep -qi "53deefb62e22d67b9e1c1ff011a508fd833835cb20e223706c2f10da0d095f7b" certs.txt
 
       - name: Rename APK
         run: |

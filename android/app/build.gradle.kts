@@ -24,20 +24,23 @@ android {
         buildConfig = true
     }
 
-    // A fixed key so every build can update the installed app.
-    // Personal sideload builds only: replace before any public release.
+    // Signing: the key file below is encrypted; its password lives only in the GitHub secret
+    // VAJRA_KEY_PASSWORD, so CI builds can update the installed app. Without the password
+    // (anyone else's build), Android's normal debug key is used instead.
+    val keyPassword = System.getenv("VAJRA_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("vajra-debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (keyPassword != null) create("vajra") {
+            storeFile = file("vajra-release.p12")
+            storeType = "PKCS12"
+            storePassword = keyPassword
+            keyAlias = "vajra"
+            this.keyPassword = keyPassword
         }
     }
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("debug")
+            if (keyPassword != null) signingConfig = signingConfigs.getByName("vajra")
         }
     }
 
