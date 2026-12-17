@@ -113,9 +113,9 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
                 if (w != null && w !in running) break               // the winner has finished streaming
                 if (w == null && running.isEmpty() && (hedgedYet || backup == null)) break // everyone failed
                 val now = System.currentTimeMillis()
-                if (!hedgedYet && backup != null && w == null && (now - t0 >= delay || primary in errors)) {
+                if (!hedgedYet && backup != null && w == null && (now - t0 >= delay || errors.containsKey(primary))) {
                     hedgedYet = true
-                    log(if (primary in errors) "Conductor: ${Providers.info(primary).name} failed; ${Providers.info(backup).name} takes over"
+                    log(if (errors.containsKey(primary)) "Conductor: ${Providers.info(primary).name} failed; ${Providers.info(backup).name} takes over"
                         else "Conductor: ${Providers.info(primary).name} slow (${now - t0} ms); asking ${Providers.info(backup).name} too")
                     start(backup)
                     continue

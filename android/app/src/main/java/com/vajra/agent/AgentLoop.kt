@@ -87,7 +87,7 @@ class AgentLoop(
                 try {
                     val onText: (String) -> Unit = { piece -> split.feed(piece).forEach { lines.put(it) } }
                     // Hedged: the best AI starts; if it's slower than usual, the next one is asked too and the first line wins.
-                    conductor.hedged(turnOrder, app, AgentText.PROMPT, user, shot, 260, fast = !strong, outer = cancel, log = ::log, onText = onText)
+                    conductor.hedged(turnOrder, app, AgentText.PROMPT, user, shot, 260, fast = !strong, outer = cancel, log = { log(it) }, onText = onText)
                     split.flush().forEach { lines.put(it) }
                 } catch (e: LlmClient.AiError) {
                     lines.put("\u0000fatal " + (e.message ?: "AI error"))
