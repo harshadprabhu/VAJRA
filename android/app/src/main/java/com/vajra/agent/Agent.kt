@@ -30,6 +30,9 @@ class Agent private constructor(private val context: Context) {
     /** Loads the on-device model in the background so the first command is quick. */
     fun preload() {
         if (prefs.mode == Prefs.MODE_SERVER_ONLY || !LocalModel.isDownloaded(context) || LocalModel.isLoaded) return
+        // The on-phone model is optional (offline use). With a cloud AI connected it isn't loaded at all,
+        // so it never takes memory or holds anything up (Harshad, Dec 2026).
+        if (prefs.mode != Prefs.MODE_LOCAL_ONLY && Conductor(context, prefs).connected().isNotEmpty()) return
         Thread {
             try {
                 LocalModel.load(context)

@@ -498,7 +498,7 @@ class Overlay(private val service: VajraService) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(service) else SpeechRecognizer.createSpeechRecognizer(service))
             .also { loopRecognizer = it; onDeviceNow = VoiceIn.useOnDevice }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { readyApp = null; readyContact = null }
+            override fun onReadyForSpeech(params: Bundle?) { readyApp = null; readyContact = null; readyUrl = null; aiAskedAt = 0 }
             override fun onBeginningOfSpeech() { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -681,7 +681,9 @@ class Overlay(private val service: VajraService) {
         readyWorker.execute {
             if (heardNow != readyLatest) return@execute // newer words already arrived
             val prep = PrepText.prep(heardNow)
-            val app = prep.app ?: return@execute
+            val app = prep.app ?: run { askAiToGetReady(heardNow); return@execute }
+            // Maps, YouTube and the like: the app opens now, and the AI gets the route or search ready next.
+            if (app !in PrepText.CHAT_APPS) askAiToGetReady(heardNow)
             try {
                 if (app != readyApp) {
                     val found = service.apps.find(app) ?: return@execute
@@ -709,6 +711,55 @@ class Overlay(private val service: VajraService) {
             } catch (e: Exception) {
                 LogBus.log("Getting ready: ${e.message?.take(60)}")
             }
+        }
+    }
+
+    @Volatile private var readyUrl: String? = null
+    @Volatile private var aiAskedAt = 0
+    @Volatile private var aiBusy = false
+    private val aiReadyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /**
+     * Anything the rules don't know (any app, a route, a web page): the fastest connected AI names one safe
+     * first step from the words so far, and Vajra takes it while you keep talking. Asked again as more
+     * words come (every 2 new words), so a change of mind switches it. Text only; no screen is sent.
+     */
+    private fun askAiToGetReady(words: String) {
+        val count = words.split(' ').count { it.isNotBlank() }
+        if (count < 2 || count < aiAskedAt + 2 || aiBusy) return
+        val prefs = Prefs(service)
+        if (prefs.mode == Prefs.MODE_LOCAL_ONLY) return
+        val conductor = Conductor(service, prefs)
+        val app = service.currentPackage()
+        val quick = conductor.order(ConductorText.Job.QUICK, app).firstOrNull() ?: return
+        aiAskedAt = count; aiBusy = true
+        aiReadyWorker.execute {
+            try {
+                val t0 = System.currentTimeMillis()
+                val reply = LlmClient(prefs).chat(PrepText.AI_PROMPT, "Words so far: $words\nApp on screen: ${service.currentAppLabel()}",
+                    provider = quick, maxTokens = 60, fast = true)
+                if (words != readyLatest && !readyLatest.startsWith(words)) return@execute // you've moved on
+                if (Agent.get(service).running || startedEarly != null) return@execute
+                val ms = System.currentTimeMillis() - t0
+                when (val step = PrepText.parseAi(reply)) {
+                    is PrepText.Step.Open -> {
+                        val found = service.apps.find(step.app) ?: return@execute
+                        if (found.label == readyApp) return@execute
+                        service.apps.launch(found)
+                        readyApp = found.label; readyContact = null; readyUrl = null
+                        LogBus.log("Getting ready (still listening, ${Providers.info(quick).name} ${ms} ms): opened ${found.label}")
+                    }
+                    is PrepText.Step.Url -> {
+                        if (step.url == readyUrl) return@execute
+                        service.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(step.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        readyUrl = step.url; readyApp = null; readyContact = null
+                        LogBus.log("Getting ready (still listening, ${Providers.info(quick).name} ${ms} ms): ${step.url.take(90)}")
+                    }
+                    PrepText.Step.None -> {}
+                }
+            } catch (e: Exception) {
+                // Getting ready is a bonus: a busy AI just means the full sentence does all the work.
+            } finally { aiBusy = false }
         }
     }
 

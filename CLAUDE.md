@@ -93,7 +93,11 @@ accessibility), not screenshots or video.
   Getting ready (`PrepText.kt`, tested in NluCorpus.prepChecks; Overlay.getReady): from partial speech, opens the
   named app (only exact known app words, in the command's head or after "no no / actually / not X") and, for
   WhatsApp/SMS, the person's chat once the name is complete and clearly matches a contact. Follows changes of mind
-  ("WhatsApp... no no, Telegram... no, normal SMS"). Never types or sends; the full sentence then runs normally. Tests: TestReceiver TEST_SPEAK (phone TTS -> 16 kHz PCM -> Vajra's ears), TEST_HEARD.
+  ("WhatsApp... no no, Telegram... no, normal SMS"). Never types or sends; the full sentence then runs normally.
+  For anything else (any app, routes, web pages) Overlay.askAiToGetReady asks the fastest connected AI
+  (PrepText.AI_PROMPT, text only, every 2 new words) for ONE safe step: `open <app>` or `url <link>` (PrepText.safeUrl:
+  http/https/geo only, no messaging/payment hosts or text/amount params) or `none`.
+  The on-phone model is optional (offline only): with a cloud AI connected it is not preloaded (Harshad, Dec 2026). Tests: TestReceiver TEST_SPEAK (phone TTS -> 16 kHz PCM -> Vajra's ears), TEST_HEARD.
   Emulator tests are MANUAL ONLY (workflow_dispatch); Harshad: at most 2 runs per round of work.
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;

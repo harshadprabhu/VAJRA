@@ -707,6 +707,18 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         // Hinglish.
         t("prajwal ko whatsapp pe message karo ki kal milte hain", "WhatsApp", "prajwal")
         t("whatsapp pe rahul ko bolo ki main late hoon", "WhatsApp", "rahul")
+        // The AI's one safe step.
+        fun ai(reply: String, want: PrepText.Step) { val got = PrepText.parseAi(reply); if (got != want) out.add("[prep-ai] \"$reply\" -> $got") }
+        ai("open Adobe Premiere Rush", PrepText.Step.Open("Adobe Premiere Rush"))
+        ai("url https://www.google.com/maps/dir/?api=1&origin=Andheri&destination=Powai&travelmode=driving",
+            PrepText.Step.Url("https://www.google.com/maps/dir/?api=1&origin=Andheri&destination=Powai&travelmode=driving"))
+        ai("none", PrepText.Step.None)
+        ai("open none", PrepText.Step.None)
+        ai("url https://wa.me/919999999999?text=hi", PrepText.Step.None)
+        ai("url upi://pay?pa=x@ybl&am=500", PrepText.Step.None)
+        ai("url https://shop.example.com/checkout?amount=500", PrepText.Step.None)
+        ai("url intent://scan/#Intent;scheme=zxing;end", PrepText.Step.None)
+        ai("Sure! I would open Maps.", PrepText.Step.None)
         // Nothing to get ready.
         t("what time is it", null, null)
         t("open settings and turn on dark theme", null, null)

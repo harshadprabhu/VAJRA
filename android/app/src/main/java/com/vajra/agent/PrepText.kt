@@ -48,6 +48,50 @@ object PrepText {
         "hi", "hello", "hey", "good", "morning", "night", "bro", "karo", "kar", "do", "bhejo", "bhej", "i", "we", "you",
     )
 
+    /** For anything the rules above don't know: the fast AI names one safe first step. */
+    const val AI_PROMPT = "You help a phone assistant get ready while the user is still speaking. You get the words heard so far " +
+        "(possibly unfinished, possibly with changes of mind like 'no no, X') and the app on screen. Reply with ONE line: " +
+        "the single safe first step that will certainly be needed.\n" +
+        "open <app name>  - an app the user clearly means to use (any app: editors, banking, shopping, games...)\n" +
+        "url <link>  - a web or maps page showing what they asked, for example " +
+        "https://www.google.com/maps/dir/?api=1&origin=A&destination=B&travelmode=driving for a route (leave origin out for 'from here'), " +
+        "https://www.google.com/maps/search/?api=1&query=X for a place, https://www.youtube.com/results?search_query=X, " +
+        "https://www.google.com/search?q=X, or a site's own address\n" +
+        "none  - if unsure, if the words so far aren't enough for this step, or if the step would send, post, buy, pay, call, " +
+        "delete, type a message or change a setting.\n" +
+        "After a change of mind only the latest choice counts. App names inside a message are not the app to open. " +
+        "Encode spaces in links as +. No explanation."
+
+    sealed class Step {
+        data class Open(val app: String) : Step()
+        data class Url(val url: String) : Step()
+        object None : Step()
+    }
+
+    /** Reads the AI's one line. Anything else, or an unsafe link, is None. */
+    fun parseAi(reply: String): Step {
+        val line = reply.lineSequence().map { it.trim().trim('`', '"', '*') }.firstOrNull { it.isNotEmpty() } ?: return Step.None
+        Regex("^open\\s+(.{2,40})$", RegexOption.IGNORE_CASE).matchEntire(line)?.let { m ->
+            val app = m.groupValues[1].trim().trimEnd('.')
+            return if (Regex("^(?:none|nothing|app|the app)$", RegexOption.IGNORE_CASE).matches(app)) Step.None else Step.Open(app)
+        }
+        Regex("^url\\s+(\\S+)$", RegexOption.IGNORE_CASE).matchEntire(line)?.let { m ->
+            val u = m.groupValues[1].trimEnd('.', ',')
+            return if (safeUrl(u)) Step.Url(u) else Step.None
+        }
+        return Step.None
+    }
+
+    /** Only links that show something: web pages and map places. Never pay, call, message or app-internal links. */
+    fun safeUrl(u: String): Boolean {
+        if (u.length > 600) return false
+        val m = Regex("^(https?)://([^/?#]+)", RegexOption.IGNORE_CASE).find(u) ?: return u.startsWith("geo:", true)
+        val host = m.groupValues[2].lowercase()
+        if (Regex("(?:^|\\.)(?:wa\\.me|whatsapp\\.com|t\\.me|telegram\\.me|paypal\\.com|paytm\\.com|phonepe\\.com|razorpay\\.com)$").containsMatchIn(host)) return false
+        if (Regex("[?&](?:text|body|message|amount|pay|upi)=", RegexOption.IGNORE_CASE).containsMatchIn(u)) return false
+        return !host.contains('@')
+    }
+
     fun prep(heard: String): Prep {
         val c = heard.lowercase().replace(Regex("[,.!?;:]"), " ").replace(Regex("\\s+"), " ").trim()
         if (c.isEmpty()) return Prep(null, null)
