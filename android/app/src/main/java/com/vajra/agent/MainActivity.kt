@@ -3,20 +3,15 @@ package com.vajra.agent
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.RecognizerIntent
 import android.text.InputType
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.CheckBox
-import android.widget.ImageView
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -30,7 +25,6 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var agent: Agent
     private lateinit var serviceStatus: TextView
-    private lateinit var commandBox: EditText
     private lateinit var logView: TextView
     private lateinit var modelStatus: TextView
     private lateinit var ui: Ui
@@ -106,19 +100,10 @@ class MainActivity : Activity() {
         serviceStatus = ui.note("")
         col.addView(serviceStatus)
 
-        // --- Command ---
-        col.addView(ui.title("Command"))
-        val command = ui.card()
-        commandBox = ui.field("Say or type: open YouTube and play lofi", "", lines = 2)
-        command.addView(commandBox)
-        command.addView(ui.space(12))
-        command.addView(ui.row(
-            ui.primary("Speak") { startVoice() },
-            ui.ghost("Run") { runCommand(commandBox.text.toString()) },
-            ui.ghost("Stop", Ui.EMBER) { agent.stop() },
-        ))
-        command.addView(ui.note("Bubble: tap = listen · double-tap = type · hold = settings").apply { setPadding(0, ui.px(10), 0, 0) })
-        col.addView(command)
+        // Everything else happens on the floating bubble; this screen is only setup.
+        col.addView(ui.note("Use the floating bubble: tap = listen · double-tap = type · tap while working = stop · hold = settings").apply {
+            setPadding(0, ui.px(4), 0, 0)
+        })
 
         // --- Your AI ---
         aiSection = ui.title("Your AI")
@@ -347,49 +332,9 @@ class MainActivity : Activity() {
         serviceStatus.visibility = if (serviceStatus.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun runCommand(command: String) {
-        val c = command.trim()
-        when {
-            c.isEmpty() -> toast("Type or speak a command first")
-            !LocalModel.isDownloaded(this) && !prefs.isConfigured ->
-                toast("Download the on-device model, or choose an AI in settings")
-            LocalModel.downloading -> toast("Wait for the model download to finish")
-            VajraService.instance == null -> toast("Turn on the Vajra accessibility service first")
-            else -> agent.start(c, goHome = true)
-        }
-    }
-
-    // Voice input through the phone's speech recogniser (offline if available).
-    private fun startVoice() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Tell Vajra what to do")
-        }
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, VOICE_REQUEST)
-        } catch (e: ActivityNotFoundException) {
-            toast("No speech recogniser on this phone")
-        }
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshStatus()
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == VOICE_REQUEST && resultCode == RESULT_OK) {
-            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) {
-                commandBox.setText(spoken)
-                runCommand(spoken)
-            }
-        }
     }
 
     private fun refreshModelStatus() {
@@ -435,7 +380,6 @@ class MainActivity : Activity() {
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     companion object {
-        private const val VOICE_REQUEST = 42
         private const val MIC_REQUEST = 43
     }
 }

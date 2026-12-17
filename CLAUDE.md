@@ -35,7 +35,8 @@ accessibility), not screenshots or video.
   red flash error; short notes appear BESIDE the bubble only for answers/problems/questions with ✓/✕.
   Tap = listen/mute or stop while working, double-tap = type, long-press = settings. Harshad
   rejected the old bottom panel: don't bring it back),
-  `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (settings, log).
+  `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (setup only: prongs, AI, swarm,
+  settings, log; no command box or Speak/Run/Stop: Harshad removed them, the bubble does all of that).
   Brand assets in `docs/brand/`; icons in `res/mipmap-*`.
   `Skills.kt`: Google Lens (screenshot → share to Google app), WhatsApp/SMS messaging (contacts lookup,
   model-drafted text, Allow before send), diagram → Mermaid (`DiagramActivity`, bundled `assets/mermaid.min.js`).
