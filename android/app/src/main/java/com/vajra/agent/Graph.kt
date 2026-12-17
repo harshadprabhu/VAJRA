@@ -56,7 +56,7 @@ class Graph(private val context: Context, private val prefs: Prefs, private val 
                 for ((n, f) in jobs) {
                     val out = try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
                     log("  ${n.id} done: ${out.take(80)}")
-                    if (n.op in setOf("send", "show", "agent")) said.add(out)
+                    if (n.op in GraphText.SCREEN) said.add(out)
                 }
             }
         } catch (e: Problem) {
@@ -76,12 +76,22 @@ class Graph(private val context: Context, private val prefs: Prefs, private val 
             "route" -> GraphText.routeUrl(n.args)
             "place" -> GraphText.placeUrl(n.args)
             "search" -> GraphText.searchUrl(n.args)
+            "link" -> n.args.trim()
+            "info" -> {
+                // Live facts go to Perplexity when it's connected; otherwise the quickest AI answers.
+                val order = (listOfNotNull(conductor.webAI()) + conductor.order(ConductorText.Job.QUICK, app)).distinct()
+                val text = StringBuilder()
+                conductor.hedged(order, app, "Answer in one or two short plain sentences, facts only, no citations.",
+                    GraphText.fill(n.args, results), null, 200, fast = true, log = log) { text.append(it) }
+                text.toString().replace(Regex("\\[\\d+]"), "").trim()
+            }
             "contact" -> {
-                if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    throw Problem("Allow Contacts access in Vajra so I can find ${n.args}.")
-                val p = Contacts.findPhone(context, n.args) ?: throw Problem("I couldn't find \"${n.args}\" in your contacts.")
-                phones[n.id] = p.phone ?: throw Problem("${p.name} has no phone number.")
-                p.name
+                // Not in the phone's contacts is fine for apps with their own names (Instagram, Slack...): the
+                // name is used as said, and only WhatsApp/SMS need a number.
+                val p = if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    Contacts.findPhone(context, n.args) else null
+                p?.phone?.let { phones[n.id] = it }
+                p?.name ?: n.args.trim()
             }
             "write" -> {
                 // Several messages: each is written by a different AI, at the same time.
@@ -99,7 +109,7 @@ class Graph(private val context: Context, private val prefs: Prefs, private val 
                 "Showing it."
             }
             "send" -> onScreen { send(service, n, results, phones) }
-            "agent" -> onScreen {
+            "do" -> onScreen {
                 AgentLoop(context, prefs, stopped, log).run(service, GraphText.fill(n.args, results), arrayListOf()) ?: "I couldn't do: ${n.args}"
             }
             else -> throw Problem("Unknown job ${n.op}")
@@ -112,12 +122,21 @@ class Graph(private val context: Context, private val prefs: Prefs, private val 
     private fun <T> onScreen(block: () -> T): T { screen.lock(); try { return block() } finally { screen.unlock() } }
 
     private fun send(service: VajraService, n: GraphText.Node, results: Map<String, String>, phones: Map<String, String>): String {
-        val (channel, who, what) = n.args.split(Regex("\\s+")).let { Triple(it[0], it[1], it[2]) }
+        val (app, who, what) = GraphText.sendParts(n.args)
+        val channel = when {
+            app.contains("whatsapp") -> "whatsapp"
+            Regex("^(?:sms|text|messages?|normal sms)$").matches(app) -> "sms"
+            else -> app
+        }
         val name = results[who] ?: throw Problem("I don't know who to send it to.")
-        val phone = phones[who] ?: throw Problem("No number for $name.")
         var text = results[what]?.takeIf { it.isNotBlank() } ?: throw Problem("The message came out empty.")
-        if (prefs.confirmSend) text = service.askConfirmText("Send to $name on ${if (channel == "whatsapp") "WhatsApp" else "SMS"}:", text)
-            ?: return "Not sent."
+        if (prefs.confirmSend) text = service.askConfirmText("Send to $name on $app:", text) ?: return "Not sent."
+        if (channel != "whatsapp" && channel != "sms") {
+            // Any other app (Telegram, Instagram, Gmail, Slack...): the agent works that app's screen.
+            return AgentLoop(context, prefs, stopped, log).run(service,
+                "In $app, send this message to $name exactly as written, then stop: $text", arrayListOf()) ?: "I couldn't send it in $app."
+        }
+        val phone = phones[who] ?: throw Problem("I couldn't find a number for \"$name\" in your contacts.")
         service.setStatus("Sending to $name...")
         if (channel == "whatsapp") {
             val number = Contacts.whatsAppNumber(context, name) ?: Contacts.waNumber(phone)

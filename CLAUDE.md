@@ -89,6 +89,11 @@ accessibility), not screenshots or video.
   prompt = contact+app names) or Gemini (input_audio via OpenAI-compatible chat). Final = hedged (2nd after 1.8 s);
   partials every 1.6 s of talking on a fast STT with budget (feed getting-ready). 3 failures -> phone recogniser.
   Voice picker in settings (Prefs.voiceName, Speaker.voices()).
+  Not hearing videos (Harshad: a video's dialogue was taken as commands and stopped the video): Ears records with
+  VOICE_COMMUNICATION + AcousticEchoCanceler + NoiseSuppressor (removes the phone's own playback, device-dependent);
+  while AudioManager.isMusicActive the VAD needs 5x the room level (not 3x), early start and getting ready are off,
+  and Overlay.heard() asks EarsText.directed(): "Vajra ..." -> yes; <10 dB above the room -> ignored (far away);
+  known command <=8 words -> yes; >40 words -> ignored; else a spare AI judges COMMAND/OTHER (DIRECTED_PROMPT).
   Voice (`VoiceIn.kt`, `Hearing.kt`, pure `SpeechPick.kt` tested in NluCorpus.speechChecks): the recogniser uses
   the mic itself. Handing it Vajra's own recording (EXTRA_AUDIO_SOURCE) is OFF (VoiceIn.supported=false): on
   Harshad's S24 Ultra and the emulator the recogniser ignored it and heard silence, so vajra-49 heard nothing. Online recogniser (no PREFER_OFFLINE),
@@ -157,8 +162,9 @@ accessibility), not screenshots or video.
   Conductor.spare(): a different AI with 3 calls of headroom; getting ready max 4 calls per sentence, 1 per 1.5 s.
   The "done" double-check runs only after getting stuck or 4+ turns. No more racing every AI on every call.
 - Splitting chained commands (Graph.kt, pure GraphText.kt tested in graphChecks): when a command sends/shares something
-  and has more parts (Graph.worthIt), one fast AI call turns it into jobs (route/place/search links, contact, write,
-  show, send, agent). Jobs run in rounds (waves of the dependency graph): no-screen jobs in parallel (writes rotate
+  and has more parts (Graph.worthIt), one fast AI call turns it into jobs (route/place/search/link, info, contact, write,
+  show, send <any app>, do <task in any app or web page>). WhatsApp/SMS sends use intents; other apps' sends and
+  every `do` run the Vajra Agent on that app's screen. Jobs run in rounds (waves of the dependency graph): no-screen jobs in parallel (writes rotate
   across AIs), screen jobs one at a time (one screen). Time = longest chain (span), not the sum. Bad plan -> normal path.
 - Team mode (`team_mode`, default on) uses every connected AI ticked in the Team card; off = main AI only.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.

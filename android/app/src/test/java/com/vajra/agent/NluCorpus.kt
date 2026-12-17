@@ -709,6 +709,16 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         bad("A = write hi {B}\nB = write hi {A}", "a loop")
         bad("A = route here -> Goa\nB = write hi\nC = send whatsapp A B", "sending to a route, not a person")
         bad("A = delete everything\nB = write hi", "unknown job")
+        // Any app, web page or link.
+        val any = GraphText.parse("A = do In Canva, make an Instagram post saying Diwali sale 20% off\nB = contact Rahul\nC = write Tell Rahul the Diwali post is ready\nD = send google messages B C")
+        if (any == null) out.add("[graph] any-app plan refused")
+        else {
+            if (GraphText.sendParts(any.last().args) != Triple("google messages", "B", "C")) out.add("[graph] send parts")
+            if (GraphText.waves(any)!!.first().map { it.id } != listOf("A", "B", "C")) out.add("[graph] any-app waves")
+        }
+        if (GraphText.parse("A = link https://www.amazon.in/s?k=trimmer\nB = show A") == null) out.add("[graph] link + show refused")
+        bad("A = link upi://pay?am=500\nB = show A", "unsafe link")
+        if (GraphText.parse("A = agent open Swiggy and find biryani\nB = info what time does Swiggy close")?.first()?.op != "do") out.add("[graph] agent = do")
         return out
     }
 
@@ -733,6 +743,17 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val h = EarsText.hint(listOf("Prajwal Bakshi", "WhatsApp", "x"))
         if (!h.contains("Prajwal Bakshi") || h.contains(" x,")) out.add("[ears] hint")
         if (EarsText.clean(" Thank you. ", h) != "") out.add("[ears] Whisper's 'thank you' on silence")
+        // Said TO Vajra, or the video's dialogue?
+        fun dir(t: String, media: Boolean, wake: Boolean, known: Boolean, snr: Double, want: EarsText.Verdict) {
+            val v = EarsText.directed(t, media, wake, known, snr); if (v != want) out.add("[ears] directed \"$t\" -> $v")
+        }
+        dir("open whatsapp", false, false, true, 30.0, EarsText.Verdict.ACCEPT)
+        dir("I told you we should never have come here", false, false, false, 30.0, EarsText.Verdict.ACCEPT)
+        dir("I told you we should never have come here", true, false, false, 6.0, EarsText.Verdict.IGNORE)
+        dir("pause", true, false, true, 20.0, EarsText.Verdict.ACCEPT)
+        dir("stop", true, false, true, 5.0, EarsText.Verdict.IGNORE)
+        dir("vajra stop", true, true, true, 5.0, EarsText.Verdict.ACCEPT)
+        dir("find the best route to dapoli and send it to madhura", true, false, false, 22.0, EarsText.Verdict.ASK_AI)
         if (EarsText.clean("Text on WhatsApp to Prajwal Bakshi that it went excellent.", h) != "Text on WhatsApp to Prajwal Bakshi that it went excellent") out.add("[ears] clean")
         return out
     }

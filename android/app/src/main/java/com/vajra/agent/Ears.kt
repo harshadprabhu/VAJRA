@@ -19,7 +19,7 @@ class Ears(
     private val service: VajraService,
     private val onStart: () -> Unit,
     private val onPartial: (String) -> Unit,
-    private val onFinal: (text: String, msAfterYouStopped: Long, who: String) -> Unit,
+    private val onFinal: (text: String, msAfterYouStopped: Long, who: String, snrDb: Double) -> Unit,
     private val onFail: (String) -> Unit,
 ) {
     @Volatile var running = false
@@ -42,10 +42,17 @@ class Ears(
             val rate = VoiceIn.RATE
             val rec = try {
                 val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO,
+                // The "call" microphone: the phone's echo canceller removes what its own speaker is playing
+                // (a video's dialogue), and noise suppression lowers the room. Same idea as on a phone call.
+                AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate * 2)).takeIf { it.state == AudioRecord.STATE_INITIALIZED }
             } catch (_: Exception) { null }
             if (rec == null) { running = false; onFail("Couldn't open the microphone"); return@Thread }
+            try {
+                if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.enabled = true
+                if (android.media.audiofx.NoiseSuppressor.isAvailable()) android.media.audiofx.NoiseSuppressor.create(rec.audioSessionId)?.enabled = true
+            } catch (_: Exception) {}
+            val audio = service.getSystemService(android.media.AudioManager::class.java)
             val frame = ByteArray(EarsText.FRAME * 2)
             val preroll = ArrayDeque<ByteArray>()
             var vad = EarsText.Vad()
@@ -60,6 +67,7 @@ class Ears(
                     if (n < frame.size) break
                     if (paused) { wasPaused = true; continue }
                     if (wasPaused) { wasPaused = false; vad = EarsText.Vad(); speech = null; preroll.clear() }
+                    if (speech == null) vad.strict = audio?.isMusicActive == true
                     val event = vad.feed(VoiceIn.rms(frame))
                     val copy = frame.copyOf()
                     val s = speech
@@ -76,7 +84,7 @@ class Ears(
                     val tooLong = s.size() >= rate * 2 * 20
                     if (event == EarsText.Event.END || tooLong) {
                         val pcm = s.toByteArray(); speech = null
-                        finish(pcm, utterance)
+                        finish(pcm, utterance, EarsText.snrDb(vad.peak, vad.floor))
                         if (tooLong) vad = EarsText.Vad()
                     } else if (!vad.speaking) {
                         speech = null // a cough or click, not speech
@@ -119,7 +127,7 @@ class Ears(
      * You've stopped: the whole recording to the best AI; if it hasn't answered in 1.8 s, the next one is
      * asked too and the first answer wins (a hedged request, as in the Conductor).
      */
-    private fun finish(pcm: ByteArray, id: Int) {
+    private fun finish(pcm: ByteArray, id: Int, snr: Double) {
         val stoppedAt = System.currentTimeMillis()
         val prefs = Prefs(service)
         val now = System.currentTimeMillis()
@@ -150,7 +158,7 @@ class Ears(
             val r = won.get()
             cancels.forEach { (p, c) -> if (r?.second != p) c.cancel() }
             if (r == null) onFail(errors.entries.joinToString("; ") { "${Providers.info(it.key).name}: ${it.value.take(60)}" }.ifBlank { "no answer" })
-            else onFinal(r.first, System.currentTimeMillis() - stoppedAt, Providers.info(r.second).name)
+            else onFinal(r.first, System.currentTimeMillis() - stoppedAt, Providers.info(r.second).name, snr)
         }
     }
 }

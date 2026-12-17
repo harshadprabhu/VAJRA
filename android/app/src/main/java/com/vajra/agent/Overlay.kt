@@ -518,12 +518,12 @@ class Overlay(private val service: VajraService) {
                 bubble?.postDelayed(earlyRun, 150)
                 getReady(p)
             } },
-            onFinal = { text, ms, who -> bubble?.post {
+            onFinal = { text, ms, who, snr -> bubble?.post {
                 paintBubble(); bubble?.removeCallbacks(earlyRun)
                 earsFailures = 0
                 if (text.isBlank()) return@post
-                LogBus.log("Speech ($who): \"$text\" ready $ms ms after you stopped")
-                finishHeard(text)
+                LogBus.log("Speech ($who): \"$text\" ready $ms ms after you stopped, %.0f dB above the room".format(snr))
+                finishHeard(text, snr)
             } },
             onFail = { why -> bubble?.post {
                 paintBubble()
@@ -539,17 +539,17 @@ class Overlay(private val service: VajraService) {
     }
 
     /** The whole sentence is in: run it (or only the part not already started early). */
-    private fun finishHeard(said: String) {
+    private fun finishHeard(said: String, snrDb: Double = 99.0) {
         val early = startedEarly
         startedEarly = null; lastPartial = ""
         if (said.isEmpty()) return
         val full = Lang.normalise(said)
         val rest = early?.let { e -> Regex("^${Regex.escape(e)}\\s+(?:and then|and|then)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(full)?.groupValues?.get(1) }
         when {
-            early == null -> heard(said)
+            early == null -> heard(said, snrDb)
             full.equals(early, true) -> {}
-            rest != null -> heard(rest)
-            else -> heard(said)
+            rest != null -> heard(rest, snrDb)
+            else -> heard(said, snrDb)
         }
     }
 
@@ -703,7 +703,7 @@ class Overlay(private val service: VajraService) {
      */
     private val earlyRun = Runnable {
         val p = Lang.normalise(lastPartial)
-        if (p.isBlank() || startedEarly != null || mode == Mode.CONFIRM || Sessions.active != null) return@Runnable
+        if (p.isBlank() || startedEarly != null || mode == Mode.CONFIRM || Sessions.active != null || mediaPlaying()) return@Runnable
         if (Prefs(service).wakeWord || Agent.get(service).running) return@Runnable
         if (Intents.clauses(p).size > 1 || Regex("\\b(?:and|then|to|with|on|in|for|the|a|my)$", RegexOption.IGNORE_CASE).containsMatchIn(p)) return@Runnable
         val intent = Intents.parse(p)
@@ -732,7 +732,7 @@ class Overlay(private val service: VajraService) {
      * is typed or sent until the whole sentence is in.
      */
     private fun getReady(partial: String) {
-        if (mode == Mode.CONFIRM || Sessions.active != null || startedEarly != null) return
+        if (mode == Mode.CONFIRM || Sessions.active != null || startedEarly != null || mediaPlaying()) return
         val agent = Agent.get(service)
         if (agent.running) return
         var heardNow = Lang.normalise(partial)
@@ -844,11 +844,47 @@ class Overlay(private val service: VajraService) {
         } else scheduleRestart(400)
     }
 
-    /** Something was said while listening. */
-    private fun heard(raw: String) {
+    private fun mediaPlaying(): Boolean = try {
+        service.getSystemService(android.media.AudioManager::class.java)?.isMusicActive == true
+    } catch (_: Exception) { false }
+
+    /**
+     * Something was said near the phone. Was it said TO Vajra? While a video or music plays, its dialogue
+     * reaches the mic too, so: "Vajra ..." always counts; a known command spoken close to the phone counts;
+     * far-away or long speech is ignored; anything else a quick AI judges (command, or dialogue?).
+     */
+    private fun heard(raw: String, snrDb: Double = 99.0) {
+        if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 700) return
+        val media = mediaPlaying()
+        if (!media) { heardDirected(raw); return }
+        val t = raw.trim()
+        val wake = Regex("^(?:hey |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)
+        val n = Lang.normalise(t)
+        val known = mode == Mode.CONFIRM ||
+            Regex("^(?:stop|pause|play|resume|cancel|next|previous|mute|volume)\\b", RegexOption.IGNORE_CASE).containsMatchIn(n) ||
+            Router.plan(n, Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())).let { p -> p.isNotEmpty() && p.none { it.startsWith("model") } }
+        when (EarsText.directed(t, media, wake, known, snrDb)) {
+            EarsText.Verdict.ACCEPT -> heardDirected(raw)
+            EarsText.Verdict.IGNORE -> LogBus.log("Ignored (sounded like the video, not you): ${t.take(60)}")
+            EarsText.Verdict.ASK_AI -> {
+                val prefs = Prefs(service)
+                val judge = Conductor(service, prefs).spare(service.currentPackage())
+                if (judge == null) { LogBus.log("Ignored while media plays (say \"Vajra\" first): ${t.take(60)}"); return }
+                Thread {
+                    val ok = try {
+                        LlmClient(prefs).chat(EarsText.DIRECTED_PROMPT, t, provider = judge, maxTokens = 4, fast = true).uppercase().contains("COMMAND")
+                    } catch (_: Exception) { false }
+                    bubble?.post {
+                        if (ok) heardDirected(raw) else LogBus.log("Ignored (${Providers.info(judge).name}: not said to Vajra): ${t.take(60)}")
+                    }
+                }.start()
+            }
+        }
+    }
+
+    private fun heardDirected(raw: String) {
         val agent = Agent.get(service)
         val lower = raw.lowercase().trim()
-        if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 700) return
         // Hands-free answers to "Allow this?" / "Send?"
         if (mode == Mode.CONFIRM) {
             when {
