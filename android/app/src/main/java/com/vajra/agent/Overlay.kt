@@ -245,17 +245,24 @@ class Overlay(private val service: VajraService) {
 
     // ---------------- the note beside the bubble ----------------
 
-    private fun pill(): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.argb(235, 22, 26, 31))
-        cornerRadius = px(18).toFloat()
-    }
+    /** Dark frosted glass: readable over any app, with the same lit edge as the app screen. */
+    private fun pill(): android.graphics.drawable.Drawable = android.graphics.drawable.LayerDrawable(arrayOf(
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(228, 24, 32, 42), Color.argb(238, 12, 16, 22)))
+            .apply { cornerRadius = px(20).toFloat() },
+        GlassDrawable(px(20).toFloat(), service.resources.displayMetrics.density, fillTop = 0.06f, fillBottom = 0.0f),
+    ))
 
     private fun roundButton(label: String, color: Int, onClick: () -> Unit) = TextView(service).apply {
         text = label
         textSize = 16f
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        background = android.graphics.drawable.LayerDrawable(arrayOf(
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) },
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(90, 255, 255, 255), Color.TRANSPARENT))
+                .apply { shape = GradientDrawable.OVAL; setStroke(px(1), Color.argb(70, 255, 255, 255)) },
+        ))
+        elevation = px(4).toFloat()
         setOnClickListener { onClick() }
     }
 

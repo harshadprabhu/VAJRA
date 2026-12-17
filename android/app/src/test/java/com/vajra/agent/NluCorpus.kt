@@ -581,11 +581,30 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** The home screen's Recent list, read from the log. */
+    fun recentChecks(): List<String> {
+        val out = ArrayList<String>()
+        val log = listOf(
+            "Command: open youtube", "Step 1 [instant]: open youtube -> opened YouTube", "Result: Opened YouTube.  (420 ms)",
+            "Command: message andy hi   (heard: message andy hi)", "Result: Couldn't find Andy in your contacts.  (1300 ms)",
+            "Command: summarise the whole chat",
+        )
+        val r = RecentText.parse(log)
+        if (r.size != 3) out.add("[recent] size ${r.size}")
+        else {
+            if (r[0] != RecentText.Entry("summarise the whole chat", "", null, null)) out.add("[recent] running: ${r[0]}")
+            if (r[1] != RecentText.Entry("message andy hi", "Couldn't find Andy in your contacts.", 1300, false)) out.add("[recent] failed: ${r[1]}")
+            if (r[2] != RecentText.Entry("open youtube", "Opened YouTube.", 420, true)) out.add("[recent] ok: ${r[2]}")
+        }
+        if (RecentText.time(1300) != "1.3 s" || RecentText.time(420) != "420 ms") out.add("[recent] time format")
+        return out
+    }
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

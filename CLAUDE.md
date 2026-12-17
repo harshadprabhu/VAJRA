@@ -35,7 +35,7 @@ accessibility), not screenshots or video.
   red flash error; short notes appear BESIDE the bubble only for answers/problems/questions with ✓/✕.
   Tap = listen/mute or stop while working, double-tap = type, long-press = settings. Harshad
   rejected the old bottom panel: don't bring it back),
-  `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (setup only: prongs, AI, swarm,
+  `Agent` (singleton loop), `LogBus` (shared log), `LlmClient`, `MainActivity` (home + setup: orb, steps, recent, AI, swarm,
   settings, log; no command box or Speak/Run/Stop: Harshad removed them, the bubble does all of that).
   Brand assets in `docs/brand/`; icons in `res/mipmap-*`.
   `Skills.kt`: Google Lens (screenshot → share to Google app), WhatsApp/SMS messaging (contacts lookup,
@@ -67,10 +67,13 @@ accessibility), not screenshots or video.
   and the others are cancelled. Long reading ("summarise the whole chat/page", "read the whole article and
   tell me X") scrolls through up to 15 screens (chats scroll up), splits the text, each AI notes its share
   in parallel, one merges. Voice toggle "turn on/off swarm mode". The screen is still driven one step at a time.
-  Look (`Ui.kt`): gunmetal #171C21 / cards #20272E / seams #313A43 / silver #E2E8EE / ash #8C99A6 / one
-  lightning blue #4FB3E8 (from the logo); Rajdhani (res/font, OFL in docs/licenses) for titles and buttons;
-  `ProngBar` = the vajra's three prongs lit for Hands (accessibility) / Voice (mic) / Brain (an AI), tap to fix.
-  Keep new settings inside the existing cards; no other accents.
+  Look (`Ui.kt`, Harshad asked for premium glass, Freefall-inspired): deep night #0A0E13 with a slow blue/indigo
+  `Aurora` behind frosted `GlassDrawable` cards (white 8%→3% fill, top-lit hairline, shine on top edge); one accent:
+  logo blue as a gradient (#7DD3FC→#4FB3E8→#3B82F6); glowing pill `primary` buttons with press spring + haptic,
+  `glassButton`, iOS-style `Toggle`, `Segmented`, status `pill`s; Rajdhani only for the VAJRA wordmark.
+  Home = `Orb` (the real bubble, glowing) + guided setup steps (accessibility, mic, AI) → "Ready" chips;
+  Recent list with ✓/✕ (`RecentText`, tested); AI rows with Connected/In use pills; swarm chips; Thinking
+  (segmented mode + on-phone model); Behaviour toggles; debug log folded away. Bubble notes use the same glass.
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
   failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).

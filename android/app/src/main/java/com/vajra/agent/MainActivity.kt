@@ -2,39 +2,45 @@ package com.vajra.agent
 
 import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
-import android.graphics.Color
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-/** Settings, command box, voice button and a log of what Vajra did. */
+/**
+ * Vajra's home and settings. Commands live on the floating bubble; this screen shows whether Vajra is
+ * ready (and walks you through what isn't), what it did recently, and lets you pick its AI.
+ */
 class MainActivity : Activity() {
 
     private lateinit var prefs: Prefs
     private lateinit var agent: Agent
-    private lateinit var serviceStatus: TextView
-    private lateinit var logView: TextView
-    private lateinit var modelStatus: TextView
     private lateinit var ui: Ui
-    private lateinit var prongBar: ProngBar
     private lateinit var scroller: ScrollView
-    private lateinit var aiSection: View
+    private lateinit var orb: Orb
+    private lateinit var heroTitle: TextView
+    private lateinit var heroSub: TextView
+    private lateinit var heroBody: LinearLayout
+    private lateinit var statusPill: FrameLayout
+    private lateinit var recentList: LinearLayout
+    private lateinit var aiCard: LinearLayout
+    private lateinit var aiRows: LinearLayout
+    private lateinit var aiDetails: LinearLayout
+    private lateinit var swarmChips: FlowLayout
     private lateinit var swarmCount: TextView
-    private var swarmChecks: List<CheckBox> = emptyList()
-    private var redrawAi: () -> Unit = {}
-    /** The provider whose key page we opened; its key is picked up from the clipboard on return. */
+    private lateinit var modelRow: FrameLayout
+    private lateinit var logView: TextView
     private var waitingForKey: String? = null
     private val logLines = ArrayDeque<String>()
 
@@ -43,7 +49,8 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         agent = Agent.get(this)
         setContentView(buildUi())
-        LogBus.all().forEach { addLog(it) }
+        LogBus.all().takeLast(200).forEach { logLines.addLast(it) }
+        logView.text = logLines.joinToString("\n")
         LogBus.listen(logListener)
         val needed = mutableListOf(
             Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS,
@@ -66,282 +73,318 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
-        refreshModelStatus()
-        refreshSwarm()
+        refreshAll()
     }
 
-    private fun buildUi(): ScrollView {
+    private fun refreshAll() {
+        refreshHero(); refreshRecent(); refreshAi(); refreshSwarm(); refreshModel()
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private fun buildUi(): View {
         ui = Ui(this)
-        window.statusBarColor = Ui.BG
-        window.navigationBarColor = Ui.BG
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.px(18), ui.px(22), ui.px(18), ui.px(40))
+        // Edge to edge: the aurora runs under the status and navigation bars.
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val padH = ui.px(18)
+        col.setPadding(padH, ui.px(16), padH, ui.px(36))
+        col.setOnApplyWindowInsetsListener { v, insets ->
+            @Suppress("DEPRECATION")
+            v.setPadding(padH, insets.systemWindowInsetTop + ui.px(14), padH, insets.systemWindowInsetBottom + ui.px(36))
+            insets
         }
 
-        // --- Masthead: wordmark + the three prongs (what's ready) ---
-        val mast = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-        mast.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(this@MainActivity).apply {
-                text = "VAJRA"; typeface = ui.displayFace; textSize = 40f; letterSpacing = 0.22f; setTextColor(Ui.SILVER)
-            })
-            addView(ui.body("Your phone, by voice.", Ui.ASH, 14f))
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        col.addView(mast)
-        prongBar = ProngBar(this, ui).apply {
-            onTap = { i ->
-                when (i) {
-                    0 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    1 -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
-                    else -> scroller.post { scroller.smoothScrollTo(0, aiSection.top) }
-                }
-            }
-        }
-        col.addView(prongBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.px(18) })
-        serviceStatus = ui.note("")
-        col.addView(serviceStatus)
+        // Header: wordmark + one status pill.
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(ui.text("VAJRA", 30f, Ui.TEXT, ui.brand).apply { letterSpacing = 0.14f },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statusPill = FrameLayout(this)
+        header.addView(statusPill)
+        col.addView(header)
 
-        // Everything else happens on the floating bubble; this screen is only setup.
-        col.addView(ui.note("Use the floating bubble: tap = listen · double-tap = type · tap while working = stop · hold = settings").apply {
-            setPadding(0, ui.px(4), 0, 0)
+        // Hero: the bubble itself, what state Vajra is in, and setup steps if any.
+        val hero = ui.card(20, 8).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        orb = Orb(this, ui)
+        hero.addView(orb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        heroTitle = ui.text("", 24f, Ui.TEXT, ui.medium).apply { gravity = Gravity.CENTER }
+        heroSub = ui.text("", 14f, Ui.SUB).apply { gravity = Gravity.CENTER; setPadding(ui.px(8), ui.px(4), ui.px(8), 0) }
+        hero.addView(heroTitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        hero.addView(heroSub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        heroBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ui.px(14), 0, ui.px(12)) }
+        hero.addView(heroBody, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.px(16) })
+
+        // Recent
+        col.addView(ui.section("Recent"))
+        val recent = ui.card(18, 6)
+        recentList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        recent.addView(recentList)
+        col.addView(recent)
+
+        // Your AI
+        col.addView(ui.section("Your AI"))
+        aiCard = ui.card(18, 8)
+        aiRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        aiDetails = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        aiCard.addView(aiRows)
+        aiCard.addView(aiDetails)
+        aiCard.addView(ui.sub("Only your command and the screen's text are sent. Keys and sign-ins stay on this phone.").apply {
+            setPadding(0, ui.px(6), 0, ui.px(10))
         })
+        col.addView(aiCard)
 
-        // --- Your AI ---
-        aiSection = ui.title("Your AI")
-        col.addView(aiSection)
-        val ai = ui.card()
-        ai.addView(ui.note("Thinks for Vajra when the phone can't do a job alone. Only your command and the screen's text are sent, plus screenshots if you allow it. Keys and sign-ins stay on this phone."))
-        val providers = RadioGroup(this)
-        Providers.ALL.forEachIndexed { i, p ->
-            val rb = ui.radio(2000 + i, providerLine(p))
-            providers.addView(rb)
-            if (prefs.provider == p) providers.check(rb.id)
-        }
-        ai.addView(providers)
-        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ui.px(4), 0, 0) }
-        ai.addView(details)
-
-        fun showDetails(p: String) {
-            details.removeAllViews()
-            when (p) {
-                Providers.FREE -> details.addView(ui.note(
-                    if (Providers.freeUrl.isEmpty()) "Vajra Free isn't switched on in this build yet. Pick another AI for now."
-                    else "Free, no sign-in: a Qwen model on Vajra's server, with a fair-use limit per phone. Text only. For harder jobs, pick your own AI."
-                ))
-                Providers.CHATGPT -> {
-                    val status = ui.body("", Ui.SILVER, 14f)
-                    fun refresh() {
-                        val signedIn = prefs.chatgptRefresh.isNotBlank() || prefs.chatgptAccess.isNotBlank()
-                        status.text = if (signedIn) "Signed in" + (prefs.chatgptEmail.takeIf { it.isNotBlank() }?.let { " as $it" } ?: "") +
-                            (prefs.modelFor(Providers.CHATGPT).takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
-                        else "Uses your ChatGPT Plus or Pro plan. No API key needed."
-                        status.setTextColor(if (signedIn) Ui.LIVE else Ui.ASH)
-                    }
-                    refresh()
-                    details.addView(status)
-                    details.addView(ui.space(10))
-                    details.addView(ui.row(
-                        ui.primary("Sign in") {
-                            toast("Opening ChatGPT sign-in…")
-                            ChatGptSignIn.start(applicationContext, prefs) { problem ->
-                                runOnUiThread {
-                                    refresh(); refreshStatus(); refreshProviderLines(providers)
-                                    toast(problem ?: "Signed in with ChatGPT")
-                                    addLog(problem?.let { "ChatGPT sign-in: $it" } ?: "Signed in with ChatGPT")
-                                }
-                            }
-                        },
-                        ui.ghost("Sign out") { prefs.chatgptSignOut(); refresh(); refreshStatus(); refreshProviderLines(providers); toast("Signed out") },
-                    ))
-                }
-                else -> {
-                    Providers.keyHelp(p).takeIf { it.isNotBlank() }?.let { details.addView(ui.note(it)) }
-                    Providers.keyUrl(p)?.let { url ->
-                        val name = Providers.label(p).substringBefore(" (")
-                        details.addView(ui.primary(if (p == Providers.GEMINI) "Get my free Gemini key" else "Get my $name key") {
-                            waitingForKey = p
-                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                        })
-                        details.addView(ui.space(10))
-                    }
-                    val url = if (p == Providers.CUSTOM) ui.field("Server address, ending in /v1", prefs.baseUrl) else null
-                    val key = ui.field("API key", prefs.keyFor(p), secret = true)
-                    val model = ui.field("Model", prefs.modelFor(p))
-                    url?.let { details.addView(it); details.addView(ui.space(8)) }
-                    details.addView(key); details.addView(ui.space(8))
-                    details.addView(model); details.addView(ui.space(10))
-                    details.addView(ui.primary("Save") {
-                        url?.let { prefs.baseUrl = it.text.toString() }
-                        prefs.setKeyFor(p, key.text.toString())
-                        prefs.setModelFor(p, model.text.toString())
-                        refreshStatus(); refreshProviderLines(providers)
-                        toast("Saved")
-                    })
-                }
-            }
-        }
-        showDetails(prefs.provider)
-        redrawAi = { showDetails(prefs.provider); refreshProviderLines(providers) }
-        providers.setOnCheckedChangeListener { _, checkedId ->
-            Providers.ALL.getOrNull(checkedId - 2000)?.let { prefs.provider = it; showDetails(it); refreshStatus() }
-        }
-        ai.addView(ui.space(6))
-        ai.addView(ui.switchRow("Send screenshots to the cloud AI", "Lets it see icons and pictures. Off: screenshots stay on the phone.", prefs.cloudScreenshots) { prefs.cloudScreenshots = it })
-        col.addView(ai)
-
-        // --- Swarm ---
-        col.addView(ui.title("Swarm"))
-        val swarm = ui.card()
-        swarmCount = ui.note("")
-        swarm.addView(ui.switchRow("Swarm mode",
-            "Several AIs work at once: they race to plan and the fastest starts doing it; long pages and chats are split between them and read in parallel. Say \"turn on swarm mode\".",
-            prefs.swarm) { prefs.swarm = it; refreshSwarm() })
-        val members = (Providers.ALL + Swarm.PHONE)
-        swarmChecks = members.map { m ->
-            ui.check(Swarm.label(m), m in prefs.swarmMembers) { on ->
-                prefs.swarmMembers = if (on) prefs.swarmMembers + m else prefs.swarmMembers - m
-                refreshSwarm()
-            }.also { it.tag = m; swarm.addView(it) }
-        }
+        // Swarm
+        col.addView(ui.section("Swarm"))
+        val swarm = ui.card(18, 8)
+        swarm.addView(ui.toggleRow("Swarm mode", "Your AIs race to plan; the fastest starts. Long pages are split between them.", prefs.swarm) {
+            prefs.swarm = it; refreshSwarm(); refreshHero()
+        })
+        swarmChips = FlowLayout(this, ui.px(8)).apply { setPadding(0, ui.px(4), 0, ui.px(4)) }
+        swarm.addView(swarmChips)
+        swarmCount = ui.sub("").apply { setPadding(0, ui.px(8), 0, ui.px(10)) }
         swarm.addView(swarmCount)
         col.addView(swarm)
 
-        // --- Behaviour ---
-        col.addView(ui.title("Behaviour"))
-        val behave = ui.card()
-        behave.addView(ui.switchRow("Floating bubble", "Shows Vajra over other apps.", prefs.bubble) {
+        // Thinking: where the work happens
+        col.addView(ui.section("Thinking"))
+        val think = ui.card(18, 14)
+        val modes = listOf(Prefs.MODE_LOCAL_FIRST, Prefs.MODE_LOCAL_ONLY, Prefs.MODE_SERVER_ONLY)
+        think.addView(Segmented(ui, listOf("Phone first", "Phone only", "AI only"), modes.indexOf(prefs.mode).coerceAtLeast(0)) { i ->
+            prefs.mode = modes[i]; refreshSwarm(); refreshHero()
+        })
+        think.addView(ui.sub("Phone first: the phone's own model tries, your AI helps when it's stuck.").apply { setPadding(ui.px(4), ui.px(10), 0, ui.px(4)) })
+        think.addView(ui.divider())
+        modelRow = FrameLayout(this)
+        think.addView(modelRow)
+        think.addView(ui.toggleRow("Let the phone's model see the screen", "Screenshots never leave the phone.", prefs.vision) { prefs.vision = it })
+        think.addView(ui.toggleRow("Send screenshots to your AI", "Lets it see icons and pictures. Off by default.", prefs.cloudScreenshots) { prefs.cloudScreenshots = it })
+        col.addView(think)
+
+        // Behaviour
+        col.addView(ui.section("Behaviour"))
+        val behave = ui.card(18, 6)
+        behave.addView(ui.toggleRow("Floating bubble", "Shows Vajra over other apps.", prefs.bubble) {
             prefs.bubble = it; VajraService.instance?.setBubbleVisible(it)
         })
-        behave.addView(ui.switchRow("Read answers out loud", "Time, maths and summaries. Never \"done\".", prefs.speak) { prefs.speak = it })
-        behave.addView(ui.switchRow("Ask before sending a message", null, prefs.confirmSend) { prefs.confirmSend = it })
-        behave.addView(ui.switchRow("Wake word", "Only act when you start with \"Vajra\".", prefs.wakeWord) { prefs.wakeWord = it })
+        behave.addView(ui.toggleRow("Read answers out loud", "Time, maths and summaries. Never \"done\".", prefs.speak) { prefs.speak = it })
+        behave.addView(ui.toggleRow("Ask before sending a message", null, prefs.confirmSend) { prefs.confirmSend = it })
+        behave.addView(ui.toggleRow("Wake word", "Only act when you start with \"Vajra\".", prefs.wakeWord) { prefs.wakeWord = it })
         col.addView(behave)
 
-        // --- On-phone model ---
-        col.addView(ui.title("On-phone model"))
-        val local = ui.card()
-        modelStatus = ui.body("", Ui.SILVER, 14f)
-        local.addView(modelStatus)
-        local.addView(ui.space(12))
-        local.addView(ui.row(
-            ui.ghost("Download 2.6 GB") { downloadModel() },
-            ui.ghost("Delete", Ui.EMBER) {
-                if (agent.running) toast("Stop the current command first") else {
-                    LocalModel.delete(this); refreshModelStatus(); refreshStatus(); toast("Deleted")
-                }
-            },
-        ))
-        local.addView(ui.space(6))
-        local.addView(ui.switchRow("Let it see the screen", "Screenshots stay on the phone.", prefs.vision) { prefs.vision = it })
-        val modes = RadioGroup(this)
-        val choices = listOf(
-            Prefs.MODE_LOCAL_FIRST to "Phone first, your AI if stuck",
-            Prefs.MODE_LOCAL_ONLY to "Phone only (offline)",
-            Prefs.MODE_SERVER_ONLY to "Your AI only",
-        )
-        choices.forEachIndexed { i, (value, label) ->
-            val rb = ui.radio(1000 + i, label)
-            modes.addView(rb)
-            if (prefs.mode == value) modes.check(rb.id)
-        }
-        modes.setOnCheckedChangeListener { _, checkedId ->
-            choices.getOrNull(checkedId - 1000)?.let { prefs.mode = it.first; refreshSwarm() }
-        }
-        local.addView(modes)
-        col.addView(local)
-
-        // --- Activity ---
-        col.addView(ui.title("Activity"))
+        // Debug log (folded away)
+        col.addView(ui.section("Help us improve"))
+        val debug = ui.card(18, 6)
+        val logBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val showLog = ui.text("Show", 14f, Ui.BLUE, ui.medium)
+        debug.addView(ui.listRow("≡", "Debug log", "Commands, steps and what Vajra saw. No screenshots.", showLog, Ui.SUB).apply {
+            isClickable = true
+            setOnClickListener {
+                val open = logBox.visibility != View.VISIBLE
+                logBox.visibility = if (open) View.VISIBLE else View.GONE
+                showLog.text = if (open) "Hide" else "Show"
+            }
+        })
         logView = TextView(this).apply {
-            textSize = 12f
+            textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(Ui.SUB); setLineSpacing(0f, 1.25f)
             setTextIsSelectable(true)
-            typeface = Typeface.MONOSPACE
-            setTextColor(Ui.ASH)
-            setLineSpacing(0f, 1.2f)
-            background = ui.rounded(Color.parseColor("#12161A"), 14, Ui.SEAM)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ui.pxf(16f); setColor(Color.argb(110, 0, 0, 0)) }
             setPadding(ui.px(14), ui.px(12), ui.px(14), ui.px(12))
-            hint = "Nothing yet. Commands and steps appear here."
-            setHintTextColor(Ui.ASH)
+            maxLines = 40
+            hint = "Nothing yet."; setHintTextColor(Ui.FAINT)
         }
-        col.addView(logView)
-        col.addView(ui.space(10))
-        col.addView(ui.row(
-            ui.ghost("Clear") { LogBus.clear(); logLines.clear(); logView.text = "" },
-            ui.ghost("Share debug log") {
-                // Text only: commands, steps and the on-screen buttons Vajra saw (no screenshots).
+        logBox.addView(logView)
+        logBox.addView(ui.space(10))
+        logBox.addView(ui.row(
+            ui.glassButton("Clear") { LogBus.clear(); logLines.clear(); logView.text = ""; refreshRecent() },
+            ui.glassButton("Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_SUBJECT, "Vajra debug log")
                     .putExtra(Intent.EXTRA_TEXT, LogBus.all().joinToString("\n").takeLast(60000))
                 startActivity(Intent.createChooser(send, "Share debug log"))
             },
         ))
+        logBox.addView(ui.space(10))
+        debug.addView(logBox)
+        col.addView(debug)
+
+        col.addView(ui.text("Open source · your keys stay on this phone", 12f, Ui.FAINT).apply {
+            gravity = Gravity.CENTER; setPadding(0, ui.px(24), 0, 0)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         scroller = ScrollView(this).apply {
-            setBackgroundColor(Ui.BG)
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        refreshSwarm()
-        return scroller
+        return FrameLayout(this).apply {
+            setBackgroundColor(Ui.NIGHT)
+            addView(Aurora(this@MainActivity), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(scroller, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
     }
 
-    /** "Claude" on the first line, what it needs and whether it's ready on the second. */
-    private fun providerLine(p: String): CharSequence {
-        val full = Providers.label(p)
-        val name = full.substringBefore(" (")
-        val detail = full.substringAfter(" (", "").removeSuffix(")")
-        val ready = prefs.readyFor(p)
-        val second = listOf(detail, if (ready) "ready" else null).filter { !it.isNullOrBlank() }.joinToString(" · ")
-        val sb = android.text.SpannableStringBuilder(name)
-        if (second.isNotBlank()) {
-            val start = sb.length
-            sb.append("\n").append(second)
-            sb.setSpan(android.text.style.ForegroundColorSpan(if (ready) Ui.LIVE else Ui.ASH), start, sb.length, 0)
-            sb.setSpan(android.text.style.RelativeSizeSpan(0.85f), start, sb.length, 0)
+    // ------------------------------------------------------------------ hero + guided setup
+
+    private fun hands() = VajraService.instance != null
+    private fun voice() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    private fun brain() = LocalModel.isDownloaded(this) || prefs.isConfigured
+    private fun aiName() = if (Swarm.active(this, prefs)) "Swarm · ${Swarm.members(this, prefs).size} AIs"
+        else if (prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) Providers.label(prefs.provider).substringBefore(" (")
+        else "On-phone model"
+
+    private fun refreshHero() {
+        if (!::orb.isInitialized) return
+        val steps = listOf(hands(), voice(), brain())
+        val left = steps.count { !it }
+        orb.ready = left == 0
+        heroTitle.text = when (left) { 0 -> "Ready when you are"; 1 -> "One step left"; else -> "$left steps to set up" }
+        heroSub.text = if (left == 0) "Tap the bubble and speak. Double-tap it to type."
+            else "Vajra needs these to work for you."
+        statusPill.removeAllViews()
+        statusPill.addView(if (left == 0) ui.pill("Ready", Ui.GOOD) else ui.pill("Setup", Ui.BLUE))
+
+        heroBody.removeAllViews()
+        if (left == 0) {
+            val chips = FlowLayout(this, ui.px(8))
+            chips.addView(ui.pill("Can tap", Ui.GOOD)); chips.addView(ui.pill("Can hear", Ui.GOOD)); chips.addView(ui.pill(aiName(), Ui.BLUE))
+            heroBody.addView(FrameLayout(this).apply { addView(chips, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)) })
+            return
         }
-        return sb
+        fun step(done: Boolean, icon: String, title: String, sub: String, action: String, go: () -> Unit) {
+            heroBody.addView(ui.listRow(if (done) "✓" else icon, title, if (done) "Done" else sub,
+                if (done) null else ui.glassButton(action) { go() }.apply { minHeight = ui.px(40) },
+                if (done) Ui.GOOD else Ui.BLUE))
+        }
+        step(hands(), "1", "Let Vajra tap and type", "Turn Vajra on in Accessibility", "Turn on") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        step(voice(), "2", "Let Vajra hear you", "Allow the microphone", "Allow") {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
+        }
+        step(brain(), "3", "Give Vajra a brain", "Choose an AI below", "Choose") {
+            scroller.post { scroller.smoothScrollTo(0, (aiCard.parent as View).top + aiCard.top - ui.px(60)) }
+        }
     }
 
-    private fun refreshProviderLines(group: RadioGroup) {
-        Providers.ALL.forEachIndexed { i, p -> group.findViewById<RadioButton>(2000 + i)?.text = providerLine(p) }
-        refreshSwarm()
+    // ------------------------------------------------------------------ recent (like Freefall's list)
+
+    private fun refreshRecent() {
+        if (!::recentList.isInitialized) return
+        recentList.removeAllViews()
+        val entries = RecentText.parse(LogBus.all(), 5)
+        if (entries.isEmpty()) {
+            recentList.addView(ui.listRow("◌", "Nothing yet", "Try: \"open YouTube and play lofi\"", null, Ui.SUB))
+            return
+        }
+        entries.forEachIndexed { i, e ->
+            if (i > 0) recentList.addView(ui.divider())
+            val running = e.ok == null && agent.running && i == 0
+            val (icon, tint) = when {
+                running -> "…" to Ui.BLUE
+                e.ok == true -> "✓" to Ui.GOOD
+                e.ok == false -> "✕" to Ui.BAD
+                else -> "–" to Ui.SUB
+            }
+            val sub = when {
+                running -> "Working…"
+                e.result.isBlank() -> "Stopped"
+                else -> e.result.take(90) + (RecentText.time(e.ms).takeIf { it.isNotEmpty() }?.let { "  ·  $it" } ?: "")
+            }
+            recentList.addView(ui.listRow(icon, e.command.replaceFirstChar { it.uppercase() }, sub, null, tint))
+        }
     }
 
-    private fun refreshSwarm() {
-        if (!::swarmCount.isInitialized) return
-        swarmChecks.forEach { cb ->
-            val m = cb.tag as String
-            val ready = if (m == Swarm.PHONE) LocalModel.isDownloaded(this) else prefs.readyFor(m)
-            cb.alpha = if (ready) 1f else 0.45f
-            cb.text = Swarm.label(m) + if (ready) "" else if (m == Swarm.PHONE) "  · not downloaded" else "  · not set up"
+    // ------------------------------------------------------------------ AI choice
+
+    private val ICONS = mapOf(
+        Providers.FREE to "⚡", Providers.CHATGPT to "O", Providers.CLAUDE to "A",
+        Providers.GEMINI to "G", Providers.OPENROUTER to "R", Providers.CUSTOM to "⋯",
+    )
+
+    private fun refreshAi() {
+        if (!::aiRows.isInitialized) return
+        aiRows.removeAllViews()
+        Providers.ALL.forEachIndexed { i, p ->
+            if (i > 0) aiRows.addView(ui.divider())
+            val name = Providers.label(p).substringBefore(" (")
+            val detail = Providers.label(p).substringAfter(" (", "").removeSuffix(")")
+            val chosen = prefs.provider == p
+            val trailing: View = when {
+                chosen && prefs.readyFor(p) -> ui.pill("In use", Ui.BLUE)
+                chosen -> ui.pill("Set up below", Ui.BLUE)
+                prefs.readyFor(p) -> ui.pill("Connected", Ui.GOOD)
+                else -> ui.text("›", 22f, Ui.FAINT)
+            }
+            aiRows.addView(ui.listRow(ICONS[p] ?: "•", name, detail, trailing, if (chosen) Ui.BLUE else Ui.SUB).apply {
+                isClickable = true
+                background = if (chosen) android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = ui.pxf(16f); setColor(Ui.alpha(Ui.BLUE, 0.08f))
+                } else null
+                setPadding(ui.px(8), ui.px(10), ui.px(8), ui.px(10))
+                setOnClickListener {
+                    if (prefs.provider != p) { prefs.provider = p; it.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
+                    refreshAi(); refreshHero(); refreshSwarm()
+                }
+            })
         }
-        val n = Swarm.members(this, prefs).size
-        swarmCount.text = when {
-            n >= 2 -> "$n AIs ready to work together."
-            else -> "Needs at least two AIs set up (now $n). Add a key above, or download the on-phone model."
-        }
-        swarmCount.setTextColor(if (n >= 2) Ui.LIVE else Ui.ASH)
+        showDetails(prefs.provider)
     }
 
-    /** Lights the three prongs: can it tap, can it hear, can it think. */
-    private fun refreshStatus() {
-        if (!::prongBar.isInitialized) return
-        val hands = VajraService.instance != null
-        val voice = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val brain = LocalModel.isDownloaded(this) || prefs.isConfigured
-        prongBar.prongs = listOf(
-            ProngBar.Prong("Hands", hands, if (hands) "Ready" else "Turn on"),
-            ProngBar.Prong("Voice", voice, if (voice) "Ready" else "Allow mic"),
-            ProngBar.Prong("Brain", brain, if (brain) (if (Swarm.active(this, prefs)) "Swarm" else "Ready") else "Choose AI"),
-        )
-        serviceStatus.text = when {
-            !hands -> "Tap HANDS, then turn on Vajra in Accessibility so it can tap and type for you."
-            !voice -> "Tap VOICE to let Vajra hear you."
-            !brain -> "Tap BRAIN to choose an AI, or download the on-phone model."
-            else -> ""
+    private fun showDetails(p: String) {
+        aiDetails.removeAllViews()
+        aiDetails.setPadding(0, ui.px(8), 0, ui.px(4))
+        when (p) {
+            Providers.FREE -> aiDetails.addView(ui.sub(
+                if (Providers.freeUrl.isEmpty()) "Vajra Free isn't switched on in this build yet. Pick another AI for now."
+                else "Free, no sign-in: a Qwen model on Vajra's server, with a fair-use limit per phone. Text only."))
+            Providers.CHATGPT -> {
+                val signedIn = prefs.chatgptRefresh.isNotBlank() || prefs.chatgptAccess.isNotBlank()
+                aiDetails.addView(ui.sub(if (signedIn) "Signed in" + (prefs.chatgptEmail.takeIf { it.isNotBlank() }?.let { " as $it" } ?: "") +
+                    (prefs.modelFor(Providers.CHATGPT).takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+                    else "Uses your ChatGPT Plus or Pro plan. No API key needed.").apply { setTextColor(if (signedIn) Ui.GOOD else Ui.SUB) })
+                aiDetails.addView(ui.space(12))
+                aiDetails.addView(if (!signedIn) ui.primary("Sign in with ChatGPT") {
+                    toast("Opening ChatGPT sign-in…")
+                    ChatGptSignIn.start(applicationContext, prefs) { problem ->
+                        runOnUiThread {
+                            refreshAi(); refreshHero(); refreshSwarm()
+                            toast(problem ?: "Signed in with ChatGPT")
+                            addLog(problem?.let { "ChatGPT sign-in: $it" } ?: "Signed in with ChatGPT")
+                        }
+                    }
+                } else ui.glassButton("Sign out") { prefs.chatgptSignOut(); refreshAi(); refreshHero(); refreshSwarm(); toast("Signed out") })
+            }
+            else -> {
+                val name = Providers.label(p).substringBefore(" (")
+                Providers.keyHelp(p).takeIf { it.isNotBlank() }?.let { aiDetails.addView(ui.sub(it)); aiDetails.addView(ui.space(12)) }
+                Providers.keyUrl(p)?.let { url ->
+                    aiDetails.addView(ui.primary(if (p == Providers.GEMINI) "Get my free Gemini key" else "Get my $name key") {
+                        waitingForKey = p
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    })
+                    aiDetails.addView(ui.space(12))
+                }
+                val url = if (p == Providers.CUSTOM) ui.field("Server address, ending in /v1", prefs.baseUrl) else null
+                val key = ui.field("API key", prefs.keyFor(p), secret = true)
+                val model = ui.field("Model", prefs.modelFor(p))
+                url?.let { aiDetails.addView(it); aiDetails.addView(ui.space(8)) }
+                aiDetails.addView(key); aiDetails.addView(ui.space(8))
+                aiDetails.addView(model); aiDetails.addView(ui.space(12))
+                aiDetails.addView(ui.glassButton("Save") {
+                    url?.let { prefs.baseUrl = it.text.toString() }
+                    prefs.setKeyFor(p, key.text.toString())
+                    prefs.setModelFor(p, model.text.toString())
+                    refreshAi(); refreshHero(); refreshSwarm()
+                    toast("Saved")
+                })
+            }
         }
-        serviceStatus.visibility = if (serviceStatus.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     // The clipboard can only be read while Vajra has focus, so check when the window gets it back.
@@ -362,54 +405,99 @@ class MainActivity : Activity() {
         if (key == prefs.keyFor(p)) return
         prefs.setKeyFor(p, key)
         prefs.provider = p
-        redrawAi(); refreshStatus()
-        toast("${Providers.label(p).substringBefore(" (")} key added. You're ready.")
-        addLog("${Providers.label(p).substringBefore(" (")} key added from the clipboard")
+        refreshAll()
+        val name = Providers.label(p).substringBefore(" (")
+        toast("$name key added. You're ready.")
+        addLog("$name key added from the clipboard")
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        refreshStatus()
+    // ------------------------------------------------------------------ swarm
+
+    private fun refreshSwarm() {
+        if (!::swarmChips.isInitialized) return
+        swarmChips.removeAllViews()
+        for (m in Providers.ALL + Swarm.PHONE) {
+            val ready = if (m == Swarm.PHONE) LocalModel.isDownloaded(this) else prefs.readyFor(m)
+            val picked = m in prefs.swarmMembers
+            val label = if (m == Swarm.PHONE) "On-phone" else Providers.label(m).substringBefore(" (")
+            swarmChips.addView(ui.text(if (picked && ready) "✓  $label" else label, 13.5f,
+                when { !ready -> Ui.FAINT; picked -> Ui.TEXT; else -> Ui.SUB }, ui.medium).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = ui.pxf(100f)
+                    if (picked && ready) { setColor(Ui.alpha(Ui.BLUE, 0.22f)); setStroke(ui.px(1), Ui.alpha(Ui.BLUE, 0.6f)) }
+                    else { setColor(Ui.white(0.05f)); setStroke(ui.px(1), Ui.white(0.10f)) }
+                }
+                setPadding(ui.px(14), ui.px(8), ui.px(14), ui.px(8))
+                isClickable = true
+                setOnClickListener {
+                    if (!ready) { toast(if (m == Swarm.PHONE) "Download the on-phone model first" else "Set up $label in Your AI first"); return@setOnClickListener }
+                    prefs.swarmMembers = if (picked) prefs.swarmMembers - m else prefs.swarmMembers + m
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                    refreshSwarm(); refreshHero()
+                }
+            })
+        }
+        val n = Swarm.members(this, prefs).size
+        swarmCount.text = if (n >= 2) "$n AIs will work together." else "Needs two or more AIs set up (now $n)."
+        swarmCount.setTextColor(if (n >= 2 && prefs.swarm) Ui.GOOD else Ui.SUB)
     }
 
-    private fun refreshModelStatus() {
-        if (!::modelStatus.isInitialized) return
-        modelStatus.text = when {
-            LocalModel.downloading -> "Downloading..."
-            LocalModel.isDownloaded(this) ->
-                "Downloaded (Gemma 4 E2B). " + if (LocalModel.isLoaded)
-                    "Loaded on ${LocalModel.backendName}." + (if (LocalModel.hasVision) " Can see images." else " Text only.")
-                else "Loads when Vajra starts."
-            else -> "Not downloaded. Vajra uses your AI instead."
-        } + "\nSaved recipes: ${Recipes(this).count()}  ·  Training examples: ${Training.count(this)}"
+    // ------------------------------------------------------------------ on-phone model
+
+    private fun refreshModel(progress: String? = null) {
+        if (!::modelRow.isInitialized) return
+        modelRow.removeAllViews()
+        val downloaded = LocalModel.isDownloaded(this)
+        val status = progress ?: when {
+            LocalModel.downloading -> "Downloading…"
+            downloaded -> "Gemma 4 E2B · " + if (LocalModel.isLoaded) "running on ${LocalModel.backendName}" else "loads when Vajra starts"
+            else -> "Works offline. 2.6 GB, use Wi-Fi."
+        } + if (downloaded) "\n${Recipes(this).count()} saved routines · ${Training.count(this)} examples learned" else ""
+        val action = when {
+            LocalModel.downloading || progress != null -> null
+            downloaded -> ui.glassButton("Delete", Ui.BAD) {
+                if (agent.running) toast("Wait for the current task to finish") else {
+                    LocalModel.delete(this); refreshAll(); toast("Deleted")
+                }
+            }
+            else -> ui.glassButton("Download") { downloadModel() }
+        }
+        modelRow.addView(ui.listRow("◆", "On-phone model", status, action?.apply { minHeight = ui.px(40) }, if (downloaded) Ui.GOOD else Ui.BLUE))
     }
 
     private fun downloadModel() {
         if (LocalModel.isDownloaded(this)) { toast("Already downloaded"); return }
         if (LocalModel.downloading) { toast("Already downloading"); return }
         addLog("Downloading the on-device model... keep Vajra open.")
+        refreshModel("Starting download…")
         Thread {
             try {
                 LocalModel.download(this) { done, total ->
                     val pct = if (total > 0) done * 100 / total else 0
-                    runOnUiThread {
-                        modelStatus.text = "Downloading: ${done / 1_000_000} MB of ${total / 1_000_000} MB ($pct%)"
-                    }
+                    runOnUiThread { refreshModel("Downloading · $pct%  (${done / 1_000_000} of ${total / 1_000_000} MB)") }
                 }
-                runOnUiThread { addLog("Model downloaded."); refreshModelStatus(); refreshStatus(); refreshSwarm() }
+                runOnUiThread { addLog("Model downloaded."); refreshAll() }
             } catch (e: Exception) {
                 runOnUiThread {
                     addLog("Download stopped: ${e.message}. Tap Download again to resume.")
-                    refreshModelStatus()
+                    refreshModel()
                 }
             }
         }.start()
     }
 
+    // ------------------------------------------------------------------ misc
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshHero()
+    }
+
     private fun addLog(line: String) {
         logLines.addLast(line)
         while (logLines.size > 200) logLines.removeFirst()
-        logView.text = logLines.joinToString("\n")
+        if (::logView.isInitialized) logView.text = logLines.takeLast(40).joinToString("\n")
+        if (line.startsWith("Command: ") || line.startsWith("Result: ")) refreshRecent()
     }
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
