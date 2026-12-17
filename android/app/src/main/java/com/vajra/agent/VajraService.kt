@@ -370,6 +370,32 @@ class VajraService : AccessibilityService() {
         return gesture(path, durationMs)
     }
 
+    /**
+     * Real drag-and-drop: press and HOLD at the start (apps only pick an item up after a long press),
+     * then move smoothly to the end and let go. Two joined strokes, so the finger never lifts in between.
+     */
+    fun dragHold(x1: Float, y1: Float, x2: Float, y2: Float, holdMs: Long = 650, moveMs: Long = 600): Boolean {
+        if (Agent.halting) return false
+        val hold = GestureDescription.StrokeDescription(Path().apply { moveTo(x1, y1); lineTo(x1 + 1, y1 + 1) }, 0, holdMs, true)
+        if (!dispatchStroke(hold, holdMs)) return false
+        val move = Path().apply {
+            moveTo(x1 + 1, y1 + 1)
+            for (i in 1..12) lineTo(x1 + 1 + (x2 - x1 - 1) * i / 12f, y1 + 1 + (y2 - y1 - 1) * i / 12f)
+        }
+        return dispatchStroke(hold.continueStroke(move, 0, moveMs, false), moveMs)
+    }
+
+    private fun dispatchStroke(stroke: GestureDescription.StrokeDescription, ms: Long): Boolean {
+        val latch = CountDownLatch(1)
+        var ok = false
+        val sent = dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), object : GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription?) { ok = true; latch.countDown() }
+            override fun onCancelled(g: GestureDescription?) { latch.countDown() }
+        }, null)
+        if (sent) latch.await(ms + 2000, TimeUnit.MILLISECONDS)
+        return ok
+    }
+
     fun tapPoint(x: Float, y: Float): Boolean = gesture(Path().apply { moveTo(x, y) }, 50L)
 
     fun doubleTap(x: Float, y: Float) {

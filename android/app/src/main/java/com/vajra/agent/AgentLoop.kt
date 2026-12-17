@@ -87,7 +87,7 @@ class AgentLoop(
                 try {
                     val onText: (String) -> Unit = { piece -> split.feed(piece).forEach { lines.put(it) } }
                     // Hedged: the best AI starts; if it's slower than usual, the next one is asked too and the first line wins.
-                    conductor.hedged(turnOrder, app, AgentText.PROMPT, user, shot, 260, fast = !strong, outer = cancel, log = { log(it) }, onText = onText)
+                    conductor.hedged(turnOrder, app, AgentText.PROMPT, user, shot, 700, fast = !strong, outer = cancel, log = { log(it) }, onText = onText)
                     split.flush().forEach { lines.put(it) }
                 } catch (e: LlmClient.AiError) {
                     lines.put("\u0000fatal " + (e.message ?: "AI error"))
@@ -102,6 +102,7 @@ class AgentLoop(
             lastFailed = false
             var first = true
             var aiFailed = false
+            var drew = 0
             while (true) {
                 val line = lines.poll(25, TimeUnit.SECONDS) ?: "\u0000error the AI took too long"
                 if (line == END) break
@@ -157,7 +158,8 @@ class AgentLoop(
                     changed = true
                     break
                 }
-                if (acted >= 3) { cancel.cancel(); break }
+                if (cmd is AgentText.Cmd.Draw) drew++
+                if (acted - drew >= 3 || drew >= 25) { cancel.cancel(); break }
             }
             writer.join(1500)
             if (stopped()) return "Stopped by you."
@@ -168,7 +170,8 @@ class AgentLoop(
                 continue
             }
             if (!changed) service.waitForSettle(500)
-            stuck = if (acted > 0 && service.screenSignature() == sigBefore && !lastFailed) stuck + 1 else 0
+            // Drawing changes the picture, not the screen's elements: it isn't being stuck.
+            stuck = if (acted > drew && service.screenSignature() == sigBefore && !lastFailed) stuck + 1 else 0
             if (stuck >= 4) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
         }
         conductor.order(ConductorText.Job.ACT, service.currentPackage()).firstOrNull()?.let { conductor.record(it, service.currentPackage(), false, System.currentTimeMillis() - t0) }
@@ -227,6 +230,23 @@ class AgentLoop(
             is AgentText.Cmd.Slide -> { check(cmd.id)?.let { return it }; service.setSlider(cmd.id, cmd.to) }
             is AgentText.Cmd.Key -> service.global(cmd.key)
             is AgentText.Cmd.Open -> service.launch(cmd.app)
+            is AgentText.Cmd.Draw -> {
+                // A smooth finger stroke, at a hand's speed (too fast and drawing apps join points into straight lines).
+                val sz = service.screenSize()
+                val pts = cmd.points.map { (x, y) -> sz.x * x / 1000f to sz.y * y / 1000f }
+                val length = pts.zipWithNext { a, b -> kotlin.math.hypot(b.first - a.first, b.second - a.second) }.sum()
+                if (service.stroke(pts, (length / 1.5f).toLong().coerceIn(200, 4000))) "drew a stroke (${cmd.points.size} points)" else "failed: the stroke didn't go through"
+            }
+            is AgentText.Cmd.Drag -> {
+                val sz = service.screenSize()
+                fun spot(id: Int?, x: Int, y: Int): Pair<Float, Float>? = if (id != null) {
+                    check(id)?.let { return@spot null }
+                    service.controlBounds(id)?.let { it.exactCenterX() to it.exactCenterY() }
+                } else sz.x * x / 1000f to sz.y * y / 1000f
+                val from = spot(cmd.fromId, cmd.fromX, cmd.fromY) ?: return "refused: #${cmd.fromId} isn't on this screen"
+                val to = spot(cmd.toId, cmd.toX, cmd.toY) ?: return "refused: #${cmd.toId} isn't on this screen"
+                if (service.dragHold(from.first, from.second, to.first, to.second)) "dragged" else "failed: the drag didn't go through"
+            }
             is AgentText.Cmd.Wait -> { Thread.sleep(1200); "waited" }
             else -> "failed: not an action"
         }

@@ -166,7 +166,8 @@ class LiveSession(private val service: VajraService, private val onFail: (String
             }
         } catch (e: Exception) { "failed: ${e.message}" }
         val ta = System.currentTimeMillis()
-        service.waitForSettle(1200, 200)
+        // A drawing stroke changes the picture, not the page: no need to wait for it to "settle".
+        if (c.name != "draw") service.waitForSettle(1200, 200)
         val tl = System.currentTimeMillis()
         val after = look()
         LogBus.log("Live: ${c.name} ${c.args.toString().take(60)} -> ${r.take(60)} (act ${ta - t0} ms, settle ${tl - ta} ms, read ${System.currentTimeMillis() - tl} ms)")

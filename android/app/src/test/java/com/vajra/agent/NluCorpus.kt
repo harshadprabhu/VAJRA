@@ -638,6 +638,13 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         t("type \"buy milk\"", AgentText.Cmd.Type(null, "buy milk", false))
         t("type \"weather\" and search", AgentText.Cmd.Type(null, "weather", true))
         t("scroll down", AgentText.Cmd.Scroll("down"))
+        // Freehand drawing and real drag-and-drop.
+        t("draw 100,200 150,180 200,200", AgentText.Cmd.Draw(listOf(100 to 200, 150 to 180, 200 to 200)))
+        t("draw (300,300) (320,340)", AgentText.Cmd.Draw(listOf(300 to 300, 320 to 340)))
+        t("drag 100 500 to 900 500", AgentText.Cmd.Drag(null, 100, 500, null, 900, 500))
+        t("drag #4 to #9", AgentText.Cmd.Drag(4, 0, 0, 9, 0, 0))
+        t("drag #4 to 500,700", AgentText.Cmd.Drag(4, 0, 0, null, 500, 700))
+        t("drag #3 to 50%", AgentText.Cmd.Slide(3, "50"))
         t("swipe left", AgentText.Cmd.Scroll("left"))
         t("back", AgentText.Cmd.Key("back"))
         t("go home", AgentText.Cmd.Key("home"))
@@ -671,6 +678,10 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val calls = (tc.firstOrNull() as? LiveText.Event.Tools)?.calls
         if (calls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Tap(7), AgentText.Cmd.Type(null, "hi", true))) out.add("[live] tool calls: $calls")
         if (LiveText.read("""{"setupComplete":{}}""") != listOf(LiveText.Event.Ready)) out.add("[live] setup complete")
+        val dc = LiveText.read("""{"toolCall":{"functionCalls":[{"id":"d1","name":"draw","args":{"points":"100,100 200,150 300,100"}},{"id":"d2","name":"drag","args":{"from_number":3,"to_x":500,"to_y":800}}]}}""")
+        val dcalls = (dc.firstOrNull() as? LiveText.Event.Tools)?.calls
+        if (dcalls?.map { LiveText.toCmd(it) } != listOf(AgentText.Cmd.Draw(listOf(100 to 100, 200 to 150, 300 to 100)), AgentText.Cmd.Drag(3, 0, 0, null, 500, 800)))
+            out.add("[live] draw/drag: ${dcalls?.map { LiveText.toCmd(it) }}")
         if (LiveText.read("""{"serverContent":{"interrupted":true}}""") != listOf(LiveText.Event.Interrupted)) out.add("[live] interrupted")
         if (LiveText.read("""{"sessionResumptionUpdate":{"newHandle":"h9","resumable":true}}""") != listOf(LiveText.Event.Handle("h9"))) out.add("[live] handle")
         if (!LiveText.safeUrl("https://www.google.com/maps/dir/?api=1&destination=Dapoli") || LiveText.safeUrl("upi://pay?am=5") ||

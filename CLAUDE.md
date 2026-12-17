@@ -81,6 +81,10 @@ accessibility), not screenshots or video.
   enter, scroll, back/home, open <app>, wait, done:, ask:), each runs as it arrives; after any screen-changing
   command Vajra looks again (no blind guessing). Elements are re-read before acting and refused if changed.
   Stuck (screen unchanged) -> tell the AI, use the stronger model; 3x -> ask the user. Risky labels confirm.
+  Freehand + drag (Dec 17 2026, Harshad: Excalidraw drawing came out as shapes; the agent had no drag/draw):
+  `draw X,Y X,Y ...` = one smooth finger stroke (0-1000 points, ~1.5 px/ms), up to 25 per reply, not counted
+  as "stuck"; `drag A to B` (#N or X Y) = VajraService.dragHold: 650 ms hold then a joined continueStroke move
+  (real drag-and-drop). Same as Live tools `draw` / `drag`.
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
   Vajra Live (default ON when a Gemini key is connected; setting "Vajra Live"; Harshad asked for Skydive's design,

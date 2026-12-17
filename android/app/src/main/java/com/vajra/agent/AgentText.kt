@@ -11,6 +11,8 @@ tap X Y            (0-1000 screen position; only for things that have no number)
 type #N "text"     (add: enter   at the end to press Enter/Search)
 type "text"        (into the box that already has the cursor)
 scroll down | scroll up | scroll left | scroll right
+draw X,Y X,Y X,Y ...   (one freehand pen stroke through these 0-1000 points, like a finger drawing; choose the app's pen/pencil/brush tool first; many points for smooth curves; one stroke per line, up to 25 strokes)
+drag X1 Y1 to X2 Y2 | drag #N to #M | drag #N to X Y   (press, hold, move, release: drag-and-drop, moving items, sliders without a number)
 set #N max | set #N min | set #N 50%   (sliders, e.g. font size, brightness)
 back | home
 open <app name exactly as in the installed apps>
@@ -19,7 +21,7 @@ look               (if you need to see a picture of the screen)
 done: <short result for the user; if they asked a question, the answer>
 ask: <one short question, only if the goal is unclear or needs the user's decision>
 Rules:
-- Act only on what is on this screen. Write at most 3 commands. After a command that changes the screen (tap, open, back, enter), stop: you will see the new screen next.
+- Act only on what is on this screen. Write at most 3 commands (draw strokes don't count). After a command that changes the screen (tap, open, back, enter), stop: you will see the new screen next.
 - Use #N whenever the element has a number. Never invent numbers.
 - When the goal is reached, or the answer is visible, write done: right away (put the answer in it).
 - If a step didn't work (see "Done so far"), don't repeat it: try another way (search box, scroll, a different item).
@@ -53,6 +55,10 @@ tap #7"""
         data class Slide(val id: Int, val to: String) : Cmd()
         data class Key(val key: String) : Cmd()
         data class Open(val app: String) : Cmd()
+        /** One freehand stroke through 0-1000 screen points. */
+        data class Draw(val points: List<Pair<Int, Int>>) : Cmd()
+        /** Press, hold, move, release. From/to: an element number, or a 0-1000 point. */
+        data class Drag(val fromId: Int?, val fromX: Int, val fromY: Int, val toId: Int?, val toX: Int, val toY: Int) : Cmd()
         object Wait : Cmd()
         object Look : Cmd()
         data class Done(val text: String) : Cmd()
@@ -85,6 +91,17 @@ tap #7"""
             val to = it.groupValues[2].lowercase().let { v -> when { v.startsWith("max") || v == "largest" -> "max"; v.startsWith("min") || v == "smallest" -> "min"; else -> v.trimEnd('%') } }
             return Cmd.Slide(it.groupValues[1].toInt(), to)
         }
+        re("^draw\\s+(.+)$").matchEntire(l)?.let { m ->
+            val pts = points(m.groupValues[1])
+            if (pts.size >= 2) return Cmd.Draw(pts)
+        }
+        // drag X1 Y1 to X2 Y2 | drag #N to #M | drag #N to X Y | drag X Y to #M
+        val spot = "(?:#\\[?(\\d+)\\]?|\\(?(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})\\)?)"
+        re("^(?:drag|move)\\s+(?:from\\s+)?$spot\\s+(?:to|onto|->)\\s+$spot\\s*$").matchEntire(l)?.let { m ->
+            val g = m.groupValues
+            fun n(i: Int) = g[i].toIntOrNull()
+            return Cmd.Drag(n(1), (n(2) ?: 0).coerceIn(0, 1000), (n(3) ?: 0).coerceIn(0, 1000), n(4), (n(5) ?: 0).coerceIn(0, 1000), (n(6) ?: 0).coerceIn(0, 1000))
+        }
         re("^(?:scroll|swipe)\\s+(down|up|left|right)\\b.*$").matchEntire(l)?.let { return Cmd.Scroll(it.groupValues[1].lowercase()) }
         re("^(?:go\\s+|press\\s+)?(back|home)$").matchEntire(l)?.let { return Cmd.Key(it.groupValues[1].lowercase()) }
         re("^(?:open|launch)\\s+(?:the\\s+)?(.+?)(?:\\s+app)?$").matchEntire(l)?.let { return Cmd.Open(it.groupValues[1].trim().trim('"')) }
@@ -92,6 +109,10 @@ tap #7"""
         if (re("^look\\b").containsMatchIn(l)) return Cmd.Look
         return Cmd.Unknown(l)
     }
+
+    /** "120,300 130,310 ..." (also "(120,300)" or "120 300; 130 310") -> 0-1000 points. */
+    fun points(text: String): List<Pair<Int, Int>> = Regex("(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})").findAll(text)
+        .map { it.groupValues[1].toInt().coerceIn(0, 1000) to it.groupValues[2].toInt().coerceIn(0, 1000) }.toList()
 
     /** Element labels as shown in the screen list: "[12] Button: Send | Send message (tap) @900,950" -> 12 to "Send | Send message". */
     fun labels(elements: String): Map<Int, String> = elements.lines().mapNotNull { line ->
@@ -101,6 +122,6 @@ tap #7"""
     }.toMap()
 
     /** After these, the next screen is different: look again before acting further. */
-    fun changesScreen(c: Cmd) = c is Cmd.Tap || c is Cmd.TapXY || c is Cmd.Open || c is Cmd.Key ||
+    fun changesScreen(c: Cmd) = c is Cmd.Tap || c is Cmd.TapXY || c is Cmd.Open || c is Cmd.Key || c is Cmd.Drag ||
         (c is Cmd.Type && c.enter)
 }

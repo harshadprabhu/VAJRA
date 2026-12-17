@@ -343,7 +343,7 @@ object Sessions {
                 if (cancelled) return "Stopped by you."
                 val pts = s.map { (x, y) -> left + side * x / 100f to top + side * y / 100f }
                 val length = pts.zipWithNext { a, b -> kotlin.math.hypot(b.first - a.first, b.second - a.second) }.sum()
-                service.stroke(pts, (length / 2.5f).toLong().coerceIn(150, 1500))
+                service.stroke(pts, (length / 1.5f).toLong().coerceIn(200, 4000))
                 Thread.sleep(60)
             }
             pickTool(service, "selection")
