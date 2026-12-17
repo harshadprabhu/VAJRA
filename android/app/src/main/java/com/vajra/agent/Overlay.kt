@@ -524,6 +524,32 @@ class Overlay(private val service: VajraService) {
         LogBus.log("Listening with AI ears (${Stt.providers(Prefs(service)).joinToString(", ") { Providers.info(it).name }}).")
     }
 
+    // ---------------- Vajra Live ----------------
+
+    private var live: LiveSession? = null
+    @Volatile private var liveFailures = 0
+
+    /** Live when switched on and a Gemini key is connected; after two failures, the normal path for now. */
+    private fun liveOn(): Boolean {
+        val prefs = Prefs(service)
+        return prefs.liveMode && liveFailures < 2 && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.readyFor(Providers.GEMINI)
+    }
+
+    private fun startLive() {
+        if (live?.running == true) return
+        loopRecognizer?.cancel(); loopRecognizer?.destroy(); loopRecognizer = null
+        ears?.stop(); ears = null
+        live = LiveSession(service) { why ->
+            bubble?.post {
+                liveFailures++
+                live = null
+                LogBus.log("Vajra Live stopped ($why); using the normal path.")
+                if (listening) scheduleRestart(500)
+            }
+        }.also { it.start() }
+        paintBubble(hearing = true)
+    }
+
     private fun listenLoop() {
         if (!listening) return
         if (liveOn()) { startLive(); return }
