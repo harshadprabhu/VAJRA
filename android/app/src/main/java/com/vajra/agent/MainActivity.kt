@@ -303,7 +303,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ AI choice
 
     private val ICONS = mapOf(
-        Providers.FREE to "⚡", Providers.CHATGPT to "O", Providers.CLAUDE to "A",
+        Providers.FREE to "V", Providers.CHATGPT to "O", Providers.CLAUDE to "A",
         Providers.GEMINI to "G", Providers.OPENROUTER to "R", Providers.CUSTOM to "⋯",
     )
 

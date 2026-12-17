@@ -268,9 +268,11 @@ class Orb(context: Context, private val ui: Ui) : View(context) {
         val r = ui.pxf(56f)
         val breathe = 1f + 0.05f * kotlin.math.sin(phase * Math.PI.toFloat() * 2)
         val col = if (ready) Ui.BLUE else Ui.FAINT
-        halo.shader = RadialGradient(cx, cy, r * 1.75f * breathe, intArrayOf(Ui.alpha(col, 0.55f), Ui.alpha(col, 0.18f), Ui.alpha(col, 0f)),
-            floatArrayOf(0.45f, 0.7f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, r * 1.75f * breathe, halo)
+        // A soft bloom, not a disc: bright only near the bubble, fading well before the edge.
+        val hr = r * 1.65f * breathe
+        halo.shader = RadialGradient(cx, cy, hr, intArrayOf(Ui.alpha(col, 0.42f), Ui.alpha(col, 0.14f), Ui.alpha(col, 0.04f), Ui.alpha(col, 0f)),
+            floatArrayOf(0.55f, 0.72f, 0.88f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, hr, halo)
         // The bubble image, clipped round.
         val m = android.graphics.Matrix().apply {
             val sc = (r * 2) / bmp.width
