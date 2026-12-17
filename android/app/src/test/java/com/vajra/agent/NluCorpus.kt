@@ -492,6 +492,17 @@ home | draw me a cute cat | session:sketch(what=cute cat)
 home | sketch a house | session:sketch(what=house)
 home | draw a box | !session:sketch
 home | draw a diagram | session:draw_start
+
+# ---------- steps the planner writes: all must run instantly ----------
+home | open youtube | intent:open
+YouTube | tap search | inapp:tap && search
+YouTube | type lofi and search | inapp:type(text=lofi, box=, enter=true)
+YouTube | play the first video | inapp:play_first || play_nth(n=0)
+WhatsApp | tap andy | inapp:tap && andy
+WhatsApp | type hello | inapp:type(text=hello
+Chrome | scroll down | intent:scroll(direction=down)
+Chrome | go back | intent:back
+Settings | tap wi-fi | inapp:tap && wi-fi
 """.trimIndent()
 
     data class Case(val where: String, val said: String, val expect: String)
@@ -513,11 +524,27 @@ home | draw a diagram | session:draw_start
         "browser then web server then database" to listOf("Browser", "Web server", "Database"),
     )
 
+    /** The planner's streamed text must become clean steps, whatever pieces it arrives in. */
+    fun planTextChecks(): List<String> {
+        val out = ArrayList<String>()
+        val sp = PlanText.Splitter()
+        val lines = ArrayList<String>()
+        for (piece in listOf("1. Op", "en YouTube\n2) tap **Search**\n- type lofi a", "nd search\nHere is the plan:\n", "done: playing lofi")) lines += sp.feed(piece)
+        lines += sp.flush()
+        val want = listOf("Open YouTube", "tap Search", "type lofi and search", "done: playing lofi")
+        if (lines != want) out.add("[planner] lines: expected $want\n      got:      $lines")
+        if (PlanText.kind("done: playing lofi") != PlanText.Line.Done("playing lofi")) out.add("[planner] done line not recognised")
+        if (PlanText.kind("ask: which Andy?") != PlanText.Line.Ask("which Andy?")) out.add("[planner] ask line not recognised")
+        if (PlanText.kind("wait") != PlanText.Line.Wait) out.add("[planner] wait line not recognised")
+        if (PlanText.kind("tap search") != PlanText.Line.Step("tap search")) out.add("[planner] step line not recognised")
+        return out
+    }
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

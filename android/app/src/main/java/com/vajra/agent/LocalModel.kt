@@ -185,4 +185,38 @@ object LocalModel {
         }
         conversation.use { return it.sendMessage(message).toString() }
     }
+
+    /**
+     * Like chat(), but hands over the text WHILE it is being written (onText gets each new piece),
+     * so Vajra can act on the first step before the model has finished planning the rest.
+     * Blocks until the model is done; returns the full text.
+     */
+    fun stream(system: String, user: String, maxTokens: Int = 220, onText: (String) -> Unit): String {
+        val e = engine ?: throw IllegalStateException("On-device model not loaded")
+        val sampler = SamplerConfig(topK = 20, topP = 0.9, temperature = 0.2)
+        val conversation = try {
+            e.createConversation(ConversationConfig(systemInstruction = Contents.of(system), samplerConfig = sampler,
+                maxOutputToken = maxTokens, thinkingConfig = ThinkingConfig(enableThinking = false)))
+        } catch (_: Throwable) {
+            e.createConversation(ConversationConfig(systemInstruction = Contents.of(system), samplerConfig = sampler))
+        }
+        val full = StringBuilder()
+        val done = java.util.concurrent.CountDownLatch(1)
+        var failure: Throwable? = null
+        conversation.use { conv ->
+            conv.sendMessageAsync(Contents.of(user), object : com.google.ai.edge.litertlm.MessageCallback {
+                override fun onMessage(message: com.google.ai.edge.litertlm.Message) {
+                    val t = message.toString()
+                    // Some versions send the text so far, others only the new piece.
+                    val piece = if (full.isNotEmpty() && t.startsWith(full)) t.substring(full.length) else t
+                    if (piece.isNotEmpty()) { full.append(piece); onText(piece) }
+                }
+                override fun onDone() { done.countDown() }
+                override fun onError(throwable: Throwable) { failure = throwable; done.countDown() }
+            })
+            done.await(60, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        failure?.let { throw it }
+        return full.toString()
+    }
 }

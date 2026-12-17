@@ -185,6 +185,8 @@ class Agent private constructor(private val context: Context) {
         if (instant == 0) answerQuestion(service, fullCommand)?.let { return it }
         // 2) Whatever is left goes to the AI model, with the instant steps as context.
         val command = if (instant == 0) fullCommand else parts.drop(instant).joinToString(" and ")
+        // Fast path: the AI writes simple steps and each runs the moment its line is written.
+        planAndRun(service, command, history)?.let { return it }
         val trainingPairs = ArrayList<Pair<String, String>>()
         val recipe = recipes.find(command)
         if (recipe != null) log("Found a saved recipe for this command (${recipe.size} steps).")
@@ -329,6 +331,98 @@ class Agent private constructor(private val context: Context) {
             service.waitForSettle(if (type == "launch") 2500 else 1200)
         }
         return "Stopped after $MAX_STEPS steps without finishing."
+    }
+
+    /** One simple command done the instant way (rules, skills, in-app actions). Null if not understood. */
+    private fun runInstant(service: VajraService, raw: String): String? {
+        val line = Lang.normalise(raw)
+        if (line.isBlank()) return null
+        return try {
+            skills.tryRun(service, line) ?: InApp.tryRun(service, line) ?: everyday.tryRun(service, line)
+                ?: Intents.parse(line)?.let { execute(service, it, null) }
+                ?: quickFallback(service, line)
+        } catch (e: Exception) {
+            "failed: ${e.message}"
+        }
+    }
+
+    /**
+     * The streaming planner. The AI (cloud if set up, else the phone's) writes one simple command per
+     * line; each is carried out as soon as its line is complete, while the AI keeps writing. If a step
+     * fails, the AI gets the new screen and plans the rest again (up to 4 rounds).
+     * Returns null to let the older one-step-at-a-time loop try instead.
+     */
+    private fun planAndRun(service: VajraService, command: String, history: ArrayList<String>): String? {
+        val useCloud = prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY
+        val usePhone = !useCloud && LocalModel.isDownloaded(context) && prefs.mode != Prefs.MODE_SERVER_ONLY
+        if (!useCloud && !usePhone) return null
+        if (usePhone && !LocalModel.isLoaded) LocalModel.load(context)
+        val brain = if (useCloud) "cloud" else "phone"
+        var steps = 0
+        for (round in 1..4) {
+            if (stopped.get()) return "Stopped by you."
+            val t0 = System.currentTimeMillis()
+            val user = buildString {
+                append("Command: ").append(command).append("\n\n")
+                if (history.isNotEmpty()) append("Done so far:\n").append(history.takeLast(8).joinToString("\n")).append("\n\n")
+                append("Screen now:\n").append(service.snapshot().take(2500))
+                if (service.needsEyes()) Ocr.describe(service, 25).takeIf { it.isNotBlank() }?.let { append("\n\nText seen on screen:\n").append(it) }
+            }
+            val queue = java.util.concurrent.LinkedBlockingQueue<String>()
+            val END = "\u0000end"
+            val writer = Thread {
+                val splitter = PlanText.Splitter()
+                try {
+                    val onText: (String) -> Unit = { piece -> splitter.feed(piece).forEach { queue.put(it) } }
+                    if (useCloud) llm.stream(PlanText.PROMPT, user, null, onText)
+                    else LocalModel.stream(PlanText.PROMPT, user, 220, onText)
+                    splitter.flush().forEach { queue.put(it) }
+                } catch (e: Exception) {
+                    queue.put("\u0000error " + (e.message ?: "model error"))
+                } finally {
+                    queue.put(END)
+                }
+            }
+            writer.start()
+            var failed = false
+            var firstLine = true
+            while (true) {
+                val line = queue.poll(45, java.util.concurrent.TimeUnit.SECONDS) ?: "\u0000error the AI took too long"
+                if (line == END) break
+                if (stopped.get()) { writer.join(5000); return "Stopped by you." }
+                if (failed) continue // ignore the rest of a plan that went off track
+                if (line.startsWith("\u0000error")) {
+                    log("Planner [$brain]: ${line.removePrefix("\u0000error ")}")
+                    if (round == 1 && steps == 0) { writer.join(5000); return null }
+                    failed = true; continue
+                }
+                if (firstLine) { log("Planner [$brain]: first step after ${System.currentTimeMillis() - t0} ms"); firstLine = false }
+                when (val k = PlanText.kind(line)) {
+                    is PlanText.Line.Done -> { writer.join(5000); return k.summary.ifBlank { "Done." }.replaceFirstChar { it.uppercase() } }
+                    is PlanText.Line.Ask -> { writer.join(5000); return "Question: " + k.question }
+                    is PlanText.Line.Wait -> Thread.sleep(1200)
+                    is PlanText.Line.Step -> {
+                        if (++steps > 20) { writer.join(5000); return "Stopped: the task was taking too many steps." }
+                        // Money, deleting and posting always get a yes from you first.
+                        // (Messages follow your "ask before sending" setting; calls ask by themselves.)
+                        if (PLAN_RISKY.containsMatchIn(k.text) && !service.askConfirm("Do this: ${k.text}?"))
+                        { writer.join(5000); return "Cancelled: you declined a risky step." }
+                        val r = runInstant(service, k.text) ?: "failed: didn't understand \"${k.text}\""
+                        log("Step [$brain plan]: ${k.text} -> $r")
+                        history.add("${history.size + 1}. ${k.text} -> $r")
+                        if (r.startsWith("failed") || r.startsWith("I don't see") || r.startsWith("Couldn't") || r.startsWith("I couldn't")) {
+                            failed = true
+                        } else {
+                            service.waitForSettle(if (Regex("^(?:open|launch|start)\\b", RegexOption.IGNORE_CASE).containsMatchIn(k.text)) 1500 else 600)
+                        }
+                    }
+                }
+            }
+            writer.join(5000)
+            if (!failed) return "Done."
+            log("Planner: a step didn't work; planning again with the new screen (round ${round + 1}).")
+        }
+        return null
     }
 
     /**
@@ -613,6 +707,8 @@ class Agent private constructor(private val context: Context) {
             "launch", "tap", "long_press", "type", "scroll", "back", "home",
             "recents", "notifications", "wait", "done", "ask", "close_app", "screenshot", "lock", "tap_xy", "open",
         )
+
+        private val PLAN_RISKY = Regex("\\b(?:pay|payment|purchase|buy|checkout|place order|order now|delete|remove|uninstall|transfer|upi|post|publish|submit|confirm|sign out|log out|logout|unsubscribe)\\b", RegexOption.IGNORE_CASE)
 
         private val RISKY_WORDS = listOf(
             "send", "delete", "remove", "pay", "purchase", "buy", "checkout", "order",

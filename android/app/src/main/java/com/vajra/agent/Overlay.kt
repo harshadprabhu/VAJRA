@@ -488,9 +488,17 @@ class Overlay(private val service: VajraService) {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { paintBubble() }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                // Start simple commands before you've finished the sentence (like a person would).
+                val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                if (p.isEmpty() || p == lastPartial) return
+                lastPartial = p
+                bubble?.removeCallbacks(earlyRun)
+                bubble?.postDelayed(earlyRun, 300)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
+                bubble?.removeCallbacks(earlyRun)
                 paintBubble()
                 if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                     error == SpeechRecognizer.ERROR_CLIENT
@@ -501,9 +509,21 @@ class Overlay(private val service: VajraService) {
             }
             override fun onResults(results: Bundle?) {
                 paintBubble()
+                bubble?.removeCallbacks(earlyRun)
                 val said = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.trim().orEmpty()
-                if (said.isNotEmpty()) heard(said)
+                val early = startedEarly
+                startedEarly = null; lastPartial = ""
+                if (said.isNotEmpty()) {
+                    val full = Lang.normalise(said)
+                    val rest = early?.let { e -> Regex("^${Regex.escape(e)}\\s+(?:and then|and|then)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(full)?.groupValues?.get(1) }
+                    when {
+                        early == null -> heard(said)
+                        full.equals(early, true) -> {} // already done while you were speaking
+                        rest != null -> heard(rest)    // "open whatsapp ... and message andy": first part already ran
+                        else -> heard(said)
+                    }
+                }
                 scheduleRestart(120)
             }
         })
@@ -515,12 +535,38 @@ class Overlay(private val service: VajraService) {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 350L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 300L)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         try {
             r.startListening(intent)
         } catch (e: Exception) {
             scheduleRestart(1000)
         }
+    }
+
+    private var lastPartial = ""
+    @Volatile private var startedEarly: String? = null
+
+    /**
+     * Words heard so far haven't changed for a moment and are a complete, harmless instant command
+     * ("open whatsapp", "torch on", "volume up"): do it now, before the recogniser finishes.
+     * Anything that sends, pays, calls, needs the AI, or might continue ("open whatsapp and ...") waits.
+     */
+    private val earlyRun = Runnable {
+        val p = Lang.normalise(lastPartial)
+        if (p.isBlank() || startedEarly != null || mode == Mode.CONFIRM || Sessions.active != null) return@Runnable
+        if (Prefs(service).wakeWord || Agent.get(service).running) return@Runnable
+        if (Intents.clauses(p).size > 1 || Regex("\\b(?:and|then|to|with|on|in|for|the|a|my)$", RegexOption.IGNORE_CASE).containsMatchIn(p)) return@Runnable
+        val intent = Intents.parse(p)
+        // "open" only for well-known app names, so a half-heard "open you..." doesn't open the wrong app.
+        val safe = (intent?.optString("type") == "open" && intent.optBoolean("explicit_app")) ||
+            intent?.optString("type") in setOf("home", "back", "scroll", "recents") ||
+            Rules.everyday(p)?.kind in setOf("torch", "volume_up", "volume_down", "volume_set", "volume_max", "mute", "unmute",
+                "media_key", "setting", "brightness", "time", "date", "battery")
+        if (!safe) return@Runnable
+        startedEarly = p
+        LogBus.log("Started early (still listening): $p")
+        Agent.get(service).start(p, goHome = false)
     }
 
     /** Pause the microphone while Vajra is talking, so it doesn't hear itself. */

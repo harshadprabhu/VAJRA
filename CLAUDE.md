@@ -1,8 +1,13 @@
 # Vajra: notes for Claude
 
-Private research project by Harshad. Keep the repo private; never add code
-that sends screens, audio, files or personal data off the device except the
-text command, the on-screen control list and results to our own model server.
+Project by Harshad, going open source (his decision, Dec 2026): before the repo is made public,
+replace the committed signing key (android/app/vajra-debug.keystore, password "android") with a key
+kept in GitHub secrets. Never add code that sends screens, audio, files or personal data off the
+device except to the AI provider the user chose, and screenshots only when the user allows it.
+
+Product direction: free tier (instant rules + on-phone model + hosted free Qwen) and
+"bring your own AI" (Sign in with ChatGPT, API keys for Claude/Gemini/OpenRouter). Never use
+consumer Claude/Gemini subscription logins: Anthropic and Google forbid it.
 
 ## What it is
 
@@ -51,6 +56,10 @@ accessibility), not screenshots or video.
   hand, select, pencil, eraser, rectangle, arrow, text, more (positional fallback).
   Cloud AI: free Google Gemini via its OpenAI-compatible endpoint (Harshad's own free key); screenshots
   only if he ticks the box (default off).
+  Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
+  per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
+  failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).
+  Overlay starts safe instant commands from stable partial speech (`earlyRun`).
   `Intents.kt`: instant English rules (open/close/back/home/scroll...).
   `Rules.kt`: ALL understanding for Skills/InApp/Everyday (pure Kotlin, no Android) + `Router.plan()`
   mirroring Agent.run. Skills/InApp/Everyday only execute the `Cmd`. Add every new phrasing to
