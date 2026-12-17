@@ -9,6 +9,11 @@ fg() { adb shell dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocuse
 dump() { adb shell am broadcast $RX -a $PKG.TEST_DUMP >/dev/null; sleep 0.5; adb shell cat /sdcard/Android/data/$PKG/files/vajra-log.txt 2>/dev/null | tr -d '\r'; }
 results() { dump | grep -c '^Result: ' ; }
 
+# A freshly booted emulator is slow: let it settle, and don't let "isn't responding" pop-ups cover the screen.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global anr_show_background 0
+sleep 25
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r -g "$APK" || exit 1
 for p in RECORD_AUDIO READ_CONTACTS CALL_PHONE READ_CALENDAR POST_NOTIFICATIONS READ_MEDIA_IMAGES; do
   adb shell pm grant $PKG android.permission.$p 2>/dev/null
@@ -33,13 +38,15 @@ if [ -n "${GEMINI_KEY:-}" ]; then
   adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider gemini --es key "$GEMINI_KEY" --es mode server_only --es members gemini,custom >/dev/null
 fi
 sleep 1
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; shot app-6-configured
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; shot app-6-configured
 
 REPORT="$OUT/report.md"
 echo "| # | Command | Result | Time | Screen | Check |" > "$REPORT"
 echo "|---|---|---|---|---|---|" >> "$REPORT"
 n=0; pass=0; fail=0
-while IFS= read -r line; do
+# (fd 3, because adb would otherwise swallow the rest of the list from stdin)
+while IFS= read -r line <&3; do
   [[ -z "$line" || "$line" == \#* ]] && continue
   if [[ "$line" == "@home" ]]; then adb shell input keyevent KEYCODE_HOME; sleep 1.5; continue; fi
   cmd="$(echo "$line" | cut -d'|' -f1 | sed 's/ *$//')"
@@ -65,7 +72,7 @@ while IFS= read -r line; do
   secs=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
   echo "| $n | $cmd | ${res//|//} | ${secs:-} ms | $pkg | $mark |" >> "$REPORT"
   echo "[$mark] $cmd -> $res  [$pkg]"
-done < e2e/scenarios.txt
+done 3< e2e/scenarios.txt
 
 echo "" >> "$REPORT"; echo "**$pass passed, $fail failed of $n**" >> "$REPORT"
 dump > "$OUT/vajra-log.txt"

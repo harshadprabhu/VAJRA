@@ -390,7 +390,7 @@ class MainActivity : Activity() {
     // The clipboard can only be read while Vajra has focus, so check when the window gets it back.
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) pickUpCopiedKey()
+        if (hasFocus) { pickUpCopiedKey(); refreshHero() }
     }
 
     /** After "Get my key": if a key for that AI was copied, save it so nobody has to paste or type it. */
