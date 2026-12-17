@@ -23,8 +23,12 @@ import java.io.OutputStream
 class VoiceIn(private val context: Context) {
     companion object {
         const val RATE = 16000
-        /** Set false after the recogniser refuses our audio twice (then the plain microphone path is used). */
-        @Volatile var supported = Build.VERSION.SDK_INT >= 33
+        /**
+         * Off by default: on real phones (Samsung, Pixel) and the emulator the recogniser often ignores the
+         * audio Vajra hands it and hears silence, so nothing you said got through (vajra-49 bug, Dec 2026).
+         * The recogniser now uses the microphone itself, which always works.
+         */
+        @Volatile var supported = false
         @Volatile private var refusals = 0
 
         /** After the main recogniser refuses our audio, try the on-device one (it accepts audio on Android 13+). */

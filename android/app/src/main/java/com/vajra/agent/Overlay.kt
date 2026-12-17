@@ -519,6 +519,12 @@ class Overlay(private val service: VajraService) {
                     voiceIn.stop()
                     val quick = System.currentTimeMillis() - listenStartedAt < 1500
                     if (quick && error in setOf(SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_AUDIO, 13 /* language/source unsupported */)) VoiceIn.refused()
+                    // You spoke (Vajra's copy has speech) but the recogniser heard nothing: it isn't taking
+                    // Vajra's audio. Stop handing it over at once, so the next try uses the microphone directly.
+                    if ((error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && voiceIn.lastSpeech() != null) {
+                        VoiceIn.supported = false
+                        LogBus.log("Voice: the recogniser wasn't hearing Vajra's audio; using the microphone directly.")
+                    }
                     // Nothing recognised but you did speak: the on-phone model gets a listen.
                     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                         val wav = voiceIn.lastSpeech()
