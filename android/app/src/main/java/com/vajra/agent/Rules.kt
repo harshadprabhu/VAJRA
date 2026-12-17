@@ -693,6 +693,12 @@ object Rules {
         }
         if (re("^how(?:'s| is) the weather|^(?:what(?:'s| is) the )?(?:weather|temperature|forecast)(?: (?:like )?(?:today|tomorrow|now|outside|in .+))?\\??$|^(?:is it|will it) (?:going to )?rain").containsMatchIn(c))
             return cmd("weather", "q" to c)
+        re("^(?:search|look up|find|look for) (?:on |in )?(?:the )?([a-z][a-z ]{1,20}?)(?: app)? for (.+)$").matchEntire(c)?.let { m ->
+            val app = m.groupValues[1].trim()
+            if (app != "google" && app != "web" && app != "internet" && Intents.KNOWN_APPS.any { it.equals(app, true) })
+                return cmd("open_and_search", "app" to app, "q" to m.groupValues[2])
+        }
+        if (re("^(?:open|start|create|add)? ?(?:a |another )?new (?:browser |chrome )?tab$").matches(c)) return cmd("new_tab")
         re("^(?:google|search(?: google)?(?: for)?|look up|search the web for) (.+)$").matchEntire(c)?.let {
             if (re("\\b(?:this|that) (?:photo|image|picture|screen)\\b|\\blens\\b").containsMatchIn(c)) return null
             return cmd("web_search", "q" to it.groupValues[1])
@@ -701,9 +707,9 @@ object Rules {
     }
 
     private fun settingsAndToggles(c: String): Cmd? {
-        val m = re("^(?:turn |switch )?(on|off|enable|disable)? ?(?:the |my )?(wi-?fi|wifi|bluetooth|mobile data|data|internet|hotspot|nfc|location|gps|airplane mode|flight mode|aeroplane mode|dark mode|battery saver|power saving|do not disturb|dnd|auto[- ]?rotate|rotation)(?: (on|off))?$|^(?:open|show|go to) (?:the )?(wi-?fi|bluetooth|display|sound|battery|storage|apps?|notification|location|security|privacy|date and time|language|accessibility|developer)(?: settings)?$")
+        val m = re("^(?:turn |switch )?(on|off|enable|disable)? ?(?:the |my )?(wi-?fi|wifi|bluetooth|mobile data|data|internet|hotspot|nfc|location|gps|airplane mode|flight mode|aeroplane mode|dark mode|dark theme|night mode|battery saver|power saving|do not disturb|dnd|auto[- ]?rotate|rotation)(?: (on|off))?$|^(?:open|show|go to) (?:the )?(wi-?fi|bluetooth|display|sound|battery|storage|apps?|notification|location|security|privacy|date and time|language|accessibility|developer)(?: settings)?$")
             .matchEntire(c) ?: return null
-        val thing = (m.groupValues[2].ifEmpty { m.groupValues[4] }).lowercase()
+        val thing = (m.groupValues[2].ifEmpty { m.groupValues[4] }).lowercase().let { if (it == "dark theme" || it == "night mode") "dark mode" else it }
         val want = (m.groupValues[1].ifEmpty { m.groupValues[3] }).lowercase().let {
             when (it) { "on", "enable" -> "on"; "off", "disable" -> "off"; else -> "" }
         }

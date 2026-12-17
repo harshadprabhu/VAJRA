@@ -371,6 +371,14 @@ home | what's on my shopping list | list_show(list=shopping)
 home | note that the wifi password is on the fridge | note_add(text=the wifi password is on the fridge)
 home | read my notes | notes_show
 home | add a note buy milk | note_add(text=buy milk
+home | um open the settings app | settings
+home | time kya hua hai | everyday:time
+home | kitne baje hain | everyday:time
+home | search youtube for lofi music | open_and_search(app=youtube && lofi music
+home | open settings and turn on dark theme | setting(thing=dark mode, want=on
+home | turn on dark mode | setting(thing=dark mode, want=on
+com.android.chrome | open a new tab | new_tab
+home | open chrome and open a new tab | new_tab
 home | create a note that the meeting is at 5 | note_add(text=the meeting is at 5
 com.android.settings | tap on network and internet | network and internet
 com.android.settings | click on terms and conditions | terms and conditions

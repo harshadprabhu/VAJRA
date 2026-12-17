@@ -141,6 +141,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             else items.take(5).joinToString(" ... ") { "${it.app}: ${it.text.take(140)}" }
         }
         "screen" -> readScreen(s, cmd)
+        "new_tab" -> { s.openWeb("https://www.google.com/", newTab = true); "Opened a new tab." }
         "swarm" -> {
             val prefs = Prefs(context)
             prefs.swarm = cmd["on"] == "true"
@@ -496,7 +497,8 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             thing == "nfc" -> Intent(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_NFC else Settings.ACTION_NFC_SETTINGS) to "^nfc"
             thing in setOf("location", "gps") -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS) to "^(?:use )?location$"
             thing.contains("plane") || thing == "flight mode" -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS) to "^(?:airplane|flight|aeroplane) mode$"
-            thing == "dark mode" || thing == "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS) to "^dark mode$|^dark$"
+            thing == "dark mode" && Build.VERSION.SDK_INT >= 29 -> Intent("android.settings.DARK_THEME_SETTINGS") to "^(?:use )?dark (?:theme|mode)$|^dark$"
+            thing == "dark mode" || thing == "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS) to "^dark (?:mode|theme)$|^dark$"
             thing in setOf("battery saver", "power saving", "battery") -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS) to "^(?:battery saver|power saving|use battery saver)$"
             thing in setOf("do not disturb", "dnd") -> Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS) to "^do not disturb$"
             thing.startsWith("auto") || thing == "rotation" -> Intent(Settings.ACTION_DISPLAY_SETTINGS) to "^auto[- ]?rotate(?: screen)?$"

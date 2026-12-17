@@ -1,39 +1,74 @@
-# One test per line:  command ;; app on screen afterwards (regex, or -) ;; what the result should say (regex, or -)
-# Lines starting with @ are setup steps for the runner.
+# Vajra benchmark. One test per line:
+#   category ;; command (as a speech recogniser would write it) ;; app on screen afterwards (regex or -) ;; what the result should say (regex or -)
+# @home presses Home first. @stoptest <command>: start it, press Stop after 6 s, Vajra must stop within 5 s.
+# Targets: instant commands under 1 s, AI-planned first step under 2.5 s, overall accuracy 90%+.
+
 @home
-open settings ;; com.android.settings ;; -
-scroll down ;; com.android.settings ;; -
-tap on network and internet ;; com.android.settings ;; -
-go back ;; com.android.settings ;; -
-go home ;; launcher|nexuslauncher ;; -
-settings kholo ;; com.android.settings ;; -
+instant ;; what time is it ;; - ;; [0-9]{1,2}:[0-9]{2}
+instant ;; what's the date today ;; - ;; (?i)(mon|tues|wednes|thurs|fri|satur|sun)day|[0-9]{1,2}
+instant ;; what is 25 times 4 ;; - ;; 100
+instant ;; how much is 15 percent of 2400 ;; - ;; 360
+instant ;; battery percentage ;; - ;; [0-9]+ ?%
+instant ;; set a timer for 2 minutes ;; - ;; (?i)timer
+instant ;; set an alarm for 6:30 am ;; - ;; (?i)alarm|6:30
+instant ;; volume up ;; - ;; (?i)volume
+instant ;; set brightness to 40 percent ;; - ;; 40
+instant ;; open wifi settings ;; com.android.settings ;; -
+instant ;; open bluetooth settings ;; com.android.settings ;; -
 @home
-what time is it ;; - ;; \d{1,2}:\d{2}|\d{1,2} ?(am|pm)
-what is 25 times 4 ;; - ;; 100
-set a timer for 5 minutes ;; - ;; -
+apps ;; open settings ;; com.android.settings ;; -
+apps ;; open chrome ;; com.android.chrome ;; -
+apps ;; open youtube ;; com.google.android.youtube ;; -
+apps ;; open contacts ;; contacts ;; -
+apps ;; open the clock ;; deskclock ;; -
+apps ;; launch the camera app ;; camera ;; -
+apps ;; open files ;; documentsui ;; -
+apps ;; open messages ;; messaging ;; -
 @home
-add a note buy milk ;; - ;; (?i)noted|buy milk
-read my notes ;; - ;; (?i)buy milk
-volume up ;; - ;; -
-turn on the torch ;; - ;; -
-set brightness to 50 percent ;; - ;; -
+sloppy ;; opn youtube ;; com.google.android.youtube ;; -
+sloppy ;; can you please open chrome for me ;; com.android.chrome ;; -
+sloppy ;; um open the settings app ;; com.android.settings ;; -
+sloppy ;; open you tube ;; com.google.android.youtube ;; -
+sloppy ;; youtube kholo ;; com.google.android.youtube ;; -
+hinglish ;; settings kholo ;; com.android.settings ;; -
+hinglish ;; volume badhao ;; - ;; (?i)volume
+hinglish ;; time kya hua hai ;; - ;; [0-9]{1,2}:[0-9]{2}
 @home
-open chrome ;; com.android.chrome ;; -
-search google for mumbai weather ;; com.android.chrome ;; -
-summarise this page ;; - ;; -
+inapp ;; open settings ;; com.android.settings ;; -
+inapp ;; tap on display ;; com.android.settings ;; -
+inapp ;; go back ;; com.android.settings ;; -
+inapp ;; tap on network and internet ;; com.android.settings ;; -
+inapp ;; scroll down ;; com.android.settings ;; -
+inapp ;; go home ;; launcher ;; -
 @home
-open contacts ;; contacts ;; -
+search ;; search google for mumbai weather ;; com.android.chrome ;; -
+search ;; go to wikipedia.org ;; com.android.chrome ;; -
+search ;; search youtube for lofi music ;; com.google.android.youtube ;; -
 @home
-open the clock app and start the stopwatch ;; deskclock|clock ;; -
+multi ;; open settings and open the display settings ;; com.android.settings ;; -
+multi ;; set a timer for 1 minute and open chrome ;; com.android.chrome ;; -
+multi ;; open youtube and search for cooking videos ;; com.google.android.youtube ;; -
 @home
-open settings and turn on dark theme ;; com.android.settings ;; -
+notes ;; add a note buy milk ;; - ;; (?i)milk
+notes ;; read my notes ;; - ;; (?i)milk
 @home
-turn on swarm mode ;; - ;; (?i)swarm mode on
-open settings and open the display settings ;; com.android.settings ;; -
+ai-question ;; what is the capital of france ;; - ;; (?i)paris
+ai-question ;; who wrote the ramayana ;; - ;; (?i)valmiki
 @home
-open settings ;; com.android.settings ;; -
-summarise the whole page ;; - ;; -
+ai-task ;; open settings and turn on dark theme ;; com.android.settings ;; -
 @home
-turn off swarm mode ;; - ;; (?i)swarm mode off
+ai-task ;; open the clock app and start the stopwatch ;; deskclock ;; -
 @home
-@stoptest open chrome and find the cheapest flight from mumbai to delhi next friday
+ai-task ;; open chrome and open a new tab ;; com.android.chrome ;; -
+@home
+ai-read ;; open settings ;; com.android.settings ;; -
+ai-read ;; summarise this page ;; - ;; (?i)\w+
+@home
+swarm ;; turn on swarm mode ;; - ;; (?i)swarm mode on
+@home
+swarm ;; open settings and open sound settings ;; com.android.settings ;; -
+@home
+swarm ;; what is the boiling point of water in fahrenheit ;; - ;; 212
+swarm ;; turn off swarm mode ;; - ;; (?i)swarm mode off
+@home
+@stoptest open chrome and find the cheapest flight from mumbai to delhi next friday and compare three airlines

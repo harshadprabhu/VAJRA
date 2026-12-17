@@ -491,10 +491,10 @@ class Overlay(private val service: VajraService) {
         val r = loopRecognizer ?: SpeechRecognizer.createSpeechRecognizer(service).also { loopRecognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() { paintBubble(hearing = true) }
+            override fun onBeginningOfSpeech() { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { paintBubble() }
+            override fun onEndOfSpeech() { paintBubble(); speechEndAt = System.currentTimeMillis() }
             override fun onPartialResults(partialResults: Bundle?) {
                 // Start simple commands before you've finished the sentence (like a person would).
                 val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
@@ -522,6 +522,12 @@ class Overlay(private val service: VajraService) {
                 val early = startedEarly
                 startedEarly = null; lastPartial = ""
                 if (said.isNotEmpty()) {
+                    // Speed log: how long the phone's recogniser took after you stopped talking.
+                    val now = System.currentTimeMillis()
+                    if (speechEndAt > 0) LogBus.log("Speech: \"$said\" ready ${now - speechEndAt} ms after you stopped" +
+                        (if (speechStartAt > 0) " (you spoke for ${speechEndAt - speechStartAt} ms)" else "") +
+                        (early?.let { ", already started early" } ?: ""))
+                    speechEndAt = 0; speechStartAt = 0
                     val full = Lang.normalise(said)
                     val rest = early?.let { e -> Regex("^${Regex.escape(e)}\\s+(?:and then|and|then)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(full)?.groupValues?.get(1) }
                     when {
@@ -552,6 +558,8 @@ class Overlay(private val service: VajraService) {
     }
 
     private var lastPartial = ""
+    @Volatile private var speechStartAt = 0L
+    @Volatile private var speechEndAt = 0L
     @Volatile private var startedEarly: String? = null
 
     /**
@@ -572,7 +580,7 @@ class Overlay(private val service: VajraService) {
                 "media_key", "setting", "brightness", "time", "date", "battery")
         if (!safe) return@Runnable
         startedEarly = p
-        LogBus.log("Started early (still listening): $p")
+        LogBus.log("Started early (still listening, ${if (speechStartAt > 0) System.currentTimeMillis() - speechStartAt else 0} ms after you began): $p")
         Agent.get(service).start(p, goHome = false)
     }
 

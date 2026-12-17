@@ -478,6 +478,27 @@ class Agent private constructor(private val context: Context) {
     private fun answerQuestion(service: VajraService, c: String): String? {
         if (!Rules.isQuestion(c)) return null
         val live = Rules.isLiveQuestion(c)
+        // Your AI (or the swarm) answers straight away: faster and smarter than a web page to read.
+        if (!live && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) {
+            service.setStatus("Thinking...")
+            val t0 = System.currentTimeMillis()
+            val sys = "You are Vajra, a phone assistant. Answer in one or two short sentences, plainly, for someone listening. " +
+                "No lists, no markdown. If it depends on recent events, say so briefly."
+            val out = StringBuilder()
+            val who = try {
+                if (Swarm.active(context, prefs)) Swarm.race(context, prefs, sys, c, 160) { out.append(it) }
+                else { llm.stream(sys, c, null, 160) { out.append(it) }; Providers.label(prefs.provider).substringBefore(" (") }
+            } catch (e: LlmClient.AiError) {
+                return e.message
+            } catch (e: Exception) {
+                if (stopped.get()) return "Stopped by you."
+                null
+            }
+            if (who != null && out.isNotBlank()) {
+                log("Answer [$who]: ${System.currentTimeMillis() - t0} ms")
+                return out.toString().trim().replace(Regex("[*#`]"), "")
+            }
+        }
         if (live || !LocalModel.isDownloaded(context)) {
             service.openWeb("https://www.google.com/search?q=" + java.net.URLEncoder.encode(c, "UTF-8"))
             return "Here's what Google says."
@@ -489,6 +510,7 @@ class Agent private constructor(private val context: Context) {
                 "If you are not sure or it depends on recent events, say so briefly and suggest searching.",
             c, maxTokens = 160
         ).trim()
+        if (a.isNotBlank()) log("Answer [phone]")
         return a.ifBlank { null }
     }
 

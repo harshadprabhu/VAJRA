@@ -41,9 +41,10 @@ sleep 1
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; shot app-6-configured
 
-REPORT="$OUT/report.md"
-echo "| # | Command | Result | ms | Screen | Check |" > "$REPORT"
-echo "|---|---|---|---|---|---|" >> "$REPORT"
+REPORT="$OUT/report.md"; CSV="$OUT/results.csv"
+echo "category,command,ok,ms,first_step_ms,path,screen,result" > "$CSV"
+echo "| # | Category | Command | Result | ms | Path | Screen | Check |" > "$REPORT"
+echo "|---|---|---|---|---|---|---|---|" >> "$REPORT"
 n=0; pass=0; fail=0
 # (fd 3, because adb would otherwise swallow the rest of the list from stdin)
 while IFS= read -r line <&3; do
@@ -54,7 +55,7 @@ while IFS= read -r line <&3; do
     cmd="${line#@stoptest }"; n=$((n+1)); before=$(results)
     adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null; sleep 6
     if [ "$(results)" -gt "$before" ]; then
-      res="(finished before Stop was pressed)"; mark=PASS; pass=$((pass+1))
+      res="(finished before Stop was pressed)"; mark=PASS; pass=$((pass+1)); took=0
     else
       adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; s0=$(date +%s)
       while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - s0 )) -lt 60 ]; do sleep 0.5; done
@@ -63,43 +64,55 @@ while IFS= read -r line <&3; do
       if [ $took -le 5 ]; then mark=PASS; pass=$((pass+1)); else mark=FAIL; fail=$((fail+1)); fi
     fi
     shot "$(printf "%02d" $n)-stop-test"
-    echo "| $n | STOP TEST: $cmd | ${res//|//} | | $(fg) | $mark |" >> "$REPORT"; echo "[$mark] stop test -> $res"
+    echo "| $n | stop | $cmd | ${res//|//} | $((took*1000)) | stop | $(fg) | $mark |" >> "$REPORT"
+    echo "stop,\"$cmd\",$([ $mark = PASS ] && echo 1 || echo 0),$((took*1000)),,stop,$(fg),\"${res//\"/}\"" >> "$CSV"
+    echo "[$mark] stop test -> $res"
     continue
   fi
-  cmd="$(echo "$line" | awk -F' ;; ' '{print $1}' | sed 's/ *$//')"
-  wantpkg="$(echo "$line" | awk -F' ;; ' '{print $2}' | sed 's/^ *//; s/ *$//')"
-  wantres="$(echo "$line" | awk -F' ;; ' '{print $3}' | sed 's/^ *//; s/ *$//')"
+  cat_="$(echo "$line" | awk -F' ;; ' '{print $1}' | xargs)"
+  cmd="$(echo "$line" | awk -F' ;; ' '{print $2}' | sed 's/^ *//; s/ *$//')"
+  wantpkg="$(echo "$line" | awk -F' ;; ' '{print $3}' | sed 's/^ *//; s/ *$//')"
+  wantres="$(echo "$line" | awk -F' ;; ' '{print $4}' | sed 's/^ *//; s/ *$//')"
   n=$((n+1))
   before=$(results)
   t0=$(date +%s)
   adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null
-  # Wait for Vajra's answer (up to 75 s).
-  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt 75 ]; do sleep 1.5; done
-  sleep 1.5
-  res="$(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
+  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt 60 ]; do sleep 0.7; done
+  sleep 1.2
   if [ "$(results)" -le "$before" ]; then
-    res="(no result in 75 s)"
-    # Press Stop and time how long Vajra takes to actually stop (should be about instant).
+    res="(no result in 60 s)"
     adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; s0=$(date +%s)
     while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - s0 )) -lt 60 ]; do sleep 1; done
     res="$res; stopped after $(( $(date +%s) - s0 )) s"
+  else
+    res="$(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
   fi
+  # This command's own log lines: from its "Command:" line to its "Result:" line.
+  seg="$(dump | awk -v c="Command: $cmd" 'index($0,c)==1{buf=""; on=1} on{buf=buf $0 "\n"} END{printf "%s", buf}')"
+  path=instant
+  echo "$seg" | grep -q '^Planner \[' && path=ai-plan
+  echo "$seg" | grep -qE '^Step [0-9]+ \[(server|phone)' && path=ai-steps
+  echo "$seg" | grep -q '^Answer \[' && path=ai-answer
+  first="$(echo "$seg" | grep -oE 'first step after [0-9]+ ms' | head -1 | tr -dc 0-9)"
   pkg="$(fg)"
   name=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   shot "$name"
   ok=1
   if [ "$wantpkg" != "-" ] && ! echo "$pkg" | grep -Eqi "$wantpkg"; then ok=0; fi
   if [ "$wantres" != "-" ] && ! echo "$res" | grep -Eq "$wantres"; then ok=0; fi
-  if echo "$res" | grep -Eqi "^(Error:|\(no result)"; then ok=0; fi
+  if echo "$res" | grep -Eqi "^(Error:|\(no result|Question:|I'm not sure|I didn't|I couldn't|Couldn't|.* is busy|.*didn't accept)"; then ok=0; fi
   if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
-  secs=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
-  echo "| $n | $cmd | ${res//|//} | ${secs:-} | $pkg | $mark |" >> "$REPORT"
-  echo "[$mark] $cmd -> $res  [$pkg]"
+  ms=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
+  short="$(echo "$res" | sed -E 's/  \([0-9]+ ms\)$//')"
+  echo "| $n | $cat_ | $cmd | ${short//|//} | ${ms:-} | $path${first:+ (1st ${first})} | $pkg | $mark |" >> "$REPORT"
+  echo "$cat_,\"$cmd\",$ok,${ms:-},${first:-},$path,$pkg,\"${short//\"/}\"" >> "$CSV"
+  echo "[$mark] ($cat_) $cmd -> $short  [$pkg, ${ms:-?} ms, $path]"
 done 3< e2e/scenarios.txt
 
 echo "" >> "$REPORT"; echo "**$pass passed, $fail failed of $n**" >> "$REPORT"
+python3 e2e/summary.py "$CSV" >> "$REPORT" || true
 dump > "$OUT/vajra-log.txt"
 adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
-grep -E "AndroidRuntime|FATAL|com.vajra.agent" "$OUT/logcat.txt" | grep -iE "fatal|exception|error" | head -200 > "$OUT/crashes.txt"
+grep -E "AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -200 > "$OUT/crashes.txt"
 adb shell pm list packages > "$OUT/packages.txt"
 cat "$REPORT"

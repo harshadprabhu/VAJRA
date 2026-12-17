@@ -9,7 +9,7 @@ object Lang {
 
     private val fillers = Regex(
         // ("like" is NOT a filler: "like this video")
-        "\\b(?:umm+|uhh*|hmm+|erm|basically|actually|just|quickly|real quick|right now|for me|" +
+        "\\b(?:um+|uh+|hm+|erm|er|ah+|ok so|so|basically|actually|just|quickly|real quick|right now|for me|" +
             "bro|bhai|yaar|dude|na|naa|please|pls|plz|kindly|jaldi|zara|thoda|abhi)\\b",
         RegexOption.IGNORE_CASE
     )
@@ -60,6 +60,8 @@ object Lang {
         "(?:gaana|gana|song|music|video|gaane) (?:band|rok|ruk|pause) (?:karo|kar do|kardo|do)" to "pause",
         "(?:gaana|gana|song|music|gaane) (?:bajao|chalao|lagao)" to "play music",
         "(?:awaaz|awaz|volume|sound) (?:badhao|tez karo|badha do|up karo|zyada karo)" to "volume up",
+        "(?:time|samay|waqt) (?:kya )?(?:hua|ho gaya|hai|hua hai|ho gaya hai)|kitne baje(?: hain| hai)?|kya time (?:hua|hai|ho gaya)(?: hai)?" to "what time is it",
+        "aaj (?:kya )?(?:date|tareekh|tarikh) hai|(?:date|tareekh|tarikh) kya hai" to "what's the date today",
         "(?:awaaz|awaz|volume|sound) (?:kam karo|dheere karo|kam kar do|down karo|ghatao)" to "volume down",
         "(?:brightness|roshni) (?:badhao|zyada karo|badha do|up karo)" to "brightness up",
         "(?:brightness|roshni) (?:kam karo|ghatao|kam kar do|down karo)" to "brightness down",

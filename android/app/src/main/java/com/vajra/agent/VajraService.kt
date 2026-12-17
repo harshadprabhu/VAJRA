@@ -980,7 +980,7 @@ class VajraService : AccessibilityService() {
      * then the browser named, then the phone's default. If Android still asks, picks Chrome
      * on that screen like a person would ("Just once").
      */
-    fun openWeb(url: String, preferred: String? = null): String {
+    fun openWeb(url: String, preferred: String? = null, newTab: Boolean = false): String {
         val browsers = listOfNotNull(
             preferred?.let { browserPackage(it) },
             "com.android.chrome", "com.chrome.beta", "com.sec.android.app.sbrowser", "org.mozilla.firefox",
@@ -989,6 +989,8 @@ class VajraService : AccessibilityService() {
         val pkg = browsers.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
         val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (pkg != null) i.setPackage(pkg)
+        // A fresh app id each time makes Chrome (and most browsers) open it in a new tab.
+        if (newTab) i.putExtra("create_new_tab", true).putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, "vajra-${System.currentTimeMillis()}")
         val before = currentPackage()
         startActivity(i)
         if (pkg == null) handleChooser(listOf("Chrome", "Samsung Internet", "Google", "Firefox", "Edge"), before)
