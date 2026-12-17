@@ -89,7 +89,7 @@ accessibility), not screenshots or video.
   Mic streams 40 ms PCM16 16 kHz chunks (VOICE_COMMUNICATION + AEC; audio mode IN_COMMUNICATION on the speaker so
   the echo canceller removes Vajra's own voice; without AEC the mic pauses while it talks). Model audio (24 kHz)
   plays on an AudioTrack; `interrupted` flushes it (barge-in). Screen: marked screenshot (numbered boxes) sent as
-  realtimeInput.video when the screen signature changes, max ~1.4/s, only if cloudScreenshots. Tools: look, tap,
+  realtimeInput.video on VajraService.onScreenChanged (window/content/scroll events), 120 ms settle, max 1/s, only if cloudScreenshots. Tools: look, tap,
   tap_point, type_text, scroll, press, open_link (safeUrl), open_app, wait -> AgentLoop.act (same checks: refuse
   changed elements, confirm risky labels, never type secrets); each tool returns the new element list. Session
   resumption handle + goAway reconnect. 2 failures -> normal path (ears/recogniser + Agent).

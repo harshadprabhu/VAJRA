@@ -51,8 +51,12 @@ class VajraService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event != null && event.packageName?.toString() != packageName &&
             (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
-        ) lastChangeAt = System.currentTimeMillis()
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+                event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED)
+        ) {
+            lastChangeAt = System.currentTimeMillis()
+            onScreenChanged?.invoke() // Vajra Live: send the new screen within a moment
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             val pkg = event.packageName?.toString() ?: return
             if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
@@ -64,6 +68,9 @@ class VajraService : AccessibilityService() {
         }
     }
     override fun onInterrupt() {}
+
+    /** Called on every screen change in another app (Vajra Live uses it instead of checking on a timer). */
+    @Volatile var onScreenChanged: (() -> Unit)? = null
 
     override fun onDestroy() {
         main.post { overlay?.destroy(); overlay = null }

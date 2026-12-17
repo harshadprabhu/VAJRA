@@ -146,6 +146,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
         LogBus.log("Live: ${c.name} ${c.args.toString().take(60)} -> ${r.take(60)} (${System.currentTimeMillis() - t0} ms)")
         service.waitForSettle(1200, 200)
         lastSig = "" // a fresh picture goes out now
+        if (screenChanged.availablePermits() == 0) screenChanged.release()
         "$r\n${look()}"
     }
 
@@ -226,20 +227,38 @@ class LiveSession(private val service: VajraService, private val onFail: (String
 
     // ---------------- eyes: the screen, sent when it changes (at most about once a second) ----------------
 
+    private val screenChanged = java.util.concurrent.Semaphore(0)
+    @Volatile private var lastFrameAt = 0L
+
+    /**
+     * Event-driven: Android tells Vajra the moment the screen changes; after 120 ms for it to settle, the
+     * new picture goes out. Google takes at most about one picture a second, so a change right after a
+     * picture waits out the rest of that second (no change is lost: the latest screen is sent).
+     */
     private fun startEyes() = Thread {
-        while (running) {
-            try {
-                Thread.sleep(700)
+        service.onScreenChanged = { if (screenChanged.availablePermits() == 0) screenChanged.release() }
+        try {
+            while (running) {
+                screenChanged.tryAcquire(2, java.util.concurrent.TimeUnit.SECONDS) // also re-checks now and then
+                if (!running) break
                 if (!ready || !prefs.cloudScreenshots) continue
-                synchronized(screen) {
-                    val sig = service.screenSignature()
-                    if (sig == lastSig) return@synchronized
-                    lastSig = sig
-                    labels = AgentText.labels(service.snapshot())
-                    val path = agent.markedScreenshot(service, service.controlIds()) ?: return@synchronized
-                    ws?.send(LiveText.picture(Base64.encodeToString(java.io.File(path).readBytes(), Base64.NO_WRAP)))
-                }
-            } catch (_: InterruptedException) { break } catch (_: Exception) {}
-        }
+                Thread.sleep(120)
+                val wait = 1000 - (System.currentTimeMillis() - lastFrameAt)
+                if (wait > 0) Thread.sleep(wait)
+                screenChanged.drainPermits()
+                try {
+                    synchronized(screen) {
+                        val sig = service.screenSignature()
+                        if (sig == lastSig) return@synchronized
+                        lastSig = sig
+                        labels = AgentText.labels(service.snapshot())
+                        val path = agent.markedScreenshot(service, service.controlIds()) ?: return@synchronized
+                        ws?.send(LiveText.picture(Base64.encodeToString(java.io.File(path).readBytes(), Base64.NO_WRAP)))
+                        lastFrameAt = System.currentTimeMillis()
+                    }
+                } catch (_: Exception) {}
+            }
+        } catch (_: InterruptedException) {
+        } finally { service.onScreenChanged = null }
     }.apply { name = "live-eyes"; isDaemon = true; start() }
 }
