@@ -83,6 +83,14 @@ accessibility), not screenshots or video.
   Stuck (screen unchanged) -> tell the AI, use the stronger model; 3x -> ask the user. Risky labels confirm.
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
+  Voice (`VoiceIn.kt`, `Hearing.kt`, pure `SpeechPick.kt` tested in NluCorpus.speechChecks): Vajra records the mic
+  itself and streams it into the recogniser via EXTRA_AUDIO_SOURCE (Android 13+; falls back to the on-device
+  recogniser, then to the recogniser's own mic, if refused), keeping a copy. Online recogniser (no PREFER_OFFLINE),
+  5 guesses + confidences, app/contact names as biasing strings. SpeechPick weighs guesses (known command +0.35,
+  names a real app/contact +0.30); unsure + consequential (open/call/send...) -> Gemma 4 (LiteRT-LM audioBackend)
+  transcribes the same recording -> else Gemma picks a guess -> else "Did you mean X?". No app opening on
+  partial speech any more. Tests: TestReceiver TEST_SPEAK (phone TTS -> 16 kHz PCM -> Vajra's ears), TEST_HEARD.
+  Emulator tests are MANUAL ONLY (workflow_dispatch); Harshad: at most 2 runs per round of work.
   Speed (Freefall-style): `PlanText.kt` + `Agent.planAndRun()`: the AI streams one simple command
   per line and each line runs through the instant engine (`runInstant`) as soon as it is complete;
   failures re-plan with the new screen (4 rounds). `LocalModel.stream` / `LlmClient.stream` (SSE).

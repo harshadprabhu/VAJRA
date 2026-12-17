@@ -1108,6 +1108,10 @@ class VajraService : AccessibilityService() {
 
     private var overlay: Overlay? = null
 
+    /** Emulator tests: hear a recording / these recogniser guesses through the normal voice path. */
+    fun testHear(pcm: ByteArray) = main.post { (overlay ?: Overlay(this).also { overlay = it }).let { it.showBubble(); it.hearRecording(pcm) } }
+    fun testGuesses(list: List<SpeechPick.Heard>) = main.post { (overlay ?: Overlay(this).also { overlay = it }).hearGuesses(list) }
+
     fun setBubbleVisible(show: Boolean) = main.post {
         val o = overlay ?: Overlay(this).also { overlay = it }
         if (show) o.showBubble() else o.hideBubble()

@@ -26,6 +26,11 @@ for p, rs in paths.items():
     ms = [int(r["ms"]) for r in rs if r["ms"]]
     print(f"| {p} | {len(rs)} | {statistics.median(ms) if ms else '-'} | {q(ms, 0.9) or '-'} | {targets.get(p, '-')} |")
 firsts = [int(r["first_step_ms"]) for r in rows if r["first_step_ms"]]
+for cat, label in (("voice", "Voice (spoken by TTS, heard by Vajra)"), ("guess", "Picking among recogniser guesses")):
+    vs = [r for r in rows if r["category"] == cat]
+    if vs:
+        vms = [int(r["ms"]) for r in vs if r["ms"]]
+        print(f"\n**{label}: {sum(int(r['ok']) for r in vs)}/{len(vs)} right**, median {statistics.median(vms) if vms else '-'} ms after the words were understood.")
 new = [r for r in rows if r["category"] == "new"]
 if new:
     nms = [int(r["ms"]) for r in new if r["ms"]]

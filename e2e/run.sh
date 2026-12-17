@@ -82,8 +82,18 @@ while IFS= read -r line <&3; do
   limit=60; [ "$cat_" = "new" ] && limit=120
   n=$((n+1))
   before=$(results)
+  linesBefore=$(dump | wc -l)
   t0=$(date +%s)
-  adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null
+  if [ "$cat_" = "voice" ]; then
+    # Spoken by the phone's own TTS voice and fed to Vajra's ears (the emulator has no microphone).
+    adb shell am broadcast $RX -a $PKG.TEST_SPEAK --es text "\"$cmd\"" >/dev/null
+  elif [ "$cat_" = "guess" ]; then
+    # As if the recogniser returned these guesses: "guess1|guess2 @ conf1,conf2"
+    hy="${cmd%% @ *}"; cf="${cmd##* @ }"
+    adb shell am broadcast $RX -a $PKG.TEST_HEARD --es hyps "\"$hy\"" --es conf "$cf" >/dev/null
+  else
+    adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null
+  fi
   while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt $limit ]; do sleep 0.7; done
   sleep 1.2
   if [ "$(results)" -le "$before" ]; then
@@ -95,7 +105,7 @@ while IFS= read -r line <&3; do
     res="$(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
   fi
   # This command's own log lines: from its "Command:" line to its "Result:" line.
-  seg="$(dump | awk -v c="Command: $cmd" 'index($0,c)==1{buf=""; on=1} on{buf=buf $0 "\n"} END{printf "%s", buf}')"
+  seg="$(dump | tail -n +$((linesBefore+1)))"
   path=instant
   echo "$seg" | grep -q '^Planner \[' && path=ai-plan
   echo "$seg" | grep -qE '^Step [0-9]+ \[(server|phone)' && path=ai-steps
@@ -118,6 +128,9 @@ while IFS= read -r line <&3; do
   if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
   ms=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
   short="$(echo "$res" | sed -E 's/  \([0-9]+ ms\)$//')"
+  # What Vajra heard (voice tests), shown before the result.
+  heardline="$(echo "$seg" | grep -E '^Command: ' | head -1 | sed 's/^Command: //; s/   (heard: .*//')"
+  if [ "$cat_" = "voice" ] || [ "$cat_" = "guess" ]; then short="heard \"$heardline\" → $short"; fi
   echo "| $n | $cat_ | $cmd | ${short//|//} | ${ms:-} | $path${first:+ (1st ${first})} | $pkg | $mark |" >> "$REPORT"
   echo "$cat_,\"$cmd\",$ok,${ms:-},${first:-},$path,$pkg,\"${short//\"/}\"" >> "$CSV"
   echo "[$mark] ($cat_) $cmd -> $short  [$pkg, ${ms:-?} ms, $path]"

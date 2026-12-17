@@ -659,11 +659,33 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** Picking what was really said from the recogniser's guesses. */
+    fun speechChecks(): List<String> {
+        val out = ArrayList<String>()
+        val names = listOf("Chrome", "YouTube", "Instagram", "Instamart", "WhatsApp", "Andy Fernandes", "Settings")
+        val ctx = Ctx(onHome = true, hour = 10)
+        val understood: (String) -> Boolean = { t -> Router.plan(Lang.normalise(t), ctx).let { p -> p.isNotEmpty() && p.none { it.startsWith("model") } } }
+        fun h(vararg p: Pair<String, Float>) = p.map { SpeechPick.Heard(it.first, it.second) }
+        fun t(label: String, hyps: List<SpeechPick.Heard>, want: String, sure: Boolean) {
+            val c = SpeechPick.pick(hyps, names, understood)
+            if (c == null || c.text != want || c.sure != sure) out.add("[speech] $label: got ${c?.text} sure=${c?.sure} (wanted $want sure=$sure)")
+        }
+        t("real app beats a misheard word", h("open crown" to 0.62f, "open chrome" to 0.58f), "open chrome", true)
+        t("the real app's spelling wins", h("open you tube" to 0.7f, "open youtube" to 0.65f), "open youtube", true)
+        t("a real app beats noise", h("opening star" to 0.6f, "open instagram" to 0.55f), "open instagram", true)
+        t("two real apps, close: not sure", h("open instagram" to 0.51f, "open instamart" to 0.49f), "open instagram", false)
+        t("confident is confident", h("message andy fernandes hi" to 0.93f, "message andy fernandez hi" to 0.4f), "message andy fernandes hi", true)
+        t("no scores: order counts", h("open settings" to -1f, "open setting" to -1f), "open settings", true)
+        if (!SpeechPick.consequential("open instagram") || SpeechPick.consequential("what time is it")) out.add("[speech] consequential")
+        if (!SpeechPick.mentions("open chrome please", "Chrome") || SpeechPick.mentions("open chromecast", "Chrome")) out.add("[speech] mentions")
+        return out
+    }
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

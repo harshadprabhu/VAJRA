@@ -2,10 +2,8 @@
 # runs e2e/scenarios.txt and publishes screenshots + logs to the "e2e-results" release.
 name: Emulator tests
 
+# Manual only (Harshad: at most two emulator runs per round of work). Start it from the Actions tab.
 on:
-  workflow_run:
-    workflows: ["Build Android app"]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +16,6 @@ concurrency:
 
 jobs:
   e2e:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:

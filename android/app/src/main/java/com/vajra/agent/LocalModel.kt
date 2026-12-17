@@ -32,6 +32,8 @@ object LocalModel {
     /** True when the model was loaded with image understanding. */
     @Volatile
     var hasVision = false
+    /** The loaded model can listen to speech (Gemma 4 with its audio part). */
+    @Volatile var hasAudio = false
         private set
     @Volatile
     var downloading = false
@@ -112,8 +114,11 @@ object LocalModel {
     fun load(ctx: Context) {
         if (engine != null) return
         val path = modelFile(ctx).path
-        data class Attempt(val name: String, val main: () -> Backend, val vision: (() -> Backend)?)
+        data class Attempt(val name: String, val main: () -> Backend, val vision: (() -> Backend)?, val audio: Boolean = false)
         val attempts = listOf(
+            // With ears too: Gemma 4 understands speech, used as a second listen when the recogniser isn't sure.
+            Attempt("GPU + vision + audio", { Backend.GPU() }, { Backend.GPU() }, audio = true),
+            Attempt("CPU + vision + audio", { Backend.CPU() }, { Backend.GPU() }, audio = true),
             Attempt("GPU + vision", { Backend.GPU() }, { Backend.GPU() }),
             Attempt("CPU + vision", { Backend.CPU() }, { Backend.GPU() }),
             Attempt("CPU + vision (CPU)", { Backend.CPU() }, { Backend.CPU() }),
@@ -128,6 +133,7 @@ object LocalModel {
                         modelPath = path,
                         backend = a.main(),
                         visionBackend = a.vision?.invoke(),
+                        audioBackend = if (a.audio) Backend.CPU() else null,
                         maxNumTokens = 4096,
                         maxNumImages = if (a.vision != null) 1 else null,
                         cacheDir = ctx.cacheDir.path,
@@ -137,6 +143,7 @@ object LocalModel {
                 engine = e
                 backendName = a.name
                 hasVision = a.vision != null
+                hasAudio = a.audio
                 return
             } catch (t: Throwable) {
                 lastError = t
@@ -154,6 +161,7 @@ object LocalModel {
         engine = null
         backendName = ""
         hasVision = false
+        hasAudio = false
     }
 
     /**
@@ -184,6 +192,22 @@ object LocalModel {
             Contents.of(user)
         }
         conversation.use { return it.sendMessage(message).toString() }
+    }
+
+    /**
+     * Writes down what was said in a short voice clip (WAV, 16 kHz mono). [names] are apps and people
+     * the speaker is likely to mention, so they're spelled the way the phone knows them.
+     */
+    fun transcribe(wav: ByteArray, names: List<String>): String {
+        val e = engine ?: throw IllegalStateException("On-device model not loaded")
+        if (!hasAudio) throw IllegalStateException("The on-device model was loaded without audio")
+        val conversation = e.createConversation(ConversationConfig(
+            systemInstruction = Contents.of("You write down short spoken phone commands exactly."),
+            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0)))
+        val prompt = "Transcribe the following speech segment in English into English text. The speaker is in India and may mix " +
+            "in Hindi words: write those in Latin letters (e.g. \"kholo\", \"karo\"). Names they may say: " +
+            names.take(80).joinToString(", ") + ". Only output the transcription, with no newlines."
+        conversation.use { return it.sendMessage(Contents.of(Content.AudioBytes(wav), Content.Text(prompt))).toString().trim().trim('"') }
     }
 
     /**
