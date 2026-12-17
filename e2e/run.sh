@@ -5,7 +5,8 @@ APK="$1"; OUT="results"; mkdir -p "$OUT"
 PKG=com.vajra.agent
 RX="-n $PKG/.TestReceiver"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-fg() { adb shell dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" | sed 's/.* \([a-zA-Z0-9_.]*\)\/.*/\1/' | tr -d '\r'; }
+# The app in front (the resumed activity: Vajra's own bubble windows don't count).
+fg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.* \([a-zA-Z0-9_.]*\)\/.*/\1/' | tr -d '\r'; }
 dump() { adb shell am broadcast $RX -a $PKG.TEST_DUMP >/dev/null; sleep 0.5; adb shell cat /sdcard/Android/data/$PKG/files/vajra-log.txt 2>/dev/null | tr -d '\r'; }
 results() { dump | grep -c '^Result: ' ; }
 

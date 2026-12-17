@@ -41,6 +41,7 @@ class VajraService : AccessibilityService() {
         Speaker.onSpeakingChanged = { on -> main.post { overlay?.onSpeaking(on) } }
         if (Prefs(this).bubble) setBubbleVisible(true)
         Agent.get(this).preload()
+        Thread { apps.all() }.start() // read app names now, not during your first command
     }
 
     /** When the screen of another app last changed (used to wait only as long as needed). */
@@ -471,8 +472,11 @@ class VajraService : AccessibilityService() {
 
     /** Like a person: if it isn't on screen, scroll down a few times looking for it, then tap it. */
     fun scrollAndTap(names: List<String>, maxScrolls: Int = 5): String? {
-        if (visibleNodes().none { it.isScrollable }) return null // nothing to scroll here
-        for (dir in listOf("down", "up")) {           // below first, then back up past where we started
+        val scrollables = visibleNodes().filter { it.isScrollable }
+        if (scrollables.isEmpty()) return null // nothing to scroll here
+        // Already scrolled down (e.g. after going back to a list)? Look above first, like a person would.
+        val scrolledDown = scrollables.any { n -> n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD } }
+        for (dir in if (scrolledDown) listOf("up", "down") else listOf("down", "up")) {
             for (i in 0 until if (dir == "down") maxScrolls else maxScrolls * 2) {
                 if (Agent.halting) return null
                 val before = screenSignature()
@@ -778,7 +782,7 @@ class VajraService : AccessibilityService() {
         return null
     }
 
-    val apps by lazy { AppFinder(this) }
+    val apps by lazy { AppFinder(this).also { it.refreshInBackground() } }
 
     /** True when no app is open (home screen, or only Vajra itself). */
     fun isOnHome(): Boolean {

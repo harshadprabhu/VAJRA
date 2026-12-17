@@ -26,8 +26,21 @@ class AppFinder(private val context: Context) {
      */
     fun all(): List<App> {
         val now = System.currentTimeMillis()
-        cached?.let { if (now - cachedAt < 120_000) return it }
-        return load().also { cached = it; cachedAt = now }
+        cached?.let {
+            // Never make a command wait for this: use the list we have, refresh it in the background.
+            if (now - cachedAt > 120_000) refreshInBackground()
+            return it
+        }
+        return load().also { cached = it; cachedAt = System.currentTimeMillis() }
+    }
+
+    /** Loads the list ahead of time (called when Vajra starts), so the first command is fast too. */
+    fun refreshInBackground() {
+        if (refreshing) return
+        refreshing = true
+        Thread {
+            try { load().let { cached = it; cachedAt = System.currentTimeMillis() } } catch (_: Exception) {} finally { refreshing = false }
+        }.apply { priority = Thread.MIN_PRIORITY; start() }
     }
 
     private fun load(): List<App> {
@@ -117,6 +130,8 @@ class AppFinder(private val context: Context) {
 
     companion object {
         @Volatile private var cached: List<App>? = null
+        @Volatile private var refreshing = false
+        @Volatile private var home: String? = null
         @Volatile private var cachedAt = 0L
         private val labels = java.util.concurrent.ConcurrentHashMap<String, String>()
     }
@@ -134,9 +149,9 @@ class AppFinder(private val context: Context) {
     }
 
     /** The phone's home screen app, so "open X" on the home screen launches X. */
-    fun homePackage(): String? = context.packageManager
+    fun homePackage(): String? = home ?: context.packageManager
         .resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-        ?.activityInfo?.packageName
+        ?.activityInfo?.packageName.also { home = it }
 
     /** A few installed app names close to what was said, for helpful error messages. */
     fun suggestions(spoken: String, n: Int = 3): List<String> {

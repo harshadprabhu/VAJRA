@@ -97,6 +97,15 @@ class Agent private constructor(private val context: Context) {
         }.start()
     }
 
+    /** Runs [block]; if it took long, says so in the log (how slow spots get found and fixed). */
+    private inline fun <T> timed(label: String, block: () -> T): T {
+        val t = System.currentTimeMillis()
+        val r = block()
+        val ms = System.currentTimeMillis() - t
+        if (ms > 300) log("Slow: $label took $ms ms")
+        return r
+    }
+
     private fun run(service: VajraService, rawCommand: String, goHome: Boolean): String {
         // Understand lazy / Hinglish phrasing first: "umm whatsapp kholo" -> "open WhatsApp".
         var fullCommand = Lang.normalise(rawCommand)
@@ -128,18 +137,18 @@ class Agent private constructor(private val context: Context) {
 
         // 0) Built-in skills on the whole command (messages and lists may contain "and").
         // ...unless it's clearly several commands that are each understood ("set an alarm for 7 and turn on silent mode").
-        val ctxNow = Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())
+        val ctxNow = timed("reading the screen") { Ctx(onHome = service.isOnHome(), app = service.currentAppLabel()) }
         if (!Rules.splitIsBetter(fullCommand, ctxNow)) {
-            skills.tryRun(service, fullCommand)?.let { return it }
+            timed("skills") { skills.tryRun(service, fullCommand) }?.let { return it }
             // Inside an app, "play any video" / "search for X" / "tap continue" act IN that app.
-            InApp.tryRun(service, fullCommand)?.let { return it }
-            everyday.tryRun(service, fullCommand)?.let { return it }
+            timed("in-app") { InApp.tryRun(service, fullCommand) }?.let { return it }
+            timed("everyday") { everyday.tryRun(service, fullCommand) }?.let { return it }
         }
 
         val recipeActions = ArrayList<JSONObject>()
         // Done this exact command before? Replay the remembered steps without the AI.
         run {
-            val saved = recipes.findActions(fullCommand)
+            val saved = timed("memory") { recipes.findActions(fullCommand) }
             if (saved != null && saved.isNotEmpty()) {
                 log("Replaying ${saved.size} remembered steps")
                 service.setStatus("Doing it the way that worked last time...")
@@ -171,7 +180,8 @@ class Agent private constructor(private val context: Context) {
             // ("open YouTube and play any video", "set an alarm for 7 and open YouTube")
             if (parts.size > 1) {
                 val ts = System.currentTimeMillis()
-                val r = skills.tryRun(service, parts[instant]) ?: InApp.tryRun(service, parts[instant]) ?: everyday.tryRun(service, parts[instant])
+                val r = timed("skills") { skills.tryRun(service, parts[instant]) } ?: timed("in-app") { InApp.tryRun(service, parts[instant]) }
+                    ?: timed("everyday") { everyday.tryRun(service, parts[instant]) }
                 if (r != null) {
                     log("Step ${instant + 1} [skill, ${System.currentTimeMillis() - ts} ms]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
