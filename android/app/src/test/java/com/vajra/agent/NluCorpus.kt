@@ -740,7 +740,29 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             c("groq", 65, false, ConductorText.Record(10, 1, 300.0)),
         )
         if (ConductorText.rank(learned, ConductorText.Job.QUICK).first() != "groq") out.add("[conductor] quick should prefer the proven fast AI")
-        if (ConductorText.rank(learned, ConductorText.Job.ACT).first() != "claude") out.add("[conductor] acting should prefer accuracy")
+        // Cost per useful step = time / accuracy: a 10x faster AI that's right 85% of the time beats a slow perfect one...
+        if (ConductorText.rank(learned, ConductorText.Job.ACT).first() != "groq") out.add("[conductor] 300 ms at 85% should beat 4 s at 98%")
+        // ...but one that's usually wrong doesn't: 1.5 s at ~38% costs ~3.9 s per useful step vs ~2.1 s.
+        val sloppy = listOf(
+            c("claude", 92, true, ConductorText.Record(10, 0, 2000.0)),
+            c("groq", 65, false, ConductorText.Record(3, 7, 1500.0)),
+        )
+        if (ConductorText.rank(sloppy, ConductorText.Job.ACT).first() != "claude") out.add("[conductor] accuracy should win when the fast one is often wrong")
+        // Your main AI wins a near tie.
+        val tie = listOf(c("gemini", 85, true).copy(priorMs = 1000), c("chatgpt", 90, true).copy(priorMs = 1400, main = true))
+        if (ConductorText.rank(tie, ConductorText.Job.ACT).first() != "chatgpt") out.add("[conductor] main AI should win a near tie")
+        // First-line timing: smoothed mean and spread; hedge at about the 90th percentile, within 0.9-4 s.
+        var r = ConductorText.Record()
+        listOf(1000L, 1200L, 900L, 1100L, 3000L).forEach { r = r.addFirst(it) }
+        val d = ConductorText.hedgeDelayMs(c("x", 80, true, r))
+        if (r.firstMs !in 1200.0..2000.0 || d !in 1500L..4000L) out.add("[conductor] first-line stats ${r.firstMs}/${Math.sqrt(r.firstVar)} hedge $d")
+        if (ConductorText.hedgeDelayMs(c("y", 80, true).copy(priorMs = 450)) != 900L) out.add("[conductor] hedge delay floor")
+        // Rate budget (AIMD): busy halves it and pauses; reserve keeps calls for the main task.
+        val b = ConductorText.Budget(10.0)
+        repeat(8) { b.used(1000L + it) }
+        if (!b.canUse(2000) || b.canUse(2000, reserve = 3)) out.add("[conductor] budget reserve")
+        b.tooMany(3000)
+        if (b.perMin != 5.0 || b.canUse(10_000) || !b.canUse(70_000)) out.add("[conductor] budget after 429: ${b.perMin}")
         // An AI that keeps failing on THIS app loses it to one that succeeds there.
         val perApp = listOf(
             c("claude", 92, true, ConductorText.Record(5, 0, 2000.0), ConductorText.Record(0, 4, 2000.0)),
@@ -748,7 +770,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         )
         if (ConductorText.rank(perApp, ConductorText.Job.ACT).first() != "gemini") out.add("[conductor] per-app record should count")
         // Scoreboard survives saving.
-        val board = mapOf("gemini" to ConductorText.Record(3, 1, 1500.0))
+        val board = mapOf("gemini" to ConductorText.Record(3, 1, 1500.0, 900.0, 40000.0))
         if (ConductorText.decode(ConductorText.encode(board)) != board) out.add("[conductor] scoreboard round trip")
         if (ConductorText.Record().add(true, 1000).add(false, 2000) != ConductorText.Record(1, 1, 1300.0)) out.add("[conductor] record maths")
         // Model picking from a provider's list.

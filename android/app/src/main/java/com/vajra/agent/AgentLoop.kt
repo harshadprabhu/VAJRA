@@ -37,6 +37,7 @@ class AgentLoop(
         var lastFailed = false
         var wantsLook = false
         var checks = 0
+        var wasStuck = false
         val skip = HashSet<String>() // AIs that were busy or refused during this task
         val t0 = System.currentTimeMillis()
         for (turn in 1..MAX_TURNS) {
@@ -66,8 +67,10 @@ class AgentLoop(
             // the next best takes a fresh look.
             val app = service.currentPackage()
             val order = conductor.order(ConductorText.Job.ACT, app, needVision = shot != null).filter { it !in skip }
-            val provider = (if (stuck > 0 && order.size > 1) order[1] else order.firstOrNull())
+            val turnOrder = if (stuck > 0 && order.size > 1) listOf(order[1], order[0]) + order.drop(2) else order
+            val provider = turnOrder.firstOrNull()
                 ?: return "Every connected AI is busy or refused right now. Try again in a moment, or add another AI."
+            if (stuck > 0) wasStuck = true
             val turnStart = System.currentTimeMillis()
             log("Agent turn $turn: looked in ${System.currentTimeMillis() - tl} ms" + (if (shot != null) " (with screenshot)" else "") +
                 ", ${Providers.info(provider).name} thinking")
@@ -83,7 +86,8 @@ class AgentLoop(
                 val split = AgentText.Lines()
                 try {
                     val onText: (String) -> Unit = { piece -> split.feed(piece).forEach { lines.put(it) } }
-                    llm.stream(AgentText.PROMPT, user, shot, 260, provider = provider, cancel = cancel, fast = !strong, onText = onText)
+                    // Hedged: the best AI starts; if it's slower than usual, the next one is asked too and the first line wins.
+                    conductor.hedged(turnOrder, app, AgentText.PROMPT, user, shot, 260, fast = !strong, outer = cancel, log = ::log, onText = onText)
                     split.flush().forEach { lines.put(it) }
                 } catch (e: LlmClient.AiError) {
                     lines.put("\u0000fatal " + (e.message ?: "AI error"))
@@ -105,8 +109,7 @@ class AgentLoop(
                 if (line.startsWith("\u0000fatal")) {
                     // This AI is busy / out of limit / refused: the next one takes over.
                     cancel.cancel(); aiFailed = true
-                    skip.add(provider)
-                    conductor.record(provider, app, false, System.currentTimeMillis() - turnStart)
+                    skip.addAll(turnOrder.take(2))
                     log("Conductor: ${Providers.info(provider).name}: ${line.removePrefix("\u0000fatal ").take(70)}; switching AI")
                     if (order.none { it !in skip }) return line.removePrefix("\u0000fatal ")
                     break
@@ -118,7 +121,9 @@ class AgentLoop(
                     is AgentText.Cmd.Done -> {
                         cancel.cancel()
                         // A second AI double-checks "done" on the real screen before Vajra says so.
-                        val doubt = if (checks < 2 && turn > 1) { checks++; verify(service, goal, provider, app) } else null
+                        // Only when there's reason to doubt (it got stuck, or it took many steps): a check costs a
+                        // whole extra round trip, so it stays off the quick path.
+                        val doubt = if (checks < 2 && (wasStuck || turn >= 4)) { checks++; verify(service, goal, provider, app) } else null
                         if (doubt != null) {
                             log("Conductor: checker says not done yet: $doubt")
                             history.add("${history.size + 1}. said done, but a check found: $doubt. Keep going.")

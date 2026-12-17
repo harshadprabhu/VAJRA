@@ -498,7 +498,7 @@ class Overlay(private val service: VajraService) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(service) else SpeechRecognizer.createSpeechRecognizer(service))
             .also { loopRecognizer = it; onDeviceNow = VoiceIn.useOnDevice }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { readyApp = null; readyContact = null; readyUrl = null; aiAskedAt = 0 }
+            override fun onReadyForSpeech(params: Bundle?) { readyApp = null; readyContact = null; readyUrl = null; aiAskedAt = 0; aiCalls = 0 }
             override fun onBeginningOfSpeech() { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -717,6 +717,8 @@ class Overlay(private val service: VajraService) {
     @Volatile private var readyUrl: String? = null
     @Volatile private var aiAskedAt = 0
     @Volatile private var aiBusy = false
+    @Volatile private var aiLastAt = 0L
+    @Volatile private var aiCalls = 0
     private val aiReadyWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /**
@@ -727,12 +729,17 @@ class Overlay(private val service: VajraService) {
     private fun askAiToGetReady(words: String) {
         val count = words.split(' ').count { it.isNotBlank() }
         if (count < 2 || count < aiAskedAt + 2 || aiBusy) return
+        // At most one every 1.5 s and 4 per sentence: getting ready must never use up the AI's budget.
+        val now = System.currentTimeMillis()
+        if (now - aiLastAt < 1500 || aiCalls >= 4) return
         val prefs = Prefs(service)
         if (prefs.mode == Prefs.MODE_LOCAL_ONLY) return
         val conductor = Conductor(service, prefs)
         val app = service.currentPackage()
-        val quick = conductor.order(ConductorText.Job.QUICK, app).firstOrNull() ?: return
-        aiAskedAt = count; aiBusy = true
+        // A spare AI (not the one that will do the main work), with budget to spare.
+        val quick = conductor.spare(app) ?: return
+        aiAskedAt = count; aiBusy = true; aiLastAt = now; aiCalls++
+        Conductor.budget(quick).used(now)
         aiReadyWorker.execute {
             try {
                 val t0 = System.currentTimeMillis()
@@ -759,6 +766,7 @@ class Overlay(private val service: VajraService) {
                 }
             } catch (e: Exception) {
                 // Getting ready is a bonus: a busy AI just means the full sentence does all the work.
+                if (e is LlmClient.AiError && e.code == 429) Conductor.budget(quick).tooMany(System.currentTimeMillis())
             } finally { aiBusy = false }
         }
     }

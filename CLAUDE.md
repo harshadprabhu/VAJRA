@@ -141,6 +141,15 @@ accessibility), not screenshots or video.
 ## Conductor (the judge between AIs) and providers
 - Providers.kt is data-driven (`Info`: base URL, key page, key prefix, strong/fast model, vision, quality prior, icon). To add an OpenAI-compatible AI, add one `Info` entry.
 - ConductorText.kt (pure, unit-tested in NluCorpus.conductorChecks): scores each connected AI per job (ACT accuracy-heavy, CHECK balanced, QUICK speed-heavy) from a quality prior plus a learned scoreboard (success rate overall and per app, average time). Conductor.kt applies it: the actor works each agent turn, a busy/refusing AI is skipped and the next takes over mid-task, a different AI checks "done" on the real screen (max 2 checks), quick questions go to the fastest, live questions go to Perplexity if connected.
+- The maths (Dec 17 2026, after Harshad found many AIs slower than ChatGPT alone): screen steps are a dependent
+  chain, so more AIs can't shorten it by working in parallel; they can only cut each step's slow tail and
+  absorb rate limits. Rank by expected ms per USEFUL step = (first-line time mean + 0.5 sd) / accuracy
+  (sqrt(accuracy) for quick answers), main AI x0.7. Each call is a hedged request (Conductor.hedged): best AI
+  first, second AI only if no first line by its p90 (clamped 0.9-4 s) or if the first fails; first complete line
+  wins, loser cancelled; no in-client retry when a backup exists. Per-AI AIMD budget (ConductorText.Budget,
+  Gemini starts at 10/min): 429 halves it and pauses 15 s. Background jobs (getting ready, checks) use
+  Conductor.spare(): a different AI with 3 calls of headroom; getting ready max 4 calls per sentence, 1 per 1.5 s.
+  The "done" double-check runs only after getting stuck or 4+ turns. No more racing every AI on every call.
 - Team mode (`team_mode`, default on) uses every connected AI ticked in the Team card; off = main AI only.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).

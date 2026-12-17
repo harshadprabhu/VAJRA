@@ -35,6 +35,14 @@ object Providers {
         val vision: Boolean = false, // can look at screenshots
         val quality: Int = 50,      // starting guess at accuracy (the scoreboard learns the real one)
         val icon: String = "•",
+    ) {
+        /** Typical time to the first line of a reply before Vajra has measured it (ms). */
+        val priorMs: Int get() = PRIOR_MS[name] ?: 1800
+    }
+
+    private val PRIOR_MS = mapOf(
+        "Groq" to 450, "Cerebras" to 450, "Google Gemini" to 1000, "Mistral" to 1200, "ChatGPT" to 1400,
+        "Claude" to 1500, "xAI Grok" to 1500, "Vajra Free" to 1500, "Perplexity" to 1800, "OpenRouter" to 2000, "DeepSeek" to 2500,
     )
 
     private val INFO = linkedMapOf(

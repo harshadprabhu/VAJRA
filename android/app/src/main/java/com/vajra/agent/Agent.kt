@@ -401,7 +401,9 @@ class Agent private constructor(private val context: Context) {
         // The Conductor picks who plans (no racing every AI on every command: that was slow and flaky).
         val swarm = false
         val useCloud = prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY
-        val planner = if (useCloud) Conductor(context, prefs).order(ConductorText.Job.QUICK, service.currentPackage()).firstOrNull() ?: prefs.provider else prefs.provider
+        val conductor = Conductor(context, prefs)
+        val planOrder = if (useCloud) conductor.order(ConductorText.Job.QUICK, service.currentPackage()) else emptyList()
+        val planner = planOrder.firstOrNull() ?: prefs.provider
         val usePhone = !useCloud && LocalModel.isDownloaded(context) && prefs.mode != Prefs.MODE_SERVER_ONLY
         if (!swarm && !useCloud && !usePhone) return null
         if (!swarm && usePhone && !LocalModel.isLoaded) LocalModel.load(context)
@@ -423,7 +425,8 @@ class Agent private constructor(private val context: Context) {
                 try {
                     val onText: (String) -> Unit = { piece -> splitter.feed(piece).forEach { queue.put(it) } }
                     if (swarm) Swarm.race(context, prefs, PlanText.PROMPT, user, 400, onWinner = { brain = "swarm: $it" }, onText = onText)
-                    else if (useCloud) llm.stream(PlanText.PROMPT, user, null, provider = planner, fast = true, onText = onText)
+                    else if (useCloud) conductor.hedged(planOrder.ifEmpty { listOf(planner) }, service.currentPackage(), PlanText.PROMPT, user, null, 400,
+                        fast = true, log = ::log, onText = onText)
                     else LocalModel.stream(PlanText.PROMPT, user, 220, onText)
                     splitter.flush().forEach { queue.put(it) }
                 } catch (e: LlmClient.AiError) {

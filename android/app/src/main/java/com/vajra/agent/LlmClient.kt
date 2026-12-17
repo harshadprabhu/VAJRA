@@ -28,7 +28,7 @@ class LlmClient(private val prefs: Prefs) {
     /** Streams the reply: onText gets each new piece as it arrives. Returns the whole reply. */
     fun stream(
         system: String, user: String, imagePath: String? = null, maxTokens: Int = 400,
-        provider: String = prefs.provider, cancel: Cancel? = null, fast: Boolean = false, onText: (String) -> Unit,
+        provider: String = prefs.provider, cancel: Cancel? = null, fast: Boolean = false, retry: Boolean = true, onText: (String) -> Unit,
     ): String {
         val p = provider
         this.cancel = cancel
@@ -50,7 +50,8 @@ class LlmClient(private val prefs: Prefs) {
         return try {
             once(first)
         } catch (e: AiError) {
-            if (!e.retryable || streamed || cancel?.cancelled == true) throw e
+            // With another AI standing by, a busy one hands over at once instead of retrying.
+            if (!retry || !e.retryable || streamed || cancel?.cancelled == true) throw e
             Thread.sleep(400)
             val fallback = prefs.modelFor(p).takeIf { it.contains("gemini", true) && !it.contains("lite", true) }?.let { "gemini-flash-lite-latest" }
             once(fallback)

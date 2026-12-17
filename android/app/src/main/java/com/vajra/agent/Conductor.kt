@@ -31,14 +31,106 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
         return connected().map { p ->
             val i = Providers.info(p)
             ConductorText.Candidate(p, i.quality, i.vision || p == Providers.CUSTOM,
-                board[p] ?: ConductorText.Record(), board["$p@$app"])
+                board[p] ?: ConductorText.Record(), board["$p@$app"], i.priorMs, main = p == prefs.provider)
         }
     }
 
     /** Who should do [job] on [app], best first. Your main AI wins ties while nothing is known yet. */
     fun order(job: ConductorText.Job, app: String, needVision: Boolean = false): List<String> {
         val ranked = ConductorText.rank(candidates(app), job, needVision)
-        return if (prefs.swarm) ranked else listOf(prefs.provider).filter { it in ranked }
+        val list = if (prefs.swarm) ranked else listOf(prefs.provider).filter { it in ranked }
+        // An AI that's out of its per-minute budget goes last (it would only answer "busy").
+        val now = System.currentTimeMillis()
+        return list.sortedBy { if (budget(it).canUse(now)) 0 else 1 }
+    }
+
+    /**
+     * For background jobs (getting ready while you talk, checks): an AI with spare budget that ISN'T the
+     * one doing the main work, so the two never queue behind each other or share a rate limit.
+     */
+    fun spare(app: String): String? {
+        val now = System.currentTimeMillis()
+        val main = order(ConductorText.Job.ACT, app).firstOrNull()
+        val quick = order(ConductorText.Job.QUICK, app).filter { budget(it).canUse(now, reserve = 3) }
+        return quick.firstOrNull { it != main } ?: quick.firstOrNull()?.takeIf { connected().size == 1 }
+    }
+
+    /**
+     * Streams one reply the fastest way the maths allows ("hedged request", as Google does for search):
+     * ask the best AI; if its first line hasn't come by its usual 90th-percentile time, ask the next one too,
+     * and keep whichever finishes a line first (the other is cancelled). If the first one fails outright,
+     * the next one starts at once. Costs about 10% extra calls; cuts the slow tail sharply.
+     * Returns the winner's id. Throws the last AiError only if every AI failed.
+     */
+    fun hedged(
+        order: List<String>, app: String, system: String, user: String, image: String?, maxTokens: Int,
+        fast: Boolean, outer: LlmClient.Cancel? = null, log: (String) -> Unit = {}, onText: (String) -> Unit,
+    ): String {
+        val ranked = order.take(2)
+        if (ranked.isEmpty()) throw LlmClient.AiError("No AI is connected. Add one in Vajra's settings.", 0, false)
+        val cands = candidates(app).associateBy { it.id }
+        val t0 = System.currentTimeMillis()
+        val race = SwarmText.Race(onText = onText)
+        val cancels = HashMap<String, LlmClient.Cancel>()
+        val errors = java.util.concurrent.ConcurrentHashMap<String, LlmClient.AiError>()
+        val lock = Object()
+        val running = HashSet<String>()
+        var firstAt = 0L
+        fun start(p: String) {
+            val c = LlmClient.Cancel(); cancels[p] = c; running.add(p)
+            budget(p).used(System.currentTimeMillis())
+            Thread {
+                try {
+                    LlmClient(prefs).stream(system, user, image, maxTokens, provider = p, cancel = c, fast = fast,
+                        retry = ranked.size == 1) { piece ->
+                        if (!race.feed(p, piece)) c.cancel()
+                        else if (race.winner == p && firstAt == 0L) { firstAt = System.currentTimeMillis(); synchronized(lock) { lock.notifyAll() } }
+                    }
+                    race.finished(p)
+                    if (race.winner == p) { budget(p).ok(); record(p, app, true, System.currentTimeMillis() - t0, if (firstAt > 0) firstAt - t0 else null) }
+                } catch (e: LlmClient.AiError) {
+                    if (!c.cancelled) {
+                        errors[p] = e
+                        if (e.code == 429) budget(p).tooMany(System.currentTimeMillis())
+                        record(p, app, false, System.currentTimeMillis() - t0)
+                    }
+                } catch (e: Exception) {
+                    if (!c.cancelled) errors[p] = LlmClient.AiError(e.message ?: "AI error", 0, true)
+                } finally {
+                    synchronized(lock) { running.remove(p); lock.notifyAll() }
+                }
+            }.apply { name = "hedge-$p" }.start()
+        }
+        val primary = ranked[0]
+        val backup = ranked.getOrNull(1)?.takeIf { budget(it).canUse(System.currentTimeMillis(), reserve = 1) }
+        val delay = cands[primary]?.let { ConductorText.hedgeDelayMs(it) } ?: 2500L
+        synchronized(lock) {
+            start(primary)
+            var hedgedYet = false
+            while (true) {
+                if (outer?.cancelled == true) { cancels.values.forEach { it.cancel() }; break }
+                val w = race.winner
+                if (w != null && w !in running) break               // the winner has finished streaming
+                if (w == null && running.isEmpty() && (hedgedYet || backup == null)) break // everyone failed
+                val now = System.currentTimeMillis()
+                if (!hedgedYet && backup != null && w == null && (now - t0 >= delay || primary in errors)) {
+                    hedgedYet = true
+                    log(if (primary in errors) "Conductor: ${Providers.info(primary).name} failed; ${Providers.info(backup).name} takes over"
+                        else "Conductor: ${Providers.info(primary).name} slow (${now - t0} ms); asking ${Providers.info(backup).name} too")
+                    start(backup)
+                    continue
+                }
+                lock.wait(if (!hedgedYet && backup != null && w == null) maxOf(1L, delay - (now - t0)).coerceAtMost(200) else 200)
+            }
+        }
+        val w = race.winner
+        cancels.filterKeys { it != w }.values.forEach { it.cancel() }
+        if (w == null) {
+            if (outer?.cancelled == true) throw RuntimeException("cancelled")
+            throw errors.values.lastOrNull() ?: LlmClient.AiError("No AI answered.", 0, true)
+        }
+        if (w != primary) log("Conductor: ${Providers.info(w).name} answered first (${System.currentTimeMillis() - t0} ms)")
+        return w
     }
 
     fun roles(app: String, needVision: Boolean) = ConductorText.roles(candidates(app), needVision)
@@ -47,10 +139,11 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
     fun webAI(): String? = Providers.PERPLEXITY.takeIf { it in connected() }
 
     /** Learns from every result: who succeeded, and how fast, overall and on this app. */
-    fun record(p: String, app: String, success: Boolean, ms: Long) = synchronized(LOCK) {
+    fun record(p: String, app: String, success: Boolean, ms: Long, firstMs: Long? = null) = synchronized(LOCK) {
         val board = ConductorText.decode(prefs.scoreboard)
-        board[p] = (board[p] ?: ConductorText.Record()).add(success, ms)
-        if (app.isNotBlank()) board["$p@$app"] = (board["$p@$app"] ?: ConductorText.Record()).add(success, ms)
+        fun upd(r: ConductorText.Record?) = (r ?: ConductorText.Record()).add(success, ms).let { if (firstMs != null) it.addFirst(firstMs) else it }
+        board[p] = upd(board[p])
+        if (app.isNotBlank()) board["$p@$app"] = upd(board["$p@$app"])
         // Keep it small: the 150 most used entries.
         val trimmed = board.entries.sortedByDescending { it.value.ok + it.value.fail }.take(150).associate { it.key to it.value }
         prefs.scoreboard = ConductorText.encode(trimmed)
@@ -65,9 +158,11 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
         for (p in order) {
             val t0 = System.currentTimeMillis()
             try {
-                return block(p).also { record(p, app, true, System.currentTimeMillis() - t0) }
+                budget(p).used(t0)
+                return block(p).also { record(p, app, true, System.currentTimeMillis() - t0); budget(p).ok() }
             } catch (e: LlmClient.AiError) {
                 record(p, app, false, System.currentTimeMillis() - t0)
+                if (e.code == 429) budget(p).tooMany(System.currentTimeMillis())
                 log("Conductor: ${Providers.info(p).name} couldn't (${e.message?.take(60)}); next AI")
                 last = e
             }
@@ -91,6 +186,9 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
 
     companion object {
         private val LOCK = Any()
+        private val budgets = java.util.concurrent.ConcurrentHashMap<String, ConductorText.Budget>()
+        /** Gemini's free tier allows about 10 a minute; others start at 30 and learn. */
+        fun budget(p: String): ConductorText.Budget = budgets.getOrPut(p) { ConductorText.Budget(if (p == Providers.GEMINI) 10.0 else 30.0) }
 
         /**
          * Asks a provider which models it offers and picks a strong one and a fast one automatically,

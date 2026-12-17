@@ -8,16 +8,26 @@ import org.json.JSONObject
  */
 object ConductorText {
 
-    /** How one AI has done: successes, failures and its typical reply time (smoothed). */
-    data class Record(val ok: Int = 0, val fail: Int = 0, val avgMs: Double = 0.0) {
-        fun add(success: Boolean, ms: Long) = Record(
-            ok + if (success) 1 else 0, fail + if (success) 0 else 1,
-            if (avgMs == 0.0) ms.toDouble() else avgMs * 0.7 + ms * 0.3,
+    /**
+     * How one AI has done: successes, failures, its typical whole-reply time, and its time to the first
+     * useful line (what matters when each line runs as it arrives) as a smoothed mean and variance.
+     */
+    data class Record(val ok: Int = 0, val fail: Int = 0, val avgMs: Double = 0.0, val firstMs: Double = 0.0, val firstVar: Double = 0.0) {
+        fun add(success: Boolean, ms: Long) = copy(
+            ok = ok + if (success) 1 else 0, fail = fail + if (success) 0 else 1,
+            avgMs = if (avgMs == 0.0) ms.toDouble() else avgMs * 0.7 + ms * 0.3,
         )
+        /** Exponentially weighted mean and variance (alpha 0.3) of time to the first line. */
+        fun addFirst(ms: Long): Record {
+            if (firstMs == 0.0) return copy(firstMs = ms.toDouble(), firstVar = (ms * 0.3) * (ms * 0.3))
+            val d = ms - firstMs
+            return copy(firstMs = firstMs + 0.3 * d, firstVar = 0.7 * (firstVar + 0.3 * d * d))
+        }
     }
 
-    /** One connected AI, as the Conductor sees it. */
-    data class Candidate(val id: String, val quality: Int, val vision: Boolean, val record: Record, val appRecord: Record?)
+    /** One connected AI, as the Conductor sees it. [priorMs]: its typical first-line time before any is measured. */
+    data class Candidate(val id: String, val quality: Int, val vision: Boolean, val record: Record, val appRecord: Record?,
+                         val priorMs: Int = 1500, val main: Boolean = false)
 
     enum class Job { ACT, QUICK, CHECK }
 
@@ -33,20 +43,56 @@ object ConductorText {
         return overall * 0.4 + app * 0.6
     }
 
-    /** 1.0 for instant, 0.5 at 3 seconds, lower as it gets slower. Unknown speed counts as average. */
-    fun speed(c: Candidate): Double = if (c.record.avgMs <= 0) 0.5 else 1.0 / (1.0 + c.record.avgMs / 3000.0)
-
-    /** Working the screen needs accuracy most; quick answers and checks need speed most. */
-    fun score(c: Candidate, job: Job): Double = when (job) {
-        Job.ACT -> accuracy(c) * 0.8 + speed(c) * 0.2
-        Job.CHECK -> accuracy(c) * 0.6 + speed(c) * 0.4
-        Job.QUICK -> accuracy(c) * 0.4 + speed(c) * 0.6
+    /**
+     * Expected time to the first useful line: the learned mean plus half a standard deviation (a slow
+     * tail costs more than a fast one saves), else the whole-reply time, else the AI's typical speed.
+     */
+    fun expectedMs(c: Candidate): Double = when {
+        c.record.firstMs > 0 -> c.record.firstMs + 0.5 * Math.sqrt(c.record.firstVar)
+        c.record.avgMs > 0 -> c.record.avgMs
+        else -> c.priorMs.toDouble()
     }
 
-    /** Best first. Seeing the screen needs an AI that can look at pictures. */
+    /** The 90th-percentile first-line time: when to stop waiting and ask a second AI too. */
+    fun hedgeDelayMs(c: Candidate): Long {
+        val p90 = if (c.record.firstMs > 0) c.record.firstMs + 1.28 * Math.sqrt(c.record.firstVar) else c.priorMs * 1.6
+        return p90.toLong().coerceIn(900, 4000)
+    }
+
+    /**
+     * The one number that decides: expected seconds per USEFUL step. A step that's wrong has to be
+     * done again, so an AI right a of the time needs 1/a tries on average (geometric): cost = T / a.
+     * Quick answers aren't redone when slightly off, so accuracy counts less there (sqrt a).
+     * Your main AI is trusted more (x0.7) until its record says otherwise.
+     */
+    fun cost(c: Candidate, job: Job): Double {
+        val a = accuracy(c).coerceIn(0.05, 1.0)
+        val base = expectedMs(c) / if (job == Job.QUICK) Math.sqrt(a) else a
+        return if (c.main) base * 0.7 else base
+    }
+
+    /** Best first (lowest cost). Seeing the screen needs an AI that can look at pictures. */
     fun rank(cands: List<Candidate>, job: Job, needVision: Boolean = false): List<String> =
         cands.filter { !needVision || it.vision }.ifEmpty { cands }
-            .sortedByDescending { score(it, job) }.map { it.id }
+            .sortedBy { cost(it, job) }.map { it.id }
+
+    /**
+     * Requests-per-minute budget for one AI, learned AIMD-style (like TCP): +1 per minute allowed after
+     * each success, halved and a 15 s pause after a "too many requests". Keeps Vajra under free-tier
+     * limits so the AI is never busy when it matters. [reserve]: calls kept free for the main task.
+     */
+    class Budget(var perMin: Double = 30.0) {
+        private val calls = ArrayDeque<Long>()
+        var pausedUntil = 0L
+            private set
+        @Synchronized fun canUse(now: Long, reserve: Int = 0): Boolean {
+            while (calls.isNotEmpty() && now - calls.first() > 60_000) calls.removeFirst()
+            return now >= pausedUntil && calls.size + reserve < perMin
+        }
+        @Synchronized fun used(now: Long) { calls.addLast(now) }
+        @Synchronized fun ok() { perMin = minOf(120.0, perMin + 1) }
+        @Synchronized fun tooMany(now: Long) { perMin = maxOf(2.0, perMin / 2); pausedUntil = now + 15_000 }
+    }
 
     /** The roles for one task: who works, who double-checks, who answers quick things. */
     data class Roles(val actor: String?, val checker: String?, val quick: String?)
@@ -62,7 +108,7 @@ object ConductorText {
     // ---------- scoreboard storage ----------
 
     fun encode(board: Map<String, Record>): String = JSONObject().apply {
-        board.forEach { (k, r) -> put(k, JSONObject().put("ok", r.ok).put("fail", r.fail).put("ms", r.avgMs)) }
+        board.forEach { (k, r) -> put(k, JSONObject().put("ok", r.ok).put("fail", r.fail).put("ms", r.avgMs).put("f", r.firstMs).put("v", r.firstVar)) }
     }.toString()
 
     fun decode(json: String?): MutableMap<String, Record> {
@@ -70,7 +116,7 @@ object ConductorText {
         if (json.isNullOrBlank()) return out
         return try {
             val o = JSONObject(json)
-            o.keys().forEach { k -> o.optJSONObject(k)?.let { out[k] = Record(it.optInt("ok"), it.optInt("fail"), it.optDouble("ms", 0.0)) } }
+            o.keys().forEach { k -> o.optJSONObject(k)?.let { out[k] = Record(it.optInt("ok"), it.optInt("fail"), it.optDouble("ms", 0.0), it.optDouble("f", 0.0), it.optDouble("v", 0.0)) } }
             out
         } catch (_: Exception) { out }
     }
