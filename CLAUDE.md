@@ -156,6 +156,10 @@ accessibility), not screenshots or video.
   Gemini starts at 10/min): 429 halves it and pauses 15 s. Background jobs (getting ready, checks) use
   Conductor.spare(): a different AI with 3 calls of headroom; getting ready max 4 calls per sentence, 1 per 1.5 s.
   The "done" double-check runs only after getting stuck or 4+ turns. No more racing every AI on every call.
+- Splitting chained commands (Graph.kt, pure GraphText.kt tested in graphChecks): when a command sends/shares something
+  and has more parts (Graph.worthIt), one fast AI call turns it into jobs (route/place/search links, contact, write,
+  show, send, agent). Jobs run in rounds (waves of the dependency graph): no-screen jobs in parallel (writes rotate
+  across AIs), screen jobs one at a time (one screen). Time = longest chain (span), not the sum. Bad plan -> normal path.
 - Team mode (`team_mode`, default on) uses every connected AI ticked in the Team card; off = main AI only.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).

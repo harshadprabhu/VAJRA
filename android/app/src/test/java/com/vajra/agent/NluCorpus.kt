@@ -681,6 +681,37 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** Splitting chained commands into parallel jobs. */
+    fun graphChecks(): List<String> {
+        val out = ArrayList<String>()
+        val plan = """
+            A = route here -> Dapoli
+            B = contact Madhura
+            C = write Tell Madhura the plan is on 8 October, we have to go, and ask if she's ready. Include this route link: {A}
+            D = send whatsapp B C
+        """.trimIndent()
+        val nodes = GraphText.parse(plan)
+        if (nodes == null) out.add("[graph] good plan refused")
+        else {
+            val w = GraphText.waves(nodes)!!.map { wave -> wave.map { it.id } }
+            // A and B together, then C (needs A's link), then D. The span is 3 rounds, not 4 sequential jobs.
+            if (w != listOf(listOf("A", "B"), listOf("C"), listOf("D"))) out.add("[graph] waves $w")
+        }
+        val url = GraphText.routeUrl("here -> Dapoli")
+        if (url != "https://www.google.com/maps/dir/?api=1&destination=Dapoli&travelmode=driving") out.add("[graph] route $url")
+        if (!GraphText.routeUrl("Andheri West -> Powai").contains("origin=Andheri+West")) out.add("[graph] route with origin")
+        if (GraphText.fill("go {A} now", mapOf("A" to "x")) != "go x now") out.add("[graph] fill")
+        // Unusable plans fall back to the normal path.
+        fun bad(p: String, why: String) { if (GraphText.parse(p) != null) out.add("[graph] should refuse: $why") }
+        bad("none", "single step")
+        bad("A = route here -> Goa", "one job only")
+        bad("A = contact Madhura\nB = send whatsapp A C", "missing job C")
+        bad("A = write hi {B}\nB = write hi {A}", "a loop")
+        bad("A = route here -> Goa\nB = write hi\nC = send whatsapp A B", "sending to a route, not a person")
+        bad("A = delete everything\nB = write hi", "unknown job")
+        return out
+    }
+
     /** AI ears: when speech starts and ends, and cleaning what the transcriber returns. */
     fun earsChecks(): List<String> {
         val out = ArrayList<String>()
@@ -808,7 +839,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + earsChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + prepChecks() + earsChecks() + graphChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")
