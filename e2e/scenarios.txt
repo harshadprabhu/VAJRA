@@ -1,0 +1,37 @@
+# One test per line:  command | what should be on screen afterwards (package regex, or - for any) | what the result should say (regex, or - for any)
+# Lines starting with @ are setup steps for the runner.
+@home
+open settings | com.android.settings | -
+scroll down | com.android.settings | -
+tap on network and internet | com.android.settings | -
+go back | com.android.settings | -
+go home | launcher|nexuslauncher | -
+settings kholo | com.android.settings | -
+@home
+what time is it | - | \d{1,2}:\d{2}|\d{1,2} ?(am|pm)
+what is 25 times 4 | - | 100
+set a timer for 5 minutes | - | -
+@home
+add a note buy milk | - | (?i)noted|buy milk
+read my notes | - | (?i)buy milk
+volume up | - | -
+turn on the torch | - | -
+set brightness to 50 percent | - | -
+@home
+open chrome | com.android.chrome | -
+search google for mumbai weather | com.android.chrome | -
+summarise this page | - | -
+@home
+open contacts | contacts | -
+@home
+open the clock app and start the stopwatch | deskclock|clock | -
+@home
+open settings and turn on dark theme | com.android.settings | -
+@home
+turn on swarm mode | - | (?i)swarm mode on
+open settings and open the display settings | com.android.settings | -
+@home
+open settings | com.android.settings | -
+summarise the whole page | - | -
+@home
+turn off swarm mode | - | (?i)swarm mode off

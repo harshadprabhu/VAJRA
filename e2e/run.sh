@@ -1,0 +1,75 @@
+#!/bin/bash
+# Runs inside the emulator job: installs Vajra, switches it on, runs every scenario, collects proof.
+set -u
+APK="$1"; OUT="results"; mkdir -p "$OUT"
+PKG=com.vajra.agent
+RX="-n $PKG/.TestReceiver"
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+fg() { adb shell dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" | sed 's/.* \([a-zA-Z0-9_.]*\)\/.*/\1/' | tr -d '\r'; }
+dump() { adb shell am broadcast $RX -a $PKG.TEST_DUMP >/dev/null; sleep 0.5; adb shell cat /sdcard/Android/data/$PKG/files/vajra-log.txt 2>/dev/null | tr -d '\r'; }
+results() { dump | grep -c '^Result: ' ; }
+
+adb install -r -g "$APK" || exit 1
+for p in RECORD_AUDIO READ_CONTACTS CALL_PHONE READ_CALENDAR POST_NOTIFICATIONS READ_MEDIA_IMAGES; do
+  adb shell pm grant $PKG android.permission.$p 2>/dev/null
+done
+adb shell appops set $PKG WRITE_SETTINGS allow
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.VajraService
+adb shell settings put secure accessibility_enabled 1
+sleep 4
+
+# The app screen (glass design): top, middle, bottom.
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
+shot app-1-top
+adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-2
+adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-3
+adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-4
+adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-5-bottom
+
+# Brains: Gemini (your test key) plus the same key through the "other server" slot, so swarm has two AIs.
+if [ -n "${GEMINI_KEY:-}" ]; then
+  adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider custom --es baseurl https://generativelanguage.googleapis.com/v1beta/openai --es key "$GEMINI_KEY" --es model gemini-flash-lite-latest >/dev/null
+  adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider gemini --es key "$GEMINI_KEY" --es mode server_only --es members gemini,custom >/dev/null
+fi
+sleep 1
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; shot app-6-configured
+
+REPORT="$OUT/report.md"
+echo "| # | Command | Result | Time | Screen | Check |" > "$REPORT"
+echo "|---|---|---|---|---|---|" >> "$REPORT"
+n=0; pass=0; fail=0
+while IFS= read -r line; do
+  [[ -z "$line" || "$line" == \#* ]] && continue
+  if [[ "$line" == "@home" ]]; then adb shell input keyevent KEYCODE_HOME; sleep 1.5; continue; fi
+  cmd="$(echo "$line" | cut -d'|' -f1 | sed 's/ *$//')"
+  wantpkg="$(echo "$line" | cut -d'|' -f2 | xargs)"
+  wantres="$(echo "$line" | cut -d'|' -f3- | sed 's/^ *//; s/ *$//')"
+  n=$((n+1))
+  before=$(results)
+  t0=$(date +%s)
+  adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null
+  # Wait for Vajra's answer (up to 75 s).
+  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt 75 ]; do sleep 1.5; done
+  sleep 1.5
+  res="$(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
+  [ "$(results)" -le "$before" ] && { res="(no result in 75 s)"; adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; sleep 3; }
+  pkg="$(fg)"
+  name=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
+  shot "$name"
+  ok=1
+  if [ "$wantpkg" != "-" ] && ! echo "$pkg" | grep -Eqi "$wantpkg"; then ok=0; fi
+  if [ "$wantres" != "-" ] && ! echo "$res" | grep -Eq "$wantres"; then ok=0; fi
+  if echo "$res" | grep -Eqi "^(Error:|\(no result)"; then ok=0; fi
+  if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
+  secs=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
+  echo "| $n | $cmd | ${res//|//} | ${secs:-} ms | $pkg | $mark |" >> "$REPORT"
+  echo "[$mark] $cmd -> $res  [$pkg]"
+done < e2e/scenarios.txt
+
+echo "" >> "$REPORT"; echo "**$pass passed, $fail failed of $n**" >> "$REPORT"
+dump > "$OUT/vajra-log.txt"
+adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
+grep -E "AndroidRuntime|FATAL|com.vajra.agent" "$OUT/logcat.txt" | grep -iE "fatal|exception|error" | head -200 > "$OUT/crashes.txt"
+adb shell pm list packages > "$OUT/packages.txt"
+cat "$REPORT"

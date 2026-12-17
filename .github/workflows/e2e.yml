@@ -1,0 +1,57 @@
+# End-to-end tests on an Android emulator: installs the newest APK, switches Vajra on,
+# runs e2e/scenarios.txt and publishes screenshots + logs to the "e2e-results" release.
+name: Emulator tests
+
+on:
+  workflow_run:
+    workflows: ["Build Android app"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  e2e:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the newest APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release download latest --pattern "*.apk" --output vajra.apk
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the scenarios on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GEMINI_KEY: ${{ secrets.VAJRA_TEST_GEMINI_KEY }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash e2e/run.sh vajra.apk
+
+      - name: Publish results
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d results ] || exit 0
+          cd results && zip -qr ../e2e-results.zip . && cd ..
+          gh release view e2e-results >/dev/null 2>&1 || gh release create e2e-results --title "Emulator test results" --notes "Latest emulator run." --prerelease
+          gh release upload e2e-results e2e-results.zip --clobber
+          cat results/report.md >> "$GITHUB_STEP_SUMMARY" || true
