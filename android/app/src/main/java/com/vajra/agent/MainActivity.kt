@@ -140,9 +140,10 @@ class MainActivity : Activity() {
         col.addView(aiCard)
 
         // Swarm
-        col.addView(ui.section("Swarm"))
+        col.addView(ui.section("Team"))
         val swarm = ui.card(18, 8)
-        swarm.addView(ui.toggleRow("Swarm mode", "Your AIs race to plan; the fastest starts. Long pages are split between them.", prefs.swarm) {
+        swarm.addView(ui.toggleRow("Use all my AIs together",
+            "The Conductor gives each AI the job it's best at, learns who does best on each app, and switches when one is busy.", prefs.swarm) {
             prefs.swarm = it; refreshSwarm(); refreshHero()
         })
         swarmChips = FlowLayout(this, ui.px(8)).apply { setPadding(0, ui.px(4), 0, ui.px(4)) }
@@ -315,26 +316,23 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ AI choice
 
-    private val ICONS = mapOf(
-        Providers.FREE to "V", Providers.CHATGPT to "O", Providers.CLAUDE to "A",
-        Providers.GEMINI to "G", Providers.OPENROUTER to "R", Providers.CUSTOM to "⋯",
-    )
 
     private fun refreshAi() {
         if (!::aiRows.isInitialized) return
         aiRows.removeAllViews()
-        Providers.ALL.forEachIndexed { i, p ->
+        // Connected AIs first, then the ones you could add.
+        Providers.ALL.sortedBy { if (prefs.readyFor(it) || it == prefs.provider) 0 else 1 }.forEachIndexed { i, p ->
             if (i > 0) aiRows.addView(ui.divider())
             val name = Providers.label(p).substringBefore(" (")
             val detail = Providers.label(p).substringAfter(" (", "").removeSuffix(")")
             val chosen = prefs.provider == p
             val trailing: View = when {
-                chosen && prefs.readyFor(p) -> ui.pill("In use", Ui.BLUE)
+                chosen && prefs.readyFor(p) -> ui.pill("Main", Ui.BLUE)
                 chosen -> ui.pill("Set up below", Ui.BLUE)
                 prefs.readyFor(p) -> ui.pill("Connected", Ui.GOOD)
                 else -> ui.text("›", 22f, Ui.FAINT)
             }
-            aiRows.addView(ui.listRow(ICONS[p] ?: "•", name, detail, trailing, if (chosen) Ui.BLUE else Ui.SUB).apply {
+            aiRows.addView(ui.listRow(Providers.info(p).icon, name, detail, trailing, if (chosen) Ui.BLUE else Ui.SUB).apply {
                 isClickable = true
                 background = if (chosen) android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = ui.pxf(16f); setColor(Ui.alpha(Ui.BLUE, 0.08f))
@@ -376,6 +374,19 @@ class MainActivity : Activity() {
             else -> {
                 val name = Providers.label(p).substringBefore(" (")
                 Providers.keyHelp(p).takeIf { it.isNotBlank() }?.let { aiDetails.addView(ui.sub(it)); aiDetails.addView(ui.space(12)) }
+                if (p == Providers.OPENROUTER) {
+                    aiDetails.addView(ui.primary(if (prefs.readyFor(p)) "Signed in with OpenRouter ✓" else "Sign in with OpenRouter") {
+                        toast("Opening OpenRouter sign-in…")
+                        OpenRouterSignIn.start(applicationContext, prefs) { problem ->
+                            runOnUiThread {
+                                refreshAi(); refreshHero(); refreshSwarm()
+                                toast(problem ?: "Connected to OpenRouter")
+                                addLog(problem?.let { "OpenRouter sign-in: $it" } ?: "Signed in with OpenRouter")
+                            }
+                        }
+                    })
+                    aiDetails.addView(ui.sub("or paste a key:").apply { setPadding(0, ui.px(10), 0, ui.px(6)) })
+                }
                 Providers.keyUrl(p)?.let { url ->
                     aiDetails.addView(ui.primary(if (p == Providers.GEMINI) "Get my free Gemini key" else "Get my $name key") {
                         waitingForKey = p
@@ -395,6 +406,8 @@ class MainActivity : Activity() {
                     prefs.setModelFor(p, model.text.toString())
                     refreshAi(); refreshHero(); refreshSwarm()
                     toast("Saved")
+                    // Ask the provider which models it has and pick a strong and a fast one automatically.
+                    Thread { Conductor.autoPickModels(prefs, p)?.let { note -> runOnUiThread { toast(note); refreshAi() } } }.start()
                 })
             }
         }
@@ -429,7 +442,7 @@ class MainActivity : Activity() {
     private fun refreshSwarm() {
         if (!::swarmChips.isInitialized) return
         swarmChips.removeAllViews()
-        for (m in Providers.ALL + Swarm.PHONE) {
+        for (m in Providers.ALL.filter { prefs.readyFor(it) } + Swarm.PHONE) {
             val ready = if (m == Swarm.PHONE) LocalModel.isDownloaded(this) else prefs.readyFor(m)
             val picked = m in prefs.swarmMembers
             val label = if (m == Swarm.PHONE) "On-phone" else Providers.label(m).substringBefore(" (")
@@ -450,8 +463,10 @@ class MainActivity : Activity() {
                 }
             })
         }
-        val n = Swarm.members(this, prefs).size
-        swarmCount.text = if (n >= 2) "$n AIs will work together." else "Needs two or more AIs set up (now $n)."
+        val c = Conductor(this, prefs)
+        val n = c.connected().size
+        swarmCount.text = if (n >= 2 && prefs.swarm) c.describe() else if (n >= 2) "Team mode is off: only your main AI is used."
+            else "Connect two or more AIs above to work as a team (now $n)."
         swarmCount.setTextColor(if (n >= 2 && prefs.swarm) Ui.GOOD else Ui.SUB)
     }
 

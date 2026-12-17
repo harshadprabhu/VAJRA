@@ -681,11 +681,43 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         return out
     }
 
+    /** The Conductor's judgement: who does which job, learning from results. */
+    fun conductorChecks(): List<String> {
+        val out = ArrayList<String>()
+        val R = ConductorText.Record()
+        fun c(id: String, q: Int, v: Boolean, r: ConductorText.Record = R, app: ConductorText.Record? = null) = ConductorText.Candidate(id, q, v, r, app)
+        // Nothing learned yet: reputation decides; seeing the screen needs a model that can see.
+        val fresh = listOf(c("claude", 92, true), c("gemini", 85, true), c("groq", 65, false), c("perplexity", 75, false))
+        val r1 = ConductorText.roles(fresh, needVision = true)
+        if (r1.actor != "claude" || r1.checker != "gemini") out.add("[conductor] fresh roles: $r1")
+        // A fast AI wins quick jobs once it has proven fast; a slow one loses them.
+        val learned = listOf(
+            c("claude", 92, true, ConductorText.Record(10, 0, 4000.0)),
+            c("groq", 65, false, ConductorText.Record(10, 1, 300.0)),
+        )
+        if (ConductorText.rank(learned, ConductorText.Job.QUICK).first() != "groq") out.add("[conductor] quick should prefer the proven fast AI")
+        if (ConductorText.rank(learned, ConductorText.Job.ACT).first() != "claude") out.add("[conductor] acting should prefer accuracy")
+        // An AI that keeps failing on THIS app loses it to one that succeeds there.
+        val perApp = listOf(
+            c("claude", 92, true, ConductorText.Record(5, 0, 2000.0), ConductorText.Record(0, 4, 2000.0)),
+            c("gemini", 85, true, ConductorText.Record(5, 0, 2000.0), ConductorText.Record(4, 0, 2000.0)),
+        )
+        if (ConductorText.rank(perApp, ConductorText.Job.ACT).first() != "gemini") out.add("[conductor] per-app record should count")
+        // Scoreboard survives saving.
+        val board = mapOf("gemini" to ConductorText.Record(3, 1, 1500.0))
+        if (ConductorText.decode(ConductorText.encode(board)) != board) out.add("[conductor] scoreboard round trip")
+        if (ConductorText.Record().add(true, 1000).add(false, 2000) != ConductorText.Record(1, 1, 1300.0)) out.add("[conductor] record maths")
+        // Model picking from a provider's list.
+        val m = ConductorText.pickModels(listOf("text-embedding-3", "grok-4", "grok-4-fast", "grok-4.1", "grok-4.1-mini", "whisper-1"))
+        if (m != ("grok-4.1" to "grok-4.1-mini")) out.add("[conductor] pickModels: $m")
+        return out
+    }
+
     /** Every case that Vajra gets wrong, as readable lines. Empty means all good. */
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + speechChecks() + conductorChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

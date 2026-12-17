@@ -72,6 +72,21 @@ class Prefs(context: Context) {
         if (p == Providers.CUSTOM) model = v else sp.edit().putString("model_$p", v.trim()).apply()
     }
 
+    /** The quick model for a provider (answers, yes/no checks), or the provider's default. Blank: same as [modelFor]. */
+    fun fastModelFor(p: String): String = sp.getString("fastmodel_$p", null)?.takeIf { it.isNotBlank() }
+        ?: Providers.defaultFastModel(p).ifBlank { modelFor(p) }
+    fun setFastModelFor(p: String, v: String) = sp.edit().putString("fastmodel_$p", v.trim()).apply()
+
+    /** The Conductor's scoreboard: how each AI has done, overall and per app. */
+    var scoreboard: String
+        get() = sp.getString("conductor_scores", "") ?: ""
+        set(v) = sp.edit().putString("conductor_scores", v).apply()
+
+    /** OpenRouter sign-in in progress (PKCE verifier), kept in case Android closes Vajra meanwhile. */
+    var pendingVerifier: String
+        get() = sp.getString("pending_verifier", "") ?: ""
+        set(v) = sp.edit().putString("pending_verifier", v).apply()
+
     /** A random id for this install, so the free tier can share its limits fairly. Not tied to the person. */
     val deviceId: String
         get() = sp.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also {
@@ -112,9 +127,10 @@ class Prefs(context: Context) {
         }
 
     /** Swarm mode: several AIs work on the same job at once (see Swarm.kt). */
+    /** Team mode (the Conductor): all connected AIs share the work. On by default (Harshad, Dec 2026). */
     var swarm: Boolean
-        get() = sp.getBoolean("swarm", false)
-        set(v) = sp.edit().putBoolean("swarm", v).apply()
+        get() = sp.getBoolean("team_mode", true)
+        set(v) = sp.edit().putBoolean("team_mode", v).apply()
 
     /** Which AIs join the swarm: provider ids plus Swarm.PHONE for the on-device model. */
     var swarmMembers: Set<String>

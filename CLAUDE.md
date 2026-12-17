@@ -129,3 +129,11 @@ accessibility), not screenshots or video.
 2. Central server (Oracle Always Free), recipe memory, camera OCR, Gmail
 3. App plugins (Premiere Pro UXP), photo search
 4. Shared recipe library, multiple accounts, paid GPU plan
+
+## Conductor (the judge between AIs) and providers
+- Providers.kt is data-driven (`Info`: base URL, key page, key prefix, strong/fast model, vision, quality prior, icon). To add an OpenAI-compatible AI, add one `Info` entry.
+- ConductorText.kt (pure, unit-tested in NluCorpus.conductorChecks): scores each connected AI per job (ACT accuracy-heavy, CHECK balanced, QUICK speed-heavy) from a quality prior plus a learned scoreboard (success rate overall and per app, average time). Conductor.kt applies it: the actor works each agent turn, a busy/refusing AI is skipped and the next takes over mid-task, a different AI checks "done" on the real screen (max 2 checks), quick questions go to the fastest, live questions go to Perplexity if connected.
+- Team mode (`team_mode`, default on) uses every connected AI ticked in the Team card; off = main AI only.
+- Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
+- On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).
+- Never add consumer-subscription logins for Claude or Gemini (their terms forbid third-party apps); API keys only.

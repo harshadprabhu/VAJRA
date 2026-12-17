@@ -32,7 +32,7 @@ class LlmClient(private val prefs: Prefs) {
     ): String {
         val p = provider
         this.cancel = cancel
-        val image = imagePath?.takeIf { p != Providers.FREE }?.let {
+        val image = imagePath?.takeIf { Providers.vision(p) || p == Providers.CUSTOM }?.let {
             android.util.Base64.encodeToString(java.io.File(it).readBytes(), android.util.Base64.NO_WRAP)
         }
         // A busy AI (503/429/5xx) gets one quick second try before anything streamed; Gemini's
@@ -40,14 +40,13 @@ class LlmClient(private val prefs: Prefs) {
         var streamed = false
         val counting: (String) -> Unit = { streamed = true; onText(it) }
         fun once(model: String?) = when (p) {
-            Providers.CLAUDE -> claude(system, user, image, maxTokens, counting)
+            Providers.CLAUDE -> claude(system, user, image, maxTokens, counting, model)
             Providers.CHATGPT -> chatgpt(system, user, image, counting)
             else -> openAiStyle(p, system, user, image, maxTokens, counting, model)
         }
         // Planning one short line at a time needs speed more than depth: Gemini's lite model
         // answers in about a second where the bigger one can take several.
-        val first = if (fast) prefs.modelFor(p).takeIf { it.contains("gemini", true) && !it.contains("lite", true) }
-            ?.let { "gemini-flash-lite-latest" } else null
+        val first = if (fast) prefs.fastModelFor(p).takeIf { it.isNotBlank() && it != prefs.modelFor(p) } else null
         return try {
             once(first)
         } catch (e: AiError) {
@@ -91,13 +90,13 @@ class LlmClient(private val prefs: Prefs) {
     }
 
     // --- Claude: Messages API with the person's own key ---
-    private fun claude(system: String, user: String, image: String?, maxTokens: Int, onText: (String) -> Unit): String {
+    private fun claude(system: String, user: String, image: String?, maxTokens: Int, onText: (String) -> Unit, modelOverride: String? = null): String {
         val content = JSONArray()
         if (image != null) content.put(JSONObject().put("type", "image").put("source",
             JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", image)))
         content.put(JSONObject().put("type", "text").put("text", user))
         val body = JSONObject()
-            .put("model", prefs.modelFor(Providers.CLAUDE)).put("max_tokens", maxTokens).put("stream", true)
+            .put("model", modelOverride ?: prefs.modelFor(Providers.CLAUDE)).put("max_tokens", maxTokens).put("stream", true)
             .put("temperature", 0.2).put("system", system)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
         val headers = mapOf(

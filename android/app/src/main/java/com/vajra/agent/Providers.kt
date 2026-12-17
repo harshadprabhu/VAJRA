@@ -1,12 +1,12 @@
 package com.vajra.agent
 
 /**
- * The cloud AIs Vajra can use. The person picks one; the phone's own model still handles
- * whatever it can first (unless "Server only" is chosen).
+ * Every AI Vajra can use. Connect as many as you like: the Conductor (Conductor.kt) gives each one
+ * the job it is best at. The phone's own model still handles whatever it can first.
  *
- * Only official ways in: Sign in with ChatGPT (OpenAI allows open-source apps to use it),
- * and API keys for Claude, Gemini and OpenRouter. Claude.ai and Gemini app logins can't be
- * used by other apps (Anthropic's and Google's rules), so they are not offered.
+ * Only official ways in: Sign in with ChatGPT and Sign in with OpenRouter (both allow apps like
+ * Vajra), and API keys for the rest. Claude.ai and Gemini app subscriptions can't be used by other
+ * apps (Anthropic's and Google's rules), so they are not offered as logins.
  */
 object Providers {
     const val FREE = "free"
@@ -14,59 +14,93 @@ object Providers {
     const val CLAUDE = "claude"
     const val GEMINI = "gemini"
     const val OPENROUTER = "openrouter"
+    const val PERPLEXITY = "perplexity"
+    const val GROQ = "groq"
+    const val DEEPSEEK = "deepseek"
+    const val MISTRAL = "mistral"
+    const val XAI = "xai"
+    const val CEREBRAS = "cerebras"
     const val CUSTOM = "custom"
 
-    val ALL = listOf(FREE, CHATGPT, CLAUDE, GEMINI, OPENROUTER, CUSTOM)
+    /** How a provider is shown and reached. */
+    data class Info(
+        val name: String,
+        val detail: String,
+        val base: String = "",
+        val keyUrl: String? = null,
+        val keyPattern: Regex? = null,
+        val help: String = "",
+        val strong: String = "",    // default model for hard work (seeing screens, planning)
+        val fast: String = "",      // default model for quick jobs (answers, yes/no checks)
+        val vision: Boolean = false, // can look at screenshots
+        val quality: Int = 50,      // starting guess at accuracy (the scoreboard learns the real one)
+        val icon: String = "•",
+    )
+
+    private val INFO = linkedMapOf(
+        FREE to Info("Vajra Free", "Qwen, no sign-in", quality = 40, icon = "V"),
+        CHATGPT to Info("ChatGPT", "sign in with your ChatGPT plan", vision = true, quality = 90, icon = "O"),
+        CLAUDE to Info("Claude", "your Anthropic API key", "https://api.anthropic.com/v1",
+            "https://console.anthropic.com/settings/keys", Regex("sk-ant-[0-9A-Za-z_-]{20,}"),
+            "Paid per use (a Claude Pro plan can't be used by other apps). Create a key, copy it, come back: Vajra fills it in.",
+            "claude-sonnet-5-5", "claude-haiku-5-5", vision = true, quality = 92, icon = "A"),
+        GEMINI to Info("Google Gemini", "your free API key", "https://generativelanguage.googleapis.com/v1beta/openai",
+            "https://aistudio.google.com/apikey", Regex("AIza[0-9A-Za-z_-]{30,}"),
+            "Free. Tap \"Create API key\", copy it and come back: Vajra fills it in. On the free plan Google may use what's sent to improve its products.",
+            "gemini-flash-latest", "gemini-flash-lite-latest", vision = true, quality = 85, icon = "G"),
+        OPENROUTER to Info("OpenRouter", "sign in: hundreds of models", "https://openrouter.ai/api/v1",
+            "https://openrouter.ai/keys", Regex("sk-or-[0-9A-Za-z_-]{20,}"),
+            "Sign in to connect hundreds of models (Qwen, DeepSeek, Llama, Grok, Mistral...). Models ending in :free cost nothing, with limits.",
+            "google/gemini-flash-latest", "qwen/qwen3-30b-a3b:free", vision = true, quality = 80, icon = "R"),
+        PERPLEXITY to Info("Perplexity", "your API key: live web answers", "https://api.perplexity.ai",
+            "https://www.perplexity.ai/settings/api", Regex("pplx-[0-9A-Za-z]{20,}"),
+            "Best for questions about now (news, prices, scores): answers come with sources from the web. Paid per use.",
+            "sonar-pro", "sonar", quality = 75, icon = "P"),
+        GROQ to Info("Groq", "your free key: very fast", "https://api.groq.com/openai/v1",
+            "https://console.groq.com/keys", Regex("gsk_[0-9A-Za-z]{20,}"),
+            "Free key, no card. The fastest replies: great for quick answers and checks.",
+            "qwen/qwen3-32b", "qwen/qwen3-32b", quality = 65, icon = "Q"),
+        DEEPSEEK to Info("DeepSeek", "your API key", "https://api.deepseek.com",
+            "https://platform.deepseek.com/api_keys", null, "Low cost, strong at reasoning. Text only.",
+            "deepseek-chat", "deepseek-chat", quality = 75, icon = "D"),
+        MISTRAL to Info("Mistral", "your API key", "https://api.mistral.ai/v1",
+            "https://console.mistral.ai/api-keys", null, "European models; has a free plan.",
+            "mistral-medium-latest", "mistral-small-latest", vision = true, quality = 70, icon = "M"),
+        XAI to Info("xAI Grok", "your API key", "https://api.x.ai/v1",
+            "https://console.x.ai", Regex("xai-[0-9A-Za-z]{20,}"), "Grok models. Paid per use.",
+            "", "", vision = true, quality = 80, icon = "X"),
+        CEREBRAS to Info("Cerebras", "your free key: very fast", "https://api.cerebras.ai/v1",
+            "https://cloud.cerebras.ai", Regex("csk-[0-9A-Za-z]{20,}"), "Free key. Extremely fast open models for quick jobs.",
+            "", "", quality = 60, icon = "C"),
+        CUSTOM to Info("Other server", "OpenAI-compatible", quality = 50, icon = "⋯"),
+    )
+
+    val ALL: List<String> = INFO.keys.toList()
+
+    fun info(p: String) = INFO[p] ?: INFO.getValue(CUSTOM)
 
     /** The Vajra Free proxy (server/free-proxy), set at build time. Empty: not set up yet. */
     val freeUrl: String get() = BuildConfig.FREE_URL.trim().trimEnd('/')
 
-    fun label(p: String) = when (p) {
-        FREE -> "Vajra Free (Qwen, no sign-in)"
-        CHATGPT -> "Sign in with ChatGPT (uses your ChatGPT plan)"
-        CLAUDE -> "Claude (your Anthropic API key)"
-        GEMINI -> "Google Gemini (your free API key)"
-        OPENROUTER -> "OpenRouter (your key, many models)"
-        else -> "Other server (OpenAI-compatible)"
-    }
-
-    fun keyHelp(p: String) = when (p) {
-        CLAUDE -> "Paid per use. Tap below, create a key, copy it, come back: Vajra fills it in."
-        GEMINI -> "Free. Tap below, tap \"Create API key\", copy it and come back: Vajra fills it in. On the free plan Google may use what's sent to improve its products."
-        OPENROUTER -> "Tap below, create a key, copy it, come back: Vajra fills it in. Models ending in :free cost nothing (with limits)."
-        else -> ""
-    }
-
-    /** Where to get a key (opened in the browser, where the person is already signed in). */
-    fun keyUrl(p: String) = when (p) {
-        GEMINI -> "https://aistudio.google.com/apikey"
-        CLAUDE -> "https://console.anthropic.com/settings/keys"
-        OPENROUTER -> "https://openrouter.ai/keys"
-        else -> null
-    }
-
-    /** What a copied key looks like, so Vajra can pick it up from the clipboard. */
-    fun keyPattern(p: String): Regex? = when (p) {
-        GEMINI -> Regex("AIza[0-9A-Za-z_-]{30,}")
-        CLAUDE -> Regex("sk-ant-[0-9A-Za-z_-]{20,}")
-        OPENROUTER -> Regex("sk-or-[0-9A-Za-z_-]{20,}")
-        else -> null
-    }
+    fun label(p: String) = info(p).let { "${it.name} (${it.detail})" }
+    fun keyHelp(p: String) = info(p).help
+    fun keyUrl(p: String) = info(p).keyUrl
+    fun keyPattern(p: String) = info(p).keyPattern
+    fun vision(p: String) = info(p).vision
 
     fun defaultModel(p: String) = when (p) {
         FREE -> "vajra-free"
         CHATGPT -> "" // picked from the account's own list after sign-in
-        CLAUDE -> "claude-haiku-5-5"
-        GEMINI -> "gemini-flash-latest"
-        OPENROUTER -> "qwen/qwen3-30b-a3b:free"
-        else -> "Qwen/Qwen3-8B"
+        CUSTOM -> "Qwen/Qwen3-8B"
+        else -> info(p).strong
     }
+
+    fun defaultFastModel(p: String) = info(p).fast
 
     /** Base URL for the OpenAI-style providers. */
     fun baseUrl(p: String, prefs: Prefs) = when (p) {
         FREE -> "$freeUrl/v1"
-        GEMINI -> "https://generativelanguage.googleapis.com/v1beta/openai"
-        OPENROUTER -> "https://openrouter.ai/api/v1"
-        else -> prefs.baseUrl
+        CUSTOM -> prefs.baseUrl
+        else -> info(p).base
     }
 }

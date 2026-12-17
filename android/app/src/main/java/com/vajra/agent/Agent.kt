@@ -523,6 +523,16 @@ class Agent private constructor(private val context: Context) {
         if (Regex("\\b(?:my|this|the) (?:phone|device|mobile|wi-?fi|network|settings|screen|app|apps|notifications?|messages?|chats?|contacts?|photos?|gallery|calendar|alarms?|battery|bluetooth|sim)\\b|\\b(?:am i|i'm|i am) (?:connected|on)\\b|\\binstalled\\b", RegexOption.IGNORE_CASE).containsMatchIn(c)
             && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) return null
         val live = Rules.isLiveQuestion(c)
+        // Questions about now (news, prices, scores): Perplexity answers with live web sources, if connected.
+        if (live) Conductor(context, prefs).webAI()?.let { web ->
+            service.setStatus("Searching the web...")
+            return try {
+                val t0 = System.currentTimeMillis()
+                LlmClient(prefs).chat("Answer in two or three short sentences for someone listening. No markdown, no citation numbers.", c,
+                    provider = web, maxTokens = 220).replace(Regex("\\[\\d+]"), "").trim()
+                    .also { log("Answer [Perplexity]: ${System.currentTimeMillis() - t0} ms") }
+            } catch (e: Exception) { e.message ?: "Perplexity couldn't answer right now." }
+        }
         // Your AI (or the swarm) answers straight away: faster and smarter than a web page to read.
         if (!live && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) {
             service.setStatus("Thinking...")
@@ -530,9 +540,14 @@ class Agent private constructor(private val context: Context) {
             val sys = "You are Vajra, a phone assistant. Answer in one or two short sentences, plainly. Write numbers as digits. " +
                 "No lists, no markdown. If it depends on recent events, say so briefly."
             val out = StringBuilder()
+            val conductor = Conductor(context, prefs)
             val who = try {
-                if (Swarm.active(context, prefs)) Swarm.race(context, prefs, sys, c, 160) { out.append(it) }
-                else { llm.stream(sys, c, null, 160, fast = true) { out.append(it) }; Providers.label(prefs.provider).substringBefore(" (") }
+                // The Conductor picks the quickest good AI; a busy one hands over to the next.
+                conductor.withFallback(conductor.order(ConductorText.Job.QUICK, service.currentPackage()), service.currentPackage(), ::log) { p ->
+                    out.setLength(0)
+                    LlmClient(prefs).stream(sys, c, null, 160, provider = p, fast = true) { out.append(it) }
+                    Providers.info(p).name
+                }
             } catch (e: LlmClient.AiError) {
                 return e.message
             } catch (e: Exception) {
