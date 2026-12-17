@@ -64,7 +64,10 @@ class AppFinder(private val context: Context) {
     private fun squash(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
 
     /** Best match for a spoken app name, or null. */
-    fun find(spoken: String): App? = findScored(spoken)?.first
+    /** Best match for a spoken app name. Several words must match closely ("a new conversation" is not an app). */
+    fun find(spoken: String): App? = findScored(spoken)?.takeIf {
+        it.second >= if (spoken.trim().split(Regex("\\s+")).size >= 2) 70 else 30
+    }?.first
 
     /**
      * Finds an installed app named anywhere in a sentence, e.g.

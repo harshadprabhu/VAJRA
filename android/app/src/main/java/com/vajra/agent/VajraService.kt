@@ -130,6 +130,22 @@ class VajraService : AccessibilityService() {
 
     fun hasControl(id: Int) = nodes.containsKey(id)
 
+    /** Moves a slider (font size, brightness...) to "max", "min" or a percentage. */
+    fun setSlider(id: Int, to: String): String {
+        val n = nodes[id] ?: throw IllegalArgumentException("No control with id $id on this screen")
+        val range = n.rangeInfo
+        if (range != null && Build.VERSION.SDK_INT >= 24) {
+            val v = when (to) { "max" -> range.max; "min" -> range.min; else -> range.min + (range.max - range.min) * (to.toFloatOrNull() ?: 50f) / 100f }
+            val args = Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, v) }
+            if (n.act(android.R.id.accessibilityActionSetProgress, args)) return "set to $to"
+        }
+        // No direct control: step it like a person pressing the arrows.
+        val action = if (to == "min") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        var moved = 0
+        repeat(12) { if (n.act(action)) moved++ else return@repeat }
+        return if (moved > 0) "moved $to" else throw IllegalStateException("that slider can't be moved by Vajra")
+    }
+
     /** Where element [id] of the last snapshot is, in screen pixels (for the numbered screenshot). */
     fun controlBounds(id: Int): Rect? = nodes[id]?.let { n -> Rect().also { n.getBoundsInScreen(it) } }
 

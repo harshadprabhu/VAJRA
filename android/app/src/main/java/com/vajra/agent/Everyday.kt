@@ -146,6 +146,18 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             else items.take(5).joinToString(" ... ") { "${it.app}: ${it.text.take(140)}" }
         }
         "screen" -> readScreen(s, cmd)
+        "phone_info" -> when (cmd["what"]) {
+            "android" -> "This phone runs Android ${Build.VERSION.RELEASE}" + (if (Build.VERSION.SECURITY_PATCH.isNotBlank()) ", security update ${Build.VERSION.SECURITY_PATCH}." else ".")
+            "model" -> {
+                val name = Settings.Global.getString(context.contentResolver, "device_name")
+                "It's a ${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}" + (name?.takeIf { it.isNotBlank() && it != Build.MODEL }?.let { " (\"$it\")." } ?: ".")
+            }
+            else -> {
+                val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+                val free = st.availableBytes / 1_000_000_000.0; val total = st.totalBytes / 1_000_000_000.0
+                String.format(java.util.Locale.US, "%.1f GB free of %.0f GB.", free, total)
+            }
+        }
         "stopwatch" -> {
             // No standard Android shortcut for this: open Clock, go to its Stopwatch tab, press Start.
             if (s.currentPackage().contains("clock", true).not()) { s.launch("Clock"); s.waitForSettle(1500) }

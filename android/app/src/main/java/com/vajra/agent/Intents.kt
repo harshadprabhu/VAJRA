@@ -39,6 +39,9 @@ object Intents {
         return parts
     }
 
+    /** True when the words start with an action verb ("change...", "open...", "find..."). */
+    fun startsWithAction(c: String) = ACTION_START.containsMatchIn(c.trim())
+
     /** Words that start a new command (so "and <this>" is a second step, not part of a name). */
     private val ACTION_START = Regex("^(?:open|close|exit|quit|tap|click|press|type|write|search|google|find|look|play|pause|resume|stop|send|message|text|whatsapp|call|dial|ring|set|turn|switch|enable|disable|go|come|scroll|swipe|take|click|add|remove|delete|read|show|start|create|make|draw|share|save|check|what|how|who|when|where|why|tell|put|mute|unmute|increase|decrease|raise|lower|volume|brightness|like|subscribe|skip|select|choose|copy|paste|back|home|wait|listen|reply|navigate|book|order|download|install|uninstall|remind|note|summari[sz]e|translate|record|capture|lock|unlock|restart|reboot|clear|refresh|reload|zoom|rotate|connect|disconnect|pair|join|leave|accept|decline|answer|hang|end|cancel|confirm|allow|deny|sign|log|login|logout|buy|pay|transfer|upload|attach|forward|edit|rename|move|pin|unpin|archive|block|unblock|report|follow|unfollow|comment|post|tweet|like|dislike|react|vote|rate|review|fill|enter|submit|choose|pick|use|ask|give|bring|let|do|try|keep|change|update|fix|show|hide|minimi[sz]e|maximi[sz]e|full ?screen|exit)\\b", RegexOption.IGNORE_CASE)
 
@@ -145,8 +148,8 @@ object Intents {
             val explicit = Regex("\\s(?:app|application)$").containsMatchIn(name) ||
                 Regex("^(?:launch|start|run)\\b").containsMatchIn(c)
             name = name.replace(Regex("\\s(?:app|application)$"), "").trim()
-            // Things like "the first photo" or "that message" need the model.
-            if (name.split(" ").size > 4 ||
+            // Things like "the first photo", "that message" or "a new conversation" aren't apps: the agent works them out.
+            if (name.split(" ").size > 4 || Regex("^(?:a|an|new|another|some|any)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name) ||
                 Regex("\\b(?:first|second|third|last|latest|recent one|newest|oldest|that|this|it)\\b").containsMatchIn(name)
             ) return null
             return act("open", "name" to (APP_ALIASES[name] ?: name), "explicit_app" to (explicit || (name in KNOWN_APPS && name !in IN_APP_TOO)), "spoken" to name)

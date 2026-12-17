@@ -31,6 +31,7 @@ class AgentLoop(
     fun run(service: VajraService, goal: String, done: List<String>): String? {
         if (!prefs.isConfigured || prefs.mode == Prefs.MODE_LOCAL_ONLY) return null
         val history = ArrayList(done)
+        val recent = ArrayList<String>()
         var stuck = 0
         var lastFailed = false
         var wantsLook = false
@@ -43,7 +44,9 @@ class AgentLoop(
             val ids = service.controlIds()
             val labelsNow = AgentText.labels(elements)
             val unlabeled = Regex("\\(no label\\)").findAll(elements).count()
-            val needPicture = prefs.cloudCanSee && (wantsLook || lastFailed || stuck > 0 || unlabeled >= 3 || ids.size < 8 || service.needsEyes())
+            // A picture costs about a second; send it when words aren't enough.
+            val needPicture = prefs.cloudCanSee && (wantsLook || lastFailed || stuck > 0 || ids.size < 8 || service.needsEyes() ||
+                unlabeled * 3 > ids.size)
             val shot = if (needPicture) markedScreenshot(service, ids) else null
             val sigBefore = service.screenSignature()
             val user = buildString {
@@ -63,10 +66,10 @@ class AgentLoop(
             val lines = LinkedBlockingQueue<String>()
             val END = "\u0000end"
             val cancel = LlmClient.Cancel()
-            val strong = stuck > 0 // the bigger model when the quick one didn't get anywhere
+            val strong = true // the full model: fewer wrong turns beats a faster wrong one
             val tt = System.currentTimeMillis()
             val writer = Thread {
-                val split = PlanText.Splitter()
+                val split = AgentText.Lines()
                 try {
                     val onText: (String) -> Unit = { piece -> split.feed(piece).forEach { lines.put(it) } }
                     if (shot == null && Swarm.active(context, prefs))
@@ -100,6 +103,13 @@ class AgentLoop(
                     is AgentText.Cmd.Unknown -> { log("Agent: ignored \"$line\""); continue }
                     else -> {}
                 }
+                // The same command over and over is a loop, not progress.
+                if (recent.size >= 2 && recent.takeLast(2).all { it == line }) {
+                    log("Agent: \"$line\" again; asking the AI for another way")
+                    history.add("${history.size + 1}. $line -> failed: tried 3 times with no result; do something different")
+                    recent.clear(); stuck++; lastFailed = true; cancel.cancel(); break
+                }
+                recent.add(line)
                 val result = try { act(service, cmd, labelsNow) } catch (e: Exception) { "failed: ${e.message}" }
                 acted++
                 log("Agent: $line -> $result")
@@ -123,7 +133,7 @@ class AgentLoop(
             }
             if (!changed) service.waitForSettle(500)
             stuck = if (acted > 0 && service.screenSignature() == sigBefore && !lastFailed) stuck + 1 else 0
-            if (stuck >= 3) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
+            if (stuck >= 4) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
         }
         return "I stopped after $MAX_TURNS steps without finishing \"$goal\"."
     }
@@ -159,6 +169,7 @@ class AgentLoop(
                 service.type(cmd.id, cmd.text, cmd.enter)
             }
             is AgentText.Cmd.Scroll -> service.scroll(null, cmd.direction)
+            is AgentText.Cmd.Slide -> { check(cmd.id)?.let { return it }; service.setSlider(cmd.id, cmd.to) }
             is AgentText.Cmd.Key -> service.global(cmd.key)
             is AgentText.Cmd.Open -> service.launch(cmd.app)
             is AgentText.Cmd.Wait -> { Thread.sleep(1200); "waited" }

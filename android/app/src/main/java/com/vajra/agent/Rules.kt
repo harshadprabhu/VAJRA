@@ -321,6 +321,10 @@ object Rules {
 
         re("^(?:search|look up|find)(?: for)? (.+?)(?: (?:here|in (?:this|the) app|in ${Regex.escape(app)}))?$").matchEntire(c)?.let {
             if (re(" (?:on|in) (?:google|amazon|flipkart|wikipedia|the web|maps)$|google lens|\\blens\\b|this (?:photo|image|screen)").containsMatchIn(c)) return null
+            // "search youtube for X" names another app: open that app and search there instead.
+            re("^(?:on |in )?(?:the )?([a-z][a-z ]{1,20}?)(?: app)? for ").find(it.groupValues[1])?.let { m ->
+                if (Intents.KNOWN_APPS.any { k -> k.equals(m.groupValues[1].trim(), true) }) return null
+            }
             return cmd("app_search", "q" to it.groupValues[1])
         }
 
@@ -534,7 +538,10 @@ object Rules {
             val (h, m) = Lang.clockTime(remindAt?.groupValues?.get(1) ?: c, ctx.hour)
                 ?: return if (re("^(?:set|add|create|put|keep|make)?(?: an?| the| my)? ?(?:alarm|wake me(?: up)?)$").matches(c))
                     cmd("ask", "question" to "What time should the alarm be?") else null
-            return cmd("alarm", "hour" to h, "minute" to m, "label" to (remindAt?.groupValues?.get(2)?.trim() ?: ""))
+            // "... called gym", "... named gym", "... labelled gym", "... for gym"
+            val named = re("\\b(?:called|named|labell?ed|label(?:led)? it|with (?:the )?label|titled|for)\\s+[\"']?([a-z][\\w ]{0,30}?)[\"']?$").find(c)
+                ?.groupValues?.get(1)?.trim()?.takeIf { !re("^(?:tomorrow|today|tonight|morning|evening|\\d)").containsMatchIn(it) }
+            return cmd("alarm", "hour" to h, "minute" to m, "label" to (remindAt?.groupValues?.get(2)?.trim() ?: named ?: ""))
         }
         return null
     }
@@ -699,6 +706,10 @@ object Rules {
                 return cmd("open_and_search", "app" to app, "q" to m.groupValues[2])
         }
         if (re("^(?:open|start|create|add)? ?(?:a |another )?new (?:browser |chrome )?tab$").matches(c)) return cmd("new_tab")
+        // Facts about this phone, answered instantly from the phone itself.
+        if (re("\\b(?:android|os|software) version\\b|^which android\\b|^what android\\b").containsMatchIn(c)) return cmd("phone_info", "what" to "android")
+        if (re("\\b(?:model|model name|model number)\\b.*\\b(?:phone|device|mobile)\\b|\\bwhich phone (?:is this|do i have)\\b|^what phone is this").containsMatchIn(c)) return cmd("phone_info", "what" to "model")
+        if (re("\\b(?:storage|space|memory)\\b.*\\b(?:free|left|available|remaining|used)\\b|\\b(?:free|available) (?:storage|space)\\b").containsMatchIn(c)) return cmd("phone_info", "what" to "storage")
         if (re("^(?:start|begin|run|open|turn on) (?:the |a )?stop ?watch$|^stop ?watch (?:start|chalu)(?: karo)?$").matches(c)) return cmd("stopwatch")
         re("^(?:google|search(?: google)?(?: for)?|look up|search the web for) (.+)$").matchEntire(c)?.let {
             if (re("\\b(?:this|that) (?:photo|image|picture|screen)\\b|\\blens\\b").containsMatchIn(c)) return null

@@ -107,7 +107,7 @@ while IFS= read -r line <&3; do
   shot "$name"
   ok=1
   if [ "$wantpkg" != "-" ] && ! echo "$pkg" | grep -Eqi "$wantpkg"; then ok=0; fi
-  if [ "$wantres" != "-" ] && ! echo "$res" | grep -Eqi "$wantres"; then ok=0; fi
+  if [ "$wantres" != "-" ] && ! echo "$res" | grep -Pqi "$wantres"; then ok=0; fi
   # The words that should now be on screen (read from the screen itself).
   if [ -n "$wantscreen" ] && [ "$wantscreen" != "-" ]; then
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1

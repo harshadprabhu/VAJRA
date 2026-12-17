@@ -371,6 +371,14 @@ home | what's on my shopping list | list_show(list=shopping)
 home | note that the wifi password is on the fridge | note_add(text=the wifi password is on the fridge)
 home | read my notes | notes_show
 home | add a note buy milk | note_add(text=buy milk
+home | open the clock app and add a new alarm for 7:15 am called gym | alarm(hour=7, minute=15, label=gym
+home | set an alarm for 6 am named workout | label=workout
+home | find the android version | phone_info(what=android
+home | open messages and start a new conversation | !name=a new
+com.android.chrome | search youtube for lofi music | open_and_search(app=youtube
+home | what android version is this phone on | phone_info(what=android
+home | what is the model name of this phone | phone_info(what=model
+home | how much storage is free on this phone | phone_info(what=storage
 home | um open the settings app | settings
 home | time kya hua hai | everyday:time
 home | kitne baje hain | everyday:time
@@ -639,6 +647,11 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         t("ask: Which Andy?", AgentText.Cmd.Ask("Which Andy?"))
         t("look", AgentText.Cmd.Look)
         t("wait", AgentText.Cmd.Wait)
+        t("type #8 \"test user\\n\"", AgentText.Cmd.Type(8, "test user", true))
+        t("set #17 max", AgentText.Cmd.Slide(17, "max"))
+        t("set #4 to 50%", AgentText.Cmd.Slide(4, "50"))
+        val ls = AgentText.Lines(); val got = ls.feed("type #8 \"te") + ls.feed("st\"\ntap #3\n") + ls.flush()
+        if (got != listOf("type #8 \"test\"", "tap #3")) out.add("[agent] lines keep quotes: $got")
         if (AgentText.parse("I will now tap the button") !is AgentText.Cmd.Unknown) out.add("[agent] prose must not become an action")
         val labels = AgentText.labels("Active app: x\n[12] Button: Send | Send message (tap) @900,950\n[3] TextView: Display @500,300")
         if (labels != mapOf(12 to "Send | Send message", 3 to "Display")) out.add("[agent] labels: $labels")

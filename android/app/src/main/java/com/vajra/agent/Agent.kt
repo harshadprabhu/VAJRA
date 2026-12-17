@@ -198,7 +198,7 @@ class Agent private constructor(private val context: Context) {
             val action = Intents.parse(parts[instant])
             if (action == null) {
                 // An app's name on its own, or a button's name in the app on screen.
-                val r = quickFallback(service, parts[instant]) ?: break
+                val r = quickFallback(service, parts[instant], multi = parts.size > 1) ?: break
                 log("Step ${instant + 1} [quick]: ${parts[instant]} -> $r")
                 history.add("${instant + 1}. ${parts[instant]} -> $r")
                 instant++
@@ -223,7 +223,8 @@ class Agent private constructor(private val context: Context) {
         val command = if (instant == 0) fullCommand else parts.drop(instant).joinToString(" and ")
         // New tasks: the Vajra Agent looks at the screen, the AI writes exact steps (tap #N, type...),
         // each runs the moment it is written, and Vajra looks again after every screen change.
-        AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, command, history)?.let { return it }
+        // The agent gets your whole request (not just the leftover part), plus what's already done.
+        AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, fullCommand, history)?.let { return it }
         // No cloud AI set up: the phone's own model plans instead.
         planAndRun(service, command, history)?.let { return it }
         val trainingPairs = ArrayList<Pair<String, String>>()
@@ -485,9 +486,12 @@ class Agent private constructor(private val context: Context) {
      * "subscribe" / "add to cart" taps the button with that name on this screen.
      * Never for risky words (pay, delete, send...): those go to the AI, which asks first.
      */
-    private fun quickFallback(service: VajraService, clause: String): String? {
+    private fun quickFallback(service: VajraService, clause: String, multi: Boolean = false): String? {
         val c = clause.trim().lowercase().trimEnd('.', '!', '?')
         if (RISKY_WORDS.any { c.contains(it) } || Rules.isQuestion(c)) return null
+        // A request ("change the screen timeout...") is never typed as dictation, and part of a longer
+        // command is never guessed at: the agent works those out from the screen.
+        if (multi || Intents.startsWithAction(c)) return null
         val words = c.split(" ").size
         // The keyboard is up in a text box: words that aren't a command are typed, like dictation.
         service.focusedField()?.let { box ->
@@ -515,6 +519,9 @@ class Agent private constructor(private val context: Context) {
      */
     private fun answerQuestion(service: VajraService, c: String): String? {
         if (!Rules.isQuestion(c)) return null
+        // "which wifi am I on", "what's my last message": the answer is on this phone, not in the AI's head.
+        if (Regex("\\b(?:my|this|the) (?:phone|device|mobile|wi-?fi|network|settings|screen|app|apps|notifications?|messages?|chats?|contacts?|photos?|gallery|calendar|alarms?|battery|bluetooth|sim)\\b|\\b(?:am i|i'm|i am) (?:connected|on)\\b|\\binstalled\\b", RegexOption.IGNORE_CASE).containsMatchIn(c)
+            && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) return null
         val live = Rules.isLiveQuestion(c)
         // Your AI (or the swarm) answers straight away: faster and smarter than a web page to read.
         if (!live && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) {
@@ -771,7 +778,7 @@ class Agent private constructor(private val context: Context) {
         /** Everyday commands whose meaning doesn't depend on the app on screen. */
         private val CONTEXT_FREE = setOf(
             "setting", "settings_home", "timer", "alarm", "timers_show", "volume_up", "volume_down", "volume_set", "volume_max",
-            "mute", "unmute", "brightness", "torch", "time", "date", "battery", "calc", "new_tab", "stopwatch", "web_search",
+            "mute", "unmute", "brightness", "torch", "time", "date", "battery", "calc", "new_tab", "stopwatch",
             "open_and_search", "open_and_play", "note_add", "notes_show", "swarm", "weather", "play_media", "ringer",
             "list_add", "list_show", "reminder", "calendar_add",
         )
