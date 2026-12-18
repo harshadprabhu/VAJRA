@@ -151,6 +151,13 @@ accessibility), not screenshots or video.
     rules fully understand a short sentence with nobody's words in it (no messages, searches, song names, calls, notes),
     so "pause", "volume up", "open WhatsApp" act in the pause; everything else waits for the end of speech. If you go on
     talking after an early action, only the new part is a new request.
+  Emulator run Dec 18 2026 (vajra-74, new|fix only): 8/16. The test had to agree to the disclosure first (TEST_CONFIG
+  --ez agree true; every task was refused before). Found: Gemini Flash sent no first line for 25 s 18 times (once in the
+  Dec 17 run) -> Conductor.hedged now races the same AI's lighter model ("<id>#fast") after 6 s when only one AI is
+  connected, and the stuck stream is cancelled; resolver matched half the words ("First name" -> "Show more name
+  fields") -> needs >= 50 score, typing looks among text boxes first, a label like "First name" is never read as an
+  ordinal; `open Files by Google` now opens the closest app whose name is inside it; reading rows' inner text is capped
+  (30 per screen, depth 2); slow looks log their parts. Emulator can't screenrecord: tests take a picture every 3 s.
   Not taken: their Dexter pointer model (a separate GPU/MLX server), Guide mode (teaching someone who uses their hands),
   acting on partial speech (we removed it for errors).
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key

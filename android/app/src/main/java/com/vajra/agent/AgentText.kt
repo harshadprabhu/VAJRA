@@ -235,7 +235,10 @@ tap #7"""
         var n = norm(name).replace(Regex("^(?:the|a|an|that|this)\\s+"), "")
         val wantsInput = Regex("\\b(field|box|text box|input|search bar)\\b").containsMatchIn(n)
         val wantsToggle = Regex("\\b(toggle|switch|checkbox)\\b").containsMatchIn(n)
-        Regex("^(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)\\s+(.+)$").matchEntire(n)?.let { m ->
+        val bare0 = n.replace(ROLE, " ").replace(Regex("\\s+"), " ").trim()
+        // "First name" is a label, not "the first of the names".
+        val isLabel = bare0.isNotEmpty() && labels.values.any { norm(it).startsWith(bare0) }
+        if (!isLabel) Regex("^(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)\\s+(.+)$").matchEntire(n)?.let { m ->
             val k = ORDINALS.getValue(m.groupValues[1])
             val what = m.groupValues[2].trim()
             val tappable = labels.keys.filter { id -> infos[id]?.let { "tap" in it.flags && it.y in 120..900 && "disabled" !in it.flags } ?: true }.sorted()
@@ -282,7 +285,8 @@ tap #7"""
             }
             if (score > bestScore) { bestScore = score; best = id }
         }
-        return if (bestScore >= 45) best else null
+        // Half the words in common isn't the same thing ("First name" is not "Show more name fields").
+        return if (bestScore >= 50) best else null
     }
 
     private val STOP = setOf("the", "a", "an", "to", "on", "in", "of", "and", "for", "my", "me", "it", "is", "with", "that", "this", "please",

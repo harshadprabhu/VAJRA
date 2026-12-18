@@ -715,6 +715,13 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val sl2 = AgentText.labels(screen); val si = AgentText.infos(screen)
         fun rr(name: String, want: Int?) { val got = AgentText.resolve(name, sl2, si); if (got != want) out.add("[resolve2] \"$name\" -> $got (expected $want)") }
         rr("the search field", 2); rr("second result", 5); rr("the first video", 4); rr("last result", 6); rr("OK", 8); rr("wifi switch", 9); rr("Back button", 1)
+        // From the Dec 18 emulator run: loose matches tapped the wrong thing
+        val form = "Active app: c\n[1] TextView: First name @200,300\n[2] EditText: First name (tap,input) @500,300\n[3] Button: Show more name fields (tap) @800,300\n[4] TextView: Adaptive brightness (tap) @500,400\n[5] TextView: Brightness level (tap) @500,500"
+        val fl = AgentText.labels(form); val fi = AgentText.infos(form)
+        if (AgentText.resolve("First name field", fl, fi) != 2) out.add("[resolve3] typing goes to the First name box")
+        if (AgentText.resolve("Show name", fl) != null && AgentText.resolve("Show name", fl) != 3) out.add("[resolve3] show name")
+        if (AgentText.resolve("Brightness level", fl, fi) != 5) out.add("[resolve3] Brightness level is not Adaptive brightness")
+        if (AgentText.resolve("first name details", mapOf(3 to "Show more name fields")) != null) out.add("[resolve3] half the words is not a match")
         if (si[8]?.flags?.contains("popup") != true || si[2]?.y != 60) out.add("[infos] flags/positions: ${si[8]} ${si[2]}")
         t("zoom 400,300 600,450", AgentText.Cmd.Zoom(400, 300, 600, 450))
         t("note \"OTP screen needs the user\"", AgentText.Cmd.Note("OTP screen needs the user"))

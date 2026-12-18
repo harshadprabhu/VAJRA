@@ -78,6 +78,7 @@ class AgentLoop(
             // --- LOOK ---
             val tl = System.currentTimeMillis()
             val elements = service.snapshot()
+            val snapMs = System.currentTimeMillis() - tl
             val ids = service.controlIds()
             val labelsNow = AgentText.labels(elements)
             infosNow = AgentText.infos(elements)
@@ -86,6 +87,7 @@ class AgentLoop(
             // A picture costs about a second; send it when words aren't enough.
             val needPicture = prefs.cloudCanSee && (wantsLook || lastFailed || stuck > 0 || ids.size < 8 || service.needsEyes() ||
                 unlabeled * 3 > ids.size)
+            val ts = System.currentTimeMillis()
             val shot = if (zoom != null && prefs.cloudCanSee) markedScreenshot(service, ids, zoom) else if (needPicture) markedScreenshot(service, ids) else null
             val sigBefore = service.screenSignature()
             val user = buildString {
@@ -116,7 +118,9 @@ class AgentLoop(
                 ?: return "Every connected AI is busy or refused right now. Try again in a moment, or add another AI."
             if (stuck > 0) wasStuck = true
             val turnStart = System.currentTimeMillis()
-            log("Agent turn $turn: looked in ${System.currentTimeMillis() - tl} ms" + (if (shot != null) " (with screenshot)" else "") +
+            val lookMs = System.currentTimeMillis() - tl
+            if (lookMs > 1500) log("Agent: looking took $lookMs ms (screen read $snapMs, picture ${if (shot != null) "yes" else "no"}, rest ${System.currentTimeMillis() - ts} ms)")
+            log("Agent turn $turn: looked in $lookMs ms" + (if (shot != null) " (with screenshot)" else "") +
                 ", ${Providers.info(provider).name} thinking")
             wantsLook = false
 
@@ -162,7 +166,7 @@ class AgentLoop(
                     if (order.none { it !in skip }) return line.removePrefix("\u0000fatal ")
                     break
                 }
-                if (line.startsWith("\u0000error")) { log("Agent: ${line.removePrefix("\u0000error ")}"); lastFailed = true; break }
+                if (line.startsWith("\u0000error")) { cancel.cancel(); log("Agent: ${line.removePrefix("\u0000error ")}"); lastFailed = true; break }
                 if (first) { log("Agent turn $turn: first command after ${System.currentTimeMillis() - tt} ms"); first = false }
                 val parsed = AgentText.parse(line)
                 val cmd = if (zoom != null) AgentText.unzoom(parsed, zoom) else parsed
@@ -362,8 +366,10 @@ class AgentLoop(
                 // Found by name on the screen as it is NOW: still right if the list shifted since the AI looked.
                 var labels = labelsNow
                 // After the screen moved in this reply, names are looked up on the screen as it is now.
-                var id = if (fresh) null else AgentText.resolve(name, labels, infosNow)
-                if (id == null) { val snap2 = service.snapshot(); labels = AgentText.labels(snap2); infosNow = AgentText.infos(snap2); id = AgentText.resolve(name, labels, infosNow) }
+                // Typing goes into a text box: look among the boxes first ("First name" the box, not its caption).
+                val boxName = if (cmd is AgentText.Cmd.TypeName && !Regex("\\b(field|box|input)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)) "$name field" else name
+                var id = if (fresh) null else AgentText.resolve(boxName, labels, infosNow)
+                if (id == null) { val snap2 = service.snapshot(); labels = AgentText.labels(snap2); infosNow = AgentText.infos(snap2); id = AgentText.resolve(boxName, labels, infosNow) }
                 if (id == null) return "failed: nothing called \"$name\" on this screen; use a label you can see"
                 return when (cmd) {
                     is AgentText.Cmd.TapName -> act(service, AgentText.Cmd.Tap(id, cmd.long), labels)
@@ -419,7 +425,12 @@ class AgentLoop(
             }
             is AgentText.Cmd.Slide -> { check(cmd.id)?.let { return it }; service.setSlider(cmd.id, cmd.to) }
             is AgentText.Cmd.Key -> service.global(cmd.key)
-            is AgentText.Cmd.Open -> service.launch(cmd.app)
+            is AgentText.Cmd.Open -> try { service.launch(cmd.app) } catch (e: Exception) {
+                val msg = e.message.orEmpty()
+                val near = Regex("closest: (.+?)\\)?$").find(msg)?.groupValues?.get(1)?.split(",")?.map { it.trim() }.orEmpty()
+                val fit = near.firstOrNull { n -> n.length >= 3 && cmd.app.contains(n, ignoreCase = true) }
+                if (fit != null) service.launch(fit) else throw e
+            }
             is AgentText.Cmd.Draw -> {
                 // A smooth finger stroke, at a hand's speed (too fast and drawing apps join points into straight lines).
                 val sz = service.screenSize()

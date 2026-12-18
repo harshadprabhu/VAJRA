@@ -89,23 +89,25 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
         val lock = Object()
         val running = HashSet<String>()
         var firstAt = 0L
+        // p may be "<provider>#fast": the same AI's lighter model, racing as a backup.
         fun start(p: String) {
             val c = LlmClient.Cancel(); cancels[p] = c; running.add(p)
-            budget(p).used(System.currentTimeMillis())
+            val prov = p.substringBefore('#'); val useFast = fast || p.endsWith("#fast")
+            budget(prov).used(System.currentTimeMillis())
             Thread {
                 try {
-                    LlmClient(prefs).stream(system, user, image, maxTokens, provider = p, cancel = c, fast = fast,
+                    LlmClient(prefs).stream(system, user, image, maxTokens, provider = prov, cancel = c, fast = useFast,
                         retry = ranked.size == 1) { piece ->
                         if (!race.feed(p, piece)) c.cancel()
                         else if (race.winner == p && firstAt == 0L) { firstAt = System.currentTimeMillis(); synchronized(lock) { lock.notifyAll() } }
                     }
                     race.finished(p)
-                    if (race.winner == p) { budget(p).ok(); record(p, app, true, System.currentTimeMillis() - t0, if (firstAt > 0) firstAt - t0 else null) }
+                    if (race.winner == p) { budget(prov).ok(); record(prov, app, true, System.currentTimeMillis() - t0, if (firstAt > 0) firstAt - t0 else null) }
                 } catch (e: LlmClient.AiError) {
                     if (!c.cancelled) {
                         errors[p] = e
-                        if (e.code == 429) budget(p).tooMany(System.currentTimeMillis())
-                        record(p, app, false, System.currentTimeMillis() - t0)
+                        if (e.code == 429) budget(prov).tooMany(System.currentTimeMillis())
+                        record(prov, app, false, System.currentTimeMillis() - t0)
                     }
                 } catch (e: Exception) {
                     if (!c.cancelled) errors[p] = LlmClient.AiError(e.message ?: "AI error", 0, true)
@@ -115,8 +117,11 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
             }.apply { name = "hedge-$p" }.start()
         }
         val primary = ranked[0]
-        val backup = ranked.getOrNull(1)?.takeIf { budget(it).canUse(System.currentTimeMillis(), reserve = 1) }
-        val delay = cands[primary]?.let { ConductorText.hedgeDelayMs(it) } ?: 2500L
+        // With one AI only, its lighter model is the backup (Gemini Flash-Lite runs on separate capacity): a reply that
+        // hasn't started in 6 s no longer stalls the task for 25 s.
+        val selfFast = if (!fast && ranked.size == 1 && prefs.fastModelFor(primary).let { it.isNotBlank() && it != prefs.modelFor(primary) }) "$primary#fast" else null
+        val backup = ranked.getOrNull(1)?.takeIf { budget(it).canUse(System.currentTimeMillis(), reserve = 1) } ?: selfFast
+        val delay = if (backup == selfFast && selfFast != null) 6000L else cands[primary]?.let { ConductorText.hedgeDelayMs(it) } ?: 2500L
         synchronized(lock) {
             start(primary)
             var hedgedYet = false
@@ -128,8 +133,9 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
                 val now = System.currentTimeMillis()
                 if (!hedgedYet && backup != null && w == null && (now - t0 >= delay || errors.containsKey(primary))) {
                     hedgedYet = true
-                    log(if (errors.containsKey(primary)) "Conductor: ${Providers.info(primary).name} failed; ${Providers.info(backup).name} takes over"
-                        else "Conductor: ${Providers.info(primary).name} slow (${now - t0} ms); asking ${Providers.info(backup).name} too")
+                    val bName = Providers.info(backup.substringBefore('#')).name + if (backup.endsWith("#fast")) " (lighter model)" else ""
+                    log(if (errors.containsKey(primary)) "Conductor: ${Providers.info(primary).name} failed; $bName takes over"
+                        else "Conductor: ${Providers.info(primary).name} slow (${now - t0} ms); asking $bName too")
                     start(backup)
                     continue
                 }
@@ -142,8 +148,8 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
             if (outer?.cancelled == true) throw RuntimeException("cancelled")
             throw errors.values.lastOrNull() ?: LlmClient.AiError("No AI answered.", 0, true)
         }
-        if (w != primary) log("Conductor: ${Providers.info(w).name} answered first (${System.currentTimeMillis() - t0} ms)")
-        return w
+        if (w != primary) log("Conductor: ${Providers.info(w.substringBefore('#')).name}${if (w.endsWith("#fast")) " (lighter model)" else ""} answered first (${System.currentTimeMillis() - t0} ms)")
+        return w.substringBefore('#')
     }
 
     fun roles(app: String, needVision: Boolean) = ConductorText.roles(candidates(app), needVision)

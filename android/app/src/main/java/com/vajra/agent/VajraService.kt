@@ -96,7 +96,7 @@ class VajraService : AccessibilityService() {
         currentApp = root.packageName?.toString() ?: ""
         val lines = ArrayList<String>()
         lines.add("Active app: $currentApp")
-        popupIds.clear(); popupWords.setLength(0)
+        popupIds.clear(); popupWords.setLength(0); innerBudget = 30
         // Freefall's lesson: what is ON TOP (a menu, dialog, bottom sheet, permission box) is listed first and marked,
         // so the AI uses that and not a control with the same name hidden behind it.
         val layers = try {
@@ -129,12 +129,14 @@ class VajraService : AccessibilityService() {
     /** Elements that sit in a pop-up, menu or dialog on top, and the words that pop-up shows. */
     private val popupIds = HashSet<Int>()
     private val popupWords = StringBuilder()
+    /** Each screen read names at most this many unlabelled rows from their inner text (each costs a few calls). */
+    private var innerBudget = 30
     fun inPopup(id: Int) = id in popupIds
     fun popupText(): String = popupWords.toString()
 
     /** The words inside an element that has none of its own (a list row, a card): what a person reads on it. */
     private fun innerText(n: AccessibilityNodeInfo, depth: Int = 0, acc: MutableList<String> = ArrayList()): List<String> {
-        if (depth > 4 || acc.size >= 2) return acc
+        if (depth > 2 || acc.size >= 2) return acc
         for (i in 0 until n.childCount) {
             val c = n.getChild(i) ?: continue
             val t = (c.text ?: c.contentDescription)?.toString()?.trim().orEmpty()
@@ -154,7 +156,7 @@ class VajraService : AccessibilityService() {
                 if (h.isNotEmpty() && (text.isEmpty() || text == h)) text = h
             }
             var desc = node.contentDescription?.toString()?.trim().orEmpty()
-            if (text.isEmpty() && desc.isEmpty() && node.isClickable) desc = innerText(node).joinToString(" · ")
+            if (text.isEmpty() && desc.isEmpty() && node.isClickable && innerBudget-- > 0) desc = innerText(node).joinToString(" · ")
             val viewId = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
             val useful = node.isClickable || node.isEditable || node.isScrollable ||
                 node.isCheckable || text.isNotEmpty() || desc.isNotEmpty()
