@@ -159,7 +159,10 @@ class LiveSession(private val service: VajraService, private val onFail: (String
         val task = c.args.optString("task").trim().ifBlank { return "No task given." }
         val t0 = System.currentTimeMillis()
         LogBus.log("Live: task -> \"$task\"")
-        val r = Agent.get(service).runAndWait(task) ?: "Another task is still running; say stop first."
+        // Your own words go along verbatim, so the task card copies the exact text to send, not the voice model's retelling.
+        val words = heard.toString().trim()
+        val full = if (words.length > 3 && !task.contains(words, ignoreCase = true)) "$task\n(Your exact words: \"$words\")" else task
+        val r = Agent.get(service).runAndWait(full) ?: "Another task is still running; say stop first."
         LogBus.log("Live: task done in ${System.currentTimeMillis() - t0} ms: ${r.take(80)}")
         return "Task finished. Result: $r"
     }

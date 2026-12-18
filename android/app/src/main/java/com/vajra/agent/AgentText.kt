@@ -5,13 +5,15 @@ object AgentText {
     const val PROMPT = """You are Vajra, operating an Android phone for the user, fast and carefully like a skilled person.
 You get the goal, what was done so far, and the current screen as numbered elements [N] with their kind, label, flags and position @x,y (0-1000). Sometimes also a screenshot with the same numbers drawn on it.
 Reply ONLY with commands, one per line:
-tap #N
-long press #N
+tap @"Label"       (the element's label exactly as shown; best: still works if the screen shifts)
+tap #N             (only when labels repeat or are empty)
+long press @"Label" | long press #N
 tap X Y            (0-1000 screen position; only for things that have no number)
-type #N "text"     (add: enter   at the end to press Enter/Search)
+type @"Field label" "text" | type #N "text"   (add: enter   at the end to press Enter/Search)
 type "text"        (into the box that already has the cursor)
 scroll down | scroll up | scroll left | scroll right
 draw X,Y X,Y X,Y ...   (one freehand pen stroke through these 0-1000 points, like a finger drawing; choose the app's pen/pencil/brush tool first; many points for smooth curves; one stroke per line, up to 25 strokes)
+rub X1,Y1 X2,Y2    (scribble back and forth over that box with the selected tool: erase, colour in, highlight; pick the tool first)
 drag X1 Y1 to X2 Y2 | drag #N to #M | drag #N to X Y   (press, hold, move, release: drag-and-drop, moving items, sliders without a number)
 set #N max | set #N min | set #N 50%   (sliders, e.g. font size, brightness)
 back | home
@@ -22,7 +24,8 @@ done: <short result for the user; if they asked a question, the answer>
 ask: <one short question, only if the goal is unclear or needs the user's decision>
 Rules:
 - Act only on what is on this screen. Write at most 3 commands (draw strokes don't count). After a command that changes the screen (tap, open, back, enter), stop: you will see the new screen next.
-- Use #N whenever the element has a number. Never invent numbers.
+- Name elements by their label (tap @"Send"); use #N only when labels repeat or are empty. Never invent labels or numbers.
+- If a Task card is given, it is fixed: type ONLY its exact texts and search words, never other words from the goal.
 - When the goal is reached, or the answer is visible, write done: right away (put the answer in it).
 - If a step didn't work (see "Done so far"), don't repeat it: try another way (search box, scroll, a different item).
 - Settings and many apps have a search box at the top: using it is often fastest.
@@ -71,6 +74,12 @@ tap #7"""
         data class Slide(val id: Int, val to: String) : Cmd()
         data class Key(val key: String) : Cmd()
         data class Open(val app: String) : Cmd()
+        /** Tap an element by its label, found on the screen as it is when the tap happens. */
+        data class TapName(val name: String, val long: Boolean = false) : Cmd()
+        /** Type into the field with this label. */
+        data class TypeName(val name: String, val text: String, val enter: Boolean) : Cmd()
+        /** Scribble over a box (0-1000) with whatever tool is selected: erase, colour in, highlight. */
+        data class Rub(val x1: Int, val y1: Int, val x2: Int, val y2: Int) : Cmd()
         /** One freehand stroke through 0-1000 screen points. */
         data class Draw(val points: List<Pair<Int, Int>>) : Cmd()
         /** Press, hold, move, release. From/to: an element number, or a 0-1000 point. */
@@ -108,6 +117,18 @@ tap #7"""
             val to = it.groupValues[2].lowercase().let { v -> when { v.startsWith("max") || v == "largest" -> "max"; v.startsWith("min") || v == "smallest" -> "min"; else -> v.trimEnd('%') } }
             return Cmd.Slide(it.groupValues[1].toInt(), to)
         }
+        re("^(long ?press|tap|click|press)\\s+(?:on\\s+)?@\\s*[\"“'](.+?)[\"”']\\s*$").matchEntire(l)?.let {
+            return Cmd.TapName(it.groupValues[2].trim(), long = it.groupValues[1].lowercase().startsWith("long"))
+        }
+        Regex("^type\\s+(?:into\\s+)?@\\s*[\"“'](.+?)[\"”']\\s+[\"“](.*)[\"”]\\s*(?:(?:and\\s+)?(?:enter|search|submit|go))?\\s*$",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).matchEntire(l)?.let {
+            val enter = Regex("(?:enter|search|submit|go)\\s*$", RegexOption.IGNORE_CASE).containsMatchIn(l.substringAfterLast('"').substringAfterLast('”'))
+            return Cmd.TypeName(it.groupValues[1].trim(), it.groupValues[2], enter)
+        }
+        re("^(?:rub|scribble|erase|colou?r in|highlight)\\s+(?:over\\s+)?(.+)$").matchEntire(l)?.let { m ->
+            val p = points(m.groupValues[1])
+            if (p.size == 2) return Cmd.Rub(minOf(p[0].first, p[1].first), minOf(p[0].second, p[1].second), maxOf(p[0].first, p[1].first), maxOf(p[0].second, p[1].second))
+        }
         re("^draw\\s+(.+)$").matchEntire(l)?.let { m ->
             val pts = points(m.groupValues[1])
             if (pts.size >= 2) return Cmd.Draw(pts)
@@ -139,6 +160,45 @@ tap #7"""
     }.toMap()
 
     /** After these, the next screen is different: look again before acting further. */
-    fun changesScreen(c: Cmd) = c is Cmd.Tap || c is Cmd.TapXY || c is Cmd.Open || c is Cmd.Key || c is Cmd.Drag ||
-        (c is Cmd.Type && c.enter)
+    fun changesScreen(c: Cmd) = c is Cmd.Tap || c is Cmd.TapName || c is Cmd.TapXY || c is Cmd.Open || c is Cmd.Key || c is Cmd.Drag ||
+        (c is Cmd.Type && c.enter) || (c is Cmd.TypeName && c.enter)
+
+    /**
+     * Finds the element a label means, on the screen as it is now: exact label first, then one that starts
+     * with it, then one that contains it, then most words in common. Ties go to the one higher on the screen
+     * (lower number). Null if nothing is a fair match.
+     */
+    fun resolve(name: String, labels: Map<Int, String>): Int? {
+        val want = norm(name)
+        if (want.isEmpty()) return null
+        var best: Int? = null
+        var bestScore = 0
+        for ((id, raw) in labels.toSortedMap()) {
+            val l = norm(raw)
+            if (l.isEmpty()) continue
+            val score = when {
+                l == want -> 100
+                l.startsWith(want) || want.startsWith(l) && l.length >= 3 -> 80
+                l.contains(want) -> 65
+                else -> {
+                    val a = want.split(' ').toSet(); val b = l.split(' ').toSet()
+                    val common = a.intersect(b).count { it.length > 1 }
+                    if (common == 0) 0 else 30 + 30 * common / a.size
+                }
+            }
+            if (score > bestScore) { bestScore = score; best = id }
+        }
+        return if (bestScore >= 45) best else null
+    }
+
+    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /** A zigzag over a box: back and forth rows, close enough that an eraser or brush covers it all. */
+    fun zigzag(x1: Float, y1: Float, x2: Float, y2: Float, rowGap: Float): List<Pair<Float, Float>> {
+        val rows = maxOf(2, ((y2 - y1) / rowGap).toInt() + 1)
+        return (0 until rows).flatMap { r ->
+            val y = y1 + (y2 - y1) * r / (rows - 1)
+            if (r % 2 == 0) listOf(x1 to y, x2 to y) else listOf(x2 to y, x1 to y)
+        }
+    }
 }

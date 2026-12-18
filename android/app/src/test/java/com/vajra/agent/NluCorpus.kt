@@ -624,6 +624,46 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     }
 
     /** The Vajra Agent's command language must parse exactly, however the AI formats it. */
+    /** Tap/type by name, rubbing, the task card and the tool atlas (Dec 18 2026). */
+    fun toolChecks(): List<String> {
+        val out = ArrayList<String>()
+        fun t(line: String, want: AgentText.Cmd) { val got = AgentText.parse(line); if (got != want) out.add("[names] \"$line\" -> $got (expected $want)") }
+        t("tap @\"Send\"", AgentText.Cmd.TapName("Send"))
+        t("Tap @“See more”", AgentText.Cmd.TapName("See more"))
+        t("long press @\"Hi there\"", AgentText.Cmd.TapName("Hi there", long = true))
+        t("type @\"Search\" \"lofi music\" enter", AgentText.Cmd.TypeName("Search", "lofi music", true))
+        t("type @\"Message\" \"Kal milte hain, 5 baje\"", AgentText.Cmd.TypeName("Message", "Kal milte hain, 5 baje", false))
+        t("rub 400,300 460,340", AgentText.Cmd.Rub(400, 300, 460, 340))
+        t("erase 460,340 400,300", AgentText.Cmd.Rub(400, 300, 460, 340))
+        t("tap #7", AgentText.Cmd.Tap(7))
+        val labels = mapOf(1 to "Back", 2 to "Search", 3 to "Message", 4 to "Send", 5 to "Send money", 6 to "See more replies", 7 to "Eraser tool")
+        fun r(name: String, want: Int?) { val got = AgentText.resolve(name, labels); if (got != want) out.add("[resolve] \"$name\" -> $got (expected $want)") }
+        r("Send", 4); r("send", 4); r("See more", 6); r("eraser", 7); r("message box", 3); r("Settings", null); r("", null)
+        val z = AgentText.zigzag(0f, 0f, 100f, 50f, 10f)
+        if (z.size != 12 || z.first() != (0f to 0f) || z.last().second != 50f) out.add("[rub] zigzag covers the box in rows: $z")
+        // Task card
+        val card = TaskCard.parse("""Sure: {"steps":[{"action":"send message","app":"WhatsApp","target":"Prajwal Bakshi","search":"","text":"कल मिलते हैं","language":"Hindi"}]}""")
+        if (card == null || card.steps[0].text != "कल मिलते हैं" || card.steps[0].target != "Prajwal Bakshi") out.add("[card] parse: $card")
+        else {
+            if (!TaskCard.allows(card, "Prajwal")) out.add("[card] searching the contact's name must be allowed")
+            if (!TaskCard.allows(card, "कल मिलते हैं")) out.add("[card] the exact text must be allowed")
+            if (TaskCard.allows(card, "send this in Hindi to Prajwal")) out.add("[card] the instruction must never be typed")
+            if (!card.describe().contains("exact text to type: \"कल मिलते हैं\"")) out.add("[card] describe: ${card.describe()}")
+        }
+        if (TaskCard.parse("no json here") != null) out.add("[card] garbage must give null")
+        if (!TaskCard.needed("text Prajwal that I'm running late")) out.add("[card] a message needs a card")
+        if (TaskCard.needed("open settings")) out.add("[card] open settings needs no card")
+        // Tool atlas
+        fun m(label: String, want: String?) { val got = ToolAtlas.match(label)?.name; if (got != want) out.add("[atlas] \"$label\" -> $got (expected $want)") }
+        m("Eraser", "Eraser"); m("Paint bucket", "Fill"); m("Pencil", "Pen"); m("Rectangle", "Shapes"); m("Undo", "Undo"); m("Clear canvas", "Clear"); m("Send", null)
+        if (!ToolAtlas.relevant("erase the eyes", emptyList())) out.add("[atlas] erasing is a drawing task")
+        if (!ToolAtlas.relevant("make it nicer", listOf("Pencil", "Eraser", "Undo", "Send"))) out.add("[atlas] a toolbar of tools means a drawing app")
+        if (ToolAtlas.relevant("send hi to Madhura", listOf("Send", "Back"))) out.add("[atlas] messaging isn't drawing")
+        val g = ToolAtlas.guide()
+        if (!g.contains("Eraser") || !g.contains("rub") || !g.contains("Never use Clear")) out.add("[atlas] guide missing how-to")
+        return out
+    }
+
     fun agentChecks(): List<String> {
         val out = ArrayList<String>()
         fun t(line: String, want: AgentText.Cmd) { val got = AgentText.parse(line); if (got != want) out.add("[agent] \"$line\" -> $got (expected $want)") }
@@ -808,7 +848,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + conductorChecks() + earsChecks() + liveChecks() + settingsChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + toolChecks() + conductorChecks() + earsChecks() + liveChecks() + settingsChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

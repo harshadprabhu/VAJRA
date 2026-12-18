@@ -88,6 +88,20 @@ accessibility), not screenshots or video.
   `draw X,Y X,Y ...` = one smooth finger stroke (0-1000 points, ~1.5 px/ms), up to 25 per reply, not counted
   as "stuck"; `drag A to B` (#N or X Y) = VajraService.dragHold: 650 ms hold then a joined continueStroke move
   (real drag-and-drop). Same as Live tools `draw` / `drag`.
+  Accuracy fixes (Dec 18 2026, Harshad approved after the "why it isn't accurate" research; Freefall-inspired):
+  1) By name: `tap @"Send"`, `long press @"X"`, `type @"Field" "text"` -> AgentText.resolve() finds the element on the
+     screen as it is when acting (exact > starts-with > contains > shared words; re-reads the screen once if not found).
+  2) Task card (`TaskCard.kt`): if the request has words to type/send or several steps, ONE call to the act AI turns it
+     into JSON steps (action, app, target, search, exact text, language) before the loop; the prompt shows the card and
+     act() REFUSES typing anything that isn't the card's text/search/target (ends "words typed as commands"). Live's
+     do_task also passes your exact transcribed words.
+  3) Fast judge: done-check by the QUICK AI whenever text was typed or turn >= 3 (checks card text appears); when stuck
+     twice it asks KEEP / CHANGE: <other way> (max 2) and adds that to the history.
+  4) Tool atlas (`ToolAtlas.kt`): pen, brush, highlighter, eraser, fill, colour, eyedropper, size, opacity, select,
+     lasso, shapes, line/arrow, text, sticky, undo/redo, hand, zoom, crop, rotate, blur, layers, clear: labels, icon
+     look, and HOW to use each. Given to the agent only for drawing/editing goals or a screen with 3+ tool labels;
+     IconReader names icons from the same list. New command `rub X1,Y1 X2,Y2` (also erase/colour in/highlight) =
+     zigzag rows over just that box with the selected tool ("erase the eyes", "colour the petals").
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
   Vajra Live = VOICE ONLY since Dec 18 2026 (Harshad: Gemini talked a lot, lost track of actions, repeated itself):
