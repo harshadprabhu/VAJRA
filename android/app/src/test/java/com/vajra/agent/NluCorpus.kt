@@ -706,6 +706,22 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         // Short list
         val sl = AgentText.shortlist("send see you at 5 to Prajwal", pc.typeable, mapOf(1 to "Back", 2 to "Archived", 3 to "Prajwal Bakshi", 4 to "Search", 5 to "Prajwal's mom"))
         if (sl.firstOrNull() != 3) out.add("[shortlist] the named contact first: $sl")
+        // Freefall parts: resolver with roles/ordinals/pop-ups, zoom mapping, notes
+        val screen = listOf("Active app: x",
+            "[1] ImageButton: Back (tap) @50,60", "[2] EditText: Search (tap,input) @500,60", "[3] TextView: Search @500,200",
+            "[4] ViewGroup: Lofi beats · 2M views (tap) @500,300", "[5] ViewGroup: Rain sounds · 1M views (tap) @500,450",
+            "[6] ViewGroup: Jazz cafe · 3M views (tap) @500,600", "[7] Button: OK (tap) @300,950", "[8] Button: OK (tap,popup) @600,500",
+            "[9] Switch: Wi-Fi (tap,on) @850,700").joinToString("\n")
+        val sl2 = AgentText.labels(screen); val si = AgentText.infos(screen)
+        fun rr(name: String, want: Int?) { val got = AgentText.resolve(name, sl2, si); if (got != want) out.add("[resolve2] \"$name\" -> $got (expected $want)") }
+        rr("the search field", 2); rr("second result", 5); rr("the first video", 4); rr("last result", 6); rr("OK", 8); rr("wifi switch", 9); rr("Back button", 1)
+        if (si[8]?.flags?.contains("popup") != true || si[2]?.y != 60) out.add("[infos] flags/positions: ${si[8]} ${si[2]}")
+        t("zoom 400,300 600,450", AgentText.Cmd.Zoom(400, 300, 600, 450))
+        t("note \"OTP screen needs the user\"", AgentText.Cmd.Note("OTP screen needs the user"))
+        val zb = AgentText.Cmd.Zoom(400, 300, 600, 500)
+        if (AgentText.unzoom(AgentText.Cmd.TapXY(500, 500), zb) != AgentText.Cmd.TapXY(500, 400)) out.add("[zoom] centre of the box maps to its middle")
+        if (AgentText.unzoom(AgentText.Cmd.Rub(0, 0, 1000, 1000), zb) != AgentText.Cmd.Rub(400, 300, 600, 500)) out.add("[zoom] rub over the whole zoom = the box")
+        if (AgentText.unzoom(AgentText.Cmd.Tap(4), zb) != AgentText.Cmd.Tap(4)) out.add("[zoom] numbered taps are unchanged")
         val g = ToolAtlas.guide()
         if (!g.contains("Eraser") || !g.contains("rub") || !g.contains("Never use Clear")) out.add("[atlas] guide missing how-to")
         return out

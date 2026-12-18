@@ -17,6 +17,8 @@ finger X,Y [hold MS] [to X,Y X,Y ...] [over MS]   (ANY one-finger movement: pres
 double tap X Y | double tap #N | press X Y for MS
 swipe X1 Y1 to X2 Y2 fast|slow   (fast = flick to throw a list/card; slow = careful move)
 pinch in|out [at X Y] | twist left|right [at X Y]   (two fingers: zoom a map/photo/canvas, rotate)
+zoom X1,Y1 X2,Y2   (see that box up close next turn: small icons, eyes in a drawing; then write positions as seen in the zoomed picture)
+note "text"        (remember a fact for later steps, e.g. a code or a name you read)
 rub X1,Y1 X2,Y2    (scribble back and forth over that box with the selected tool: erase, colour in, highlight; pick the tool first)
 drag X1 Y1 to X2 Y2 | drag #N to #M | drag #N to X Y   (press, hold, move, release: drag-and-drop, moving items, sliders without a number)
 set #N max | set #N min | set #N 50%   (sliders, e.g. font size, brightness)
@@ -85,6 +87,8 @@ tap #7"""
         /** Type into the field with this label. */
         data class TypeName(val name: String, val text: String, val enter: Boolean) : Cmd()
         /** The general finger: press at the first point, hold, move through the rest, lift. */
+        data class Zoom(val x1: Int, val y1: Int, val x2: Int, val y2: Int) : Cmd()
+        data class Note(val text: String) : Cmd()
         data class Finger(val points: List<Pair<Int, Int>>, val holdMs: Long, val moveMs: Long) : Cmd()
         data class DoubleTap(val id: Int?, val name: String?, val x: Int, val y: Int) : Cmd()
         data class Flick(val x1: Int, val y1: Int, val x2: Int, val y2: Int, val fast: Boolean) : Cmd()
@@ -152,6 +156,11 @@ tap #7"""
             fun n(i: Int) = g[i].toIntOrNull()
             return Cmd.Drag(n(1), (n(2) ?: 0).coerceIn(0, 1000), (n(3) ?: 0).coerceIn(0, 1000), n(4), (n(5) ?: 0).coerceIn(0, 1000), (n(6) ?: 0).coerceIn(0, 1000))
         }
+        re("^(?:zoom|inspect)\\s+(?:in(?:to)?\\s+)?(.+)$").matchEntire(l)?.let { m ->
+            val p = points(m.groupValues[1])
+            if (p.size == 2) return Cmd.Zoom(minOf(p[0].first, p[1].first), minOf(p[0].second, p[1].second), maxOf(p[0].first, p[1].first), maxOf(p[0].second, p[1].second))
+        }
+        re("^note\\s*:?\\s*[\"“](.+)[\"”]\\s*$").matchEntire(l)?.let { return Cmd.Note(it.groupValues[1].trim()) }
         // The finger language: any movement a finger can make, in one line.
         re("^finger\\s+(.+?)$").matchEntire(l)?.let { m ->
             val body = m.groupValues[1]
@@ -203,6 +212,53 @@ tap #7"""
      * with it, then one that contains it, then most words in common. Ties go to the one higher on the screen
      * (lower number). Null if nothing is a fair match.
      */
+    /** Each element's flags (tap, input, scroll, on/off, selected, disabled, popup) and its position (0-1000). */
+    data class Info(val flags: Set<String>, val x: Int, val y: Int, val kind: String = "")
+    fun infos(elements: String): Map<Int, Info> = elements.lines().mapNotNull { line ->
+        Regex("^\\[(\\d+)\\] ([^:]+): .*?(?: \\(([a-z,]+)\\))? @(\\d+),(\\d+)$").matchEntire(line)?.let {
+            it.groupValues[1].toInt() to Info(it.groupValues[3].split(',').filter { f -> f.isNotEmpty() }.toSet(), it.groupValues[4].toInt(),
+                it.groupValues[5].toInt(), it.groupValues[2])
+        }
+    }.toMap()
+
+    private val ROLE = Regex("\\b(field|box|text box|input|search bar|button|btn|tab|link|icon|option|toggle|switch|checkbox)\\b", RegexOption.IGNORE_CASE)
+    private val ORDINALS = mapOf("first" to 0, "1st" to 0, "second" to 1, "2nd" to 1, "third" to 2, "3rd" to 2, "fourth" to 3, "4th" to 3, "fifth" to 4, "5th" to 4, "last" to -1)
+    private val ITEMS = Regex("^(?:result|video|item|option|chat|message|post|link|song|track|photo|picture|reel|contact|email|mail|product|row|one|entry|story|file|folder)s?$")
+
+    /**
+     * Freefall's resolver, cheapest first: the words of a spoken target ("the search field", "the second result",
+     * "the Send button") matched against the element list. Role words prefer that kind of element; ordinals count
+     * down the screen among the items meant. With no infos it falls back to plain name matching.
+     */
+    fun resolve(name: String, labels: Map<Int, String>, infos: Map<Int, Info>): Int? {
+        var n = norm(name).replace(Regex("^(?:the|a|an|that|this)\\s+"), "")
+        val wantsInput = Regex("\\b(field|box|text box|input|search bar)\\b").containsMatchIn(n)
+        val wantsToggle = Regex("\\b(toggle|switch|checkbox)\\b").containsMatchIn(n)
+        Regex("^(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)\\s+(.+)$").matchEntire(n)?.let { m ->
+            val k = ORDINALS.getValue(m.groupValues[1])
+            val what = m.groupValues[2].trim()
+            val tappable = labels.keys.filter { id -> infos[id]?.let { "tap" in it.flags && it.y in 120..900 && "disabled" !in it.flags } ?: true }.sorted()
+            val pool = if (ITEMS.matches(what)) {
+                // Results are the repeated rows: the most common kind of tappable element, not toolbars, switches or pop-ups.
+                val rows = tappable.filter { (labels[it]?.length ?: 0) > 3 && infos[it]?.flags?.none { f -> f == "on" || f == "off" || f == "popup" || f == "input" } != false }
+                val kind = rows.groupingBy { infos[it]?.kind ?: "" }.eachCount().maxByOrNull { it.value }?.key
+                rows.filter { (infos[it]?.kind ?: "") == kind }
+            } else tappable.filter { id -> norm(labels[id].orEmpty()).contains(what.trimEnd('s')) }
+            val ordered = pool.sortedWith(compareBy({ infos[it]?.y ?: it }, { infos[it]?.x ?: 0 }))
+            if (ordered.isNotEmpty()) return if (k < 0) ordered.last() else ordered.getOrNull(k)
+        }
+        val bare = n.replace(ROLE, " ").replace(Regex("\\s+"), " ").trim().ifEmpty { n }
+        val pool = when {
+            wantsInput && infos.isNotEmpty() -> labels.filterKeys { "input" in (infos[it]?.flags ?: emptySet()) }
+            wantsToggle && infos.isNotEmpty() -> labels.filterKeys { infos[it]?.flags?.any { f -> f == "on" || f == "off" } == true }
+            else -> labels
+        }
+        // Something on top (a dialog or menu) wins a tie with the same name behind it.
+        val onTop = pool.filterKeys { "popup" in (infos[it]?.flags ?: emptySet()) }
+        return (if (onTop.isNotEmpty()) resolve(bare, onTop) else null) ?: resolve(bare, pool)
+            ?: if (pool !== labels) resolve(bare, labels) else null
+    }
+
     fun resolve(name: String, labels: Map<Int, String>): Int? {
         val want = norm(name)
         if (want.isEmpty()) return null
@@ -211,8 +267,10 @@ tap #7"""
         for ((id, raw) in labels.toSortedMap()) {
             val l = norm(raw)
             if (l.isEmpty()) continue
+            val squashed = l.replace(" ", "") == want.replace(" ", "")
             val score = when {
                 l == want -> 100
+                squashed -> 95
                 l.startsWith(want) || want.startsWith(l) && l.length >= 3 -> 80
                 l.contains(want) -> 65
                 else -> {
@@ -253,6 +311,29 @@ tap #7"""
     }
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /**
+     * The AI looked at a zoomed box and wrote positions in that picture (0-1000 of the picture): code maps them back
+     * to the whole screen, so a weak model never does the arithmetic.
+     */
+    fun unzoom(c: Cmd, box: Cmd.Zoom): Cmd {
+        fun x(v: Int) = (box.x1 + (box.x2 - box.x1) * v / 1000).coerceIn(0, 1000)
+        fun y(v: Int) = (box.y1 + (box.y2 - box.y1) * v / 1000).coerceIn(0, 1000)
+        fun p(l: List<Pair<Int, Int>>) = l.map { x(it.first) to y(it.second) }
+        return when (c) {
+            is Cmd.TapXY -> Cmd.TapXY(x(c.x), y(c.y))
+            is Cmd.Draw -> Cmd.Draw(p(c.points))
+            is Cmd.Finger -> c.copy(points = p(c.points))
+            is Cmd.Rub -> Cmd.Rub(x(c.x1), y(c.y1), x(c.x2), y(c.y2))
+            is Cmd.Flick -> c.copy(x1 = x(c.x1), y1 = y(c.y1), x2 = x(c.x2), y2 = y(c.y2))
+            is Cmd.DoubleTap -> if (c.id == null && c.name == null) c.copy(x = x(c.x), y = y(c.y)) else c
+            is Cmd.TwoFinger -> c.copy(x = x(c.x), y = y(c.y))
+            is Cmd.Drag -> c.copy(fromX = if (c.fromId == null) x(c.fromX) else c.fromX, fromY = if (c.fromId == null) y(c.fromY) else c.fromY,
+                toX = if (c.toId == null) x(c.toX) else c.toX, toY = if (c.toId == null) y(c.toY) else c.toY)
+            is Cmd.Zoom -> Cmd.Zoom(x(c.x1), y(c.y1), x(c.x2), y(c.y2))
+            else -> c
+        }
+    }
 
     /** Two finger paths for pinch (out = apart = zoom in) or twist (rotate), centred at cx,cy, in pixels. */
     fun twoFingers(kind: String, cx: Float, cy: Float, size: Float): Pair<List<Pair<Float, Float>>, List<Pair<Float, Float>>> {

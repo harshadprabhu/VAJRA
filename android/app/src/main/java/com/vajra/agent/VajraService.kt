@@ -25,7 +25,7 @@ class VajraService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: VajraService? = null
-        private const val MAX_CONTROLS = 70
+        private const val MAX_CONTROLS = 90
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -96,7 +96,18 @@ class VajraService : AccessibilityService() {
         currentApp = root.packageName?.toString() ?: ""
         val lines = ArrayList<String>()
         lines.add("Active app: $currentApp")
-        walk(root, lines)
+        popupIds.clear(); popupWords.setLength(0)
+        // Freefall's lesson: what is ON TOP (a menu, dialog, bottom sheet, permission box) is listed first and marked,
+        // so the AI uses that and not a control with the same name hidden behind it.
+        val layers = try {
+            windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+                .mapNotNull { w -> w.root?.let { r -> Triple(w, r, Rect().also { w.getBoundsInScreen(it) }) } }
+                .filter { it.second.packageName?.toString() != packageName }
+        } catch (_: Exception) { emptyList() }
+        val base = layers.maxByOrNull { it.third.width().toLong() * it.third.height() }
+        val tops = layers.filter { it !== base && base != null && it.first.layer > base.first.layer }.sortedByDescending { it.first.layer }
+        for (t in tops) { val from = nodes.size; walk(t.second, lines, popup = true); (from + 1..nodes.size).forEach { popupIds.add(it) } }
+        walk(if (tops.isNotEmpty() && base != null) base.second else root, lines)
         if (nodes.isEmpty()) lines.add("(this screen exposes no readable controls)")
         return lines.joinToString("\n")
     }
@@ -115,11 +126,35 @@ class VajraService : AccessibilityService() {
         } ?: active
     }
 
-    private fun walk(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+    /** Elements that sit in a pop-up, menu or dialog on top, and the words that pop-up shows. */
+    private val popupIds = HashSet<Int>()
+    private val popupWords = StringBuilder()
+    fun inPopup(id: Int) = id in popupIds
+    fun popupText(): String = popupWords.toString()
+
+    /** The words inside an element that has none of its own (a list row, a card): what a person reads on it. */
+    private fun innerText(n: AccessibilityNodeInfo, depth: Int = 0, acc: MutableList<String> = ArrayList()): List<String> {
+        if (depth > 4 || acc.size >= 2) return acc
+        for (i in 0 until n.childCount) {
+            val c = n.getChild(i) ?: continue
+            val t = (c.text ?: c.contentDescription)?.toString()?.trim().orEmpty()
+            if (t.isNotEmpty() && acc.size < 2) acc.add(t.take(30))
+            innerText(c, depth + 1, acc)
+        }
+        return acc
+    }
+
+    private fun walk(node: AccessibilityNodeInfo?, out: MutableList<String>, popup: Boolean = false) {
         if (node == null || nodes.size >= MAX_CONTROLS) return
         if (node.isVisibleToUser) {
-            val text = node.text?.toString()?.trim().orEmpty()
-            val desc = node.contentDescription?.toString()?.trim().orEmpty()
+            var text = node.text?.toString()?.trim().orEmpty()
+            if (popup && text.isNotEmpty() && popupWords.length < 400) popupWords.append(text.take(120)).append(' ')
+            // An empty box shows its hint ("Search", "Message"): that's what a person calls it.
+            if (Build.VERSION.SDK_INT >= 26 && node.isEditable) node.hintText?.toString()?.trim()?.let { h ->
+                if (h.isNotEmpty() && (text.isEmpty() || text == h)) text = h
+            }
+            var desc = node.contentDescription?.toString()?.trim().orEmpty()
+            if (text.isEmpty() && desc.isEmpty() && node.isClickable) desc = innerText(node).joinToString(" · ")
             val viewId = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
             val useful = node.isClickable || node.isEditable || node.isScrollable ||
                 node.isCheckable || text.isNotEmpty() || desc.isNotEmpty()
@@ -134,6 +169,9 @@ class VajraService : AccessibilityService() {
                     if (node.isEditable) add("input")
                     if (node.isScrollable) add("scroll")
                     if (node.isCheckable) add(if (node.isChecked) "on" else "off")
+                    if (node.isSelected) add("selected")
+                    if (!node.isEnabled) add("disabled")
+                    if (popup) add("popup")
                 }.joinToString(",")
                 val r = Rect().also { node.getBoundsInScreen(it) }
                 val dm = resources.displayMetrics
@@ -145,6 +183,12 @@ class VajraService : AccessibilityService() {
     }
 
     fun hasControl(id: Int) = nodes.containsKey(id)
+
+    /** Which windows are up: changes when a dialog, menu, keyboard-less sheet or another app appears. */
+    fun windowKey(): String = try {
+        windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .joinToString("|") { (it.root?.packageName ?: "?").toString() + ":" + it.layer }
+    } catch (_: Exception) { "" }
 
     /** Moves a slider (font size, brightness...) to "max", "min" or a percentage. */
     fun setSlider(id: Int, to: String): String {
@@ -221,6 +265,7 @@ class VajraService : AccessibilityService() {
     fun clickChecked(id: Int, long: Boolean, mayRetry: Boolean): String {
         val before = stateHash()
         val r = Rect().also { node(id).getBoundsInScreen(it) }
+        showTarget(r.exactCenterX(), r.exactCenterY())
         val first = click(id, long)
         waitForSettle(700, 120)
         if (stateHash() != before) return "$first (screen changed)"
@@ -461,6 +506,7 @@ class VajraService : AccessibilityService() {
     fun finger(points: List<Pair<Float, Float>>, holdMs: Long, moveMs: Long): Boolean {
         if (Agent.halting || points.isEmpty()) return false
         val (x0, y0) = points[0]
+        showTarget(x0, y0)
         if (points.size == 1) return gesture(Path().apply { moveTo(x0, y0) }, maxOf(holdMs, moveMs))
         val move = Path().apply { moveTo(x0 + 1, y0 + 1); points.drop(1).forEach { lineTo(it.first, it.second) } }
         if (holdMs <= 0) return stroke(points, moveMs)
@@ -484,6 +530,34 @@ class VajraService : AccessibilityService() {
         }, null)
         if (sent) latch.await(ms + 2000, TimeUnit.MILLISECONDS)
         return ok
+    }
+
+    /**
+     * A ring where Vajra is about to touch (Freefall's companion): you see what it does, and can say "stop".
+     * It never takes touches and never delays the action.
+     */
+    fun showTarget(x: Float, y: Float) {
+        main.post {
+            try {
+                val wm = getSystemService(android.view.WindowManager::class.java)
+                val size = (56 * resources.displayMetrics.density).toInt()
+                val ring = object : android.view.View(this) {
+                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        style = android.graphics.Paint.Style.STROKE; strokeWidth = 5 * resources.displayMetrics.density; color = 0xFF4FB3E8.toInt()
+                    }
+                    override fun onDraw(c: android.graphics.Canvas) { c.drawCircle(width / 2f, height / 2f, width / 2f - p.strokeWidth, p) }
+                }
+                val lp = android.view.WindowManager.LayoutParams(size, size, android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT).apply {
+                    gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                    this.x = (x - size / 2f).toInt(); this.y = (y - size / 2f).toInt()
+                }
+                wm.addView(ring, lp)
+                ring.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setStartDelay(350).setDuration(400).start()
+                main.postDelayed({ try { wm.removeView(ring) } catch (_: Exception) {} }, 800)
+            } catch (_: Exception) {}
+        }
     }
 
     /** The middle of an element, in pixels. */
@@ -527,6 +601,7 @@ class VajraService : AccessibilityService() {
         val dm = resources.displayMetrics
         val px = dm.widthPixels * x.coerceIn(0, 1000) / 1000f
         val py = dm.heightPixels * y.coerceIn(0, 1000) / 1000f
+        showTarget(px, py)
         tap(px, py, 60L)
         return "tapped the screen at ($x, $y)"
     }

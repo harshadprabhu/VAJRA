@@ -39,6 +39,8 @@ class AgentLoop(
         var checks = 0
         var wasStuck = false
         var staleAsked = 0
+        var zoomBox: AgentText.Cmd.Zoom? = null
+        val notes = ArrayList<String>()
         val skip = HashSet<String>() // AIs that were busy or refused during this task
         val t0 = System.currentTimeMillis()
         // Understand ONCE: the request becomes a fixed task card; the exact words to type never get re-read as instructions.
@@ -57,7 +59,8 @@ class AgentLoop(
                 if (stopped()) return "Stopped by you."
                 val line = Paths.fill(step, slots)
                 val c = AgentText.parse(line)
-                val r = try { act(service, c, AgentText.labels(service.snapshot())) } catch (e: Exception) { "failed: ${e.message}" }
+                val snap = service.snapshot(); infosNow = AgentText.infos(snap)
+                val r = try { act(service, c, AgentText.labels(snap)) } catch (e: Exception) { "failed: ${e.message}" }
                 log("Memory: $line -> $r")
                 history.add("${history.size + 1}. $line -> $r (from memory)")
                 if (r.startsWith("failed") || r.startsWith("refused")) { ok = false; break }
@@ -77,11 +80,13 @@ class AgentLoop(
             val elements = service.snapshot()
             val ids = service.controlIds()
             val labelsNow = AgentText.labels(elements)
+            infosNow = AgentText.infos(elements)
+            val zoom = zoomBox; zoomBox = null
             val unlabeled = Regex("\\(no label\\)").findAll(elements).count()
             // A picture costs about a second; send it when words aren't enough.
             val needPicture = prefs.cloudCanSee && (wantsLook || lastFailed || stuck > 0 || ids.size < 8 || service.needsEyes() ||
                 unlabeled * 3 > ids.size)
-            val shot = if (needPicture) markedScreenshot(service, ids) else null
+            val shot = if (zoom != null && prefs.cloudCanSee) markedScreenshot(service, ids, zoom) else if (needPicture) markedScreenshot(service, ids) else null
             val sigBefore = service.screenSignature()
             val user = buildString {
                 append("Goal: ").append(goal).append("\n")
@@ -98,7 +103,9 @@ class AgentLoop(
                 append("\nScreen now (").append(service.currentAppLabel().ifBlank { "home screen" }).append("):\n")
                 append(elements.take(3500))
                 if (shot == null && service.needsEyes()) Ocr.describe(service, 25).takeIf { it.isNotBlank() }?.let { append("\nText seen on screen:\n").append(it) }
-                if (shot != null) append("\n(The screenshot shows the same #numbers on the elements.)")
+                if (notes.isNotEmpty()) append("\nYour notes: ").append(notes.takeLast(8).joinToString("; "))
+                if (shot != null && zoom != null) append("\n(The picture is ZOOMED into the box ${zoom.x1},${zoom.y1} to ${zoom.x2},${zoom.y2}. Write X Y positions as they are in THIS picture, 0-1000 of the picture: Vajra converts them.)")
+                else if (shot != null) append("\n(The screenshot shows the same #numbers on the elements.)")
             }
             // The Conductor picks who works this turn: the best AI for this app; after getting stuck,
             // the next best takes a fresh look.
@@ -136,6 +143,7 @@ class AgentLoop(
 
             var acted = 0
             var changed = false
+            var windowsSeen = service.windowKey()
             lastFailed = false
             var first = true
             var aiFailed = false
@@ -154,7 +162,15 @@ class AgentLoop(
                 }
                 if (line.startsWith("\u0000error")) { log("Agent: ${line.removePrefix("\u0000error ")}"); lastFailed = true; break }
                 if (first) { log("Agent turn $turn: first command after ${System.currentTimeMillis() - tt} ms"); first = false }
-                val cmd = AgentText.parse(line)
+                val parsed = AgentText.parse(line)
+                val cmd = if (zoom != null) AgentText.unzoom(parsed, zoom) else parsed
+                // Freefall's surprise watch: a pop-up or another app appeared by itself since we looked: stop and look again
+                // instead of acting on a screen the AI never saw.
+                if (acted > 0 && service.windowKey() != windowsSeen) {
+                    log("Agent: the screen changed by itself (a pop-up or another app); looking again")
+                    history.add("${history.size + 1}. (the screen changed by itself: a pop-up or another app appeared)")
+                    cancel.cancel(); changed = true; break
+                }
                 when (cmd) {
                     is AgentText.Cmd.Done -> {
                         cancel.cancel()
@@ -175,6 +191,8 @@ class AgentLoop(
                     }
                     is AgentText.Cmd.Ask -> { cancel.cancel(); return "Question: " + cmd.text }
                     is AgentText.Cmd.Look -> { wantsLook = true; cancel.cancel(); break }
+                    is AgentText.Cmd.Zoom -> { zoomBox = cmd; wantsLook = true; history.add("${history.size + 1}. zoom into ${cmd.x1},${cmd.y1} ${cmd.x2},${cmd.y2}"); cancel.cancel(); break }
+                    is AgentText.Cmd.Note -> { notes.add(cmd.text.take(120)); continue }
                     is AgentText.Cmd.Unknown -> { log("Agent: ignored \"$line\""); continue }
                     else -> {}
                 }
@@ -189,6 +207,7 @@ class AgentLoop(
                 acted++
                 log("Agent: $line -> $result")
                 history.add("${history.size + 1}. $line -> $result")
+                windowsSeen = service.windowKey() // our own action may open a window: that's not a surprise
                 if (result.startsWith("failed") || result.startsWith("refused")) { lastFailed = true; cancel.cancel(); break }
                 // Remember it in a general form, by names (positions and drawings can't be replayed: such paths aren't kept).
                 val general = Paths.step(cmd, labelsNow, slots)
@@ -291,6 +310,9 @@ class AgentLoop(
         f.writeText(o.toString())
     } catch (_: Exception) {}
 
+    /** Flags and positions of the elements as last read (for the resolver). */
+    @Volatile private var infosNow: Map<Int, AgentText.Info> = emptyMap()
+
     /** The card being worked on now; typing is checked against it. */
     @Volatile private var activeCard: TaskCard.Card? = null
 
@@ -307,6 +329,9 @@ class AgentLoop(
         }
         fun risky(id: Int?): Boolean {
             val label = id?.let { labelsNow[it] }.orEmpty()
+            // "OK" in a dialog that says "Delete 3 photos?" is a delete (Freefall's gate reads the dialog too).
+            if (id != null && service.inPopup(id) && !BACKS_OUT.matches(label.trim()) &&
+                DIALOG_RISK.containsMatchIn(service.popupText())) return true
             if (!RISKY.containsMatchIn(label)) return false
             // Sending a message follows your "ask before sending" setting; money, deleting and posting always ask.
             if (Regex("^\\s*send\\b", RegexOption.IGNORE_CASE).containsMatchIn(label) && !prefs.confirmSend) return false
@@ -324,8 +349,8 @@ class AgentLoop(
                 val name = if (cmd is AgentText.Cmd.TapName) cmd.name else (cmd as AgentText.Cmd.TypeName).name
                 // Found by name on the screen as it is NOW: still right if the list shifted since the AI looked.
                 var labels = labelsNow
-                var id = AgentText.resolve(name, labels)
-                if (id == null) { labels = AgentText.labels(service.snapshot()); id = AgentText.resolve(name, labels) }
+                var id = AgentText.resolve(name, labels, infosNow)
+                if (id == null) { val fresh = service.snapshot(); labels = AgentText.labels(fresh); infosNow = AgentText.infos(fresh); id = AgentText.resolve(name, labels, infosNow) }
                 if (id == null) return "failed: nothing called \"$name\" on this screen; use a label you can see"
                 return when (cmd) {
                     is AgentText.Cmd.TapName -> act(service, AgentText.Cmd.Tap(id, cmd.long), labels)
@@ -341,7 +366,7 @@ class AgentLoop(
             }
             is AgentText.Cmd.DoubleTap -> {
                 val sz = service.screenSize()
-                val id = cmd.id ?: cmd.name?.let { n -> AgentText.resolve(n, labelsNow) ?: AgentText.resolve(n, AgentText.labels(service.snapshot())) }
+                val id = cmd.id ?: cmd.name?.let { n -> AgentText.resolve(n, labelsNow, infosNow) }
                 if (cmd.name != null && id == null) return "failed: nothing called \"${cmd.name}\" on this screen"
                 if (id != null) check(id)?.let { return it }
                 val c = id?.let { service.centreOf(it) } ?: (sz.x * cmd.x / 1000f to sz.y * cmd.y / 1000f)
@@ -405,14 +430,20 @@ class AgentLoop(
     }
 
     /** The screenshot with each element's number drawn on it, small enough to send quickly. */
-    internal fun markedScreenshot(service: VajraService, ids: Set<Int>): String? {
-        val shot = service.screenBitmap() ?: return null
+    internal fun markedScreenshot(service: VajraService, ids: Set<Int>, zoom: AgentText.Cmd.Zoom? = null): String? {
+        val full = service.screenBitmap() ?: return null
+        val shot = if (zoom == null) full else {
+            // Only that box, scaled up: small things become big enough to see.
+            val x1 = full.width * zoom.x1 / 1000; val y1 = full.height * zoom.y1 / 1000
+            val w = (full.width * (zoom.x2 - zoom.x1) / 1000).coerceAtLeast(16); val h = (full.height * (zoom.y2 - zoom.y1) / 1000).coerceAtLeast(16)
+            Bitmap.createBitmap(full, x1.coerceIn(0, full.width - 16), y1.coerceIn(0, full.height - 16), w.coerceAtMost(full.width - x1), h.coerceAtMost(full.height - y1))
+        }
         val marked = shot.copy(Bitmap.Config.ARGB_8888, true)
         val c = Canvas(marked)
         val frame = Paint().apply { color = Color.rgb(255, 40, 120); style = Paint.Style.STROKE; strokeWidth = 4f }
         val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 30f; isFakeBoldText = true }
         val tagBg = Paint().apply { color = Color.rgb(255, 40, 120) }
-        for (id in ids) {
+        for (id in if (zoom == null) ids else emptySet()) {
             val r = service.controlBounds(id) ?: continue
             if (r.width() <= 0 || r.height() <= 0) continue
             c.drawRect(r, frame)
@@ -433,6 +464,8 @@ class AgentLoop(
     companion object {
         const val MAX_TURNS = 15
         private val RISKY = Regex("\\b(?:pay|payment|purchase|buy|checkout|place order|order now|delete|remove|uninstall|transfer|upi|post|publish|submit|confirm|sign out|log ?out|unsubscribe|send)\\b", RegexOption.IGNORE_CASE)
+        private val DIALOG_RISK = Regex("\\b(?:delete|remove|erase|pay|payment|purchase|uninstall|transfer|unsubscribe|sign out|log ?out|post|publish|discard)\\b", RegexOption.IGNORE_CASE)
+        private val BACKS_OUT = Regex("^(?:cancel|no|not now|don'?t.*|keep.*|close|back|dismiss|never mind|later|रद्द करें|नहीं)$", RegexOption.IGNORE_CASE)
         private val SECRET = Regex("\\b(?:password|passcode|otp|pin|cvv)\\b", RegexOption.IGNORE_CASE)
     }
 }

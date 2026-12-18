@@ -121,6 +121,23 @@ accessibility), not screenshots or video.
   - Finger language: `finger X,Y [hold MS] [to X,Y ...] [over MS]` (any one-finger movement), `press X Y for MS`,
     `double tap #N|@"x"|X Y`, `swipe A to B fast|slow`, `pinch in|out [at X Y]` / `zoom in|out`, `twist left|right`
     (VajraService.finger / twoFinger).
+  From Freefall's source (walidboulanouar/freefall, read Dec 18 2026; its own BENCHMARKS.md: gemini-3.1-flash-lite
+  planner 67% success / 67% safety vs gpt-6-luna and claude-haiku-5.5 87% / 100%, ~$0.001 per task):
+  - Element table like theirs: pop-ups/menus/dialogs/permission boxes (app windows above the main one) listed FIRST with
+    flag `popup`; unlabelled tappable rows named from their inner text; empty boxes named by their hint; flags
+    selected/disabled; MAX_CONTROLS 90. AgentText.infos() reads flags, position and kind.
+  - Resolver like live/resolve.py: role words ("search field" -> input, "wifi switch" -> toggle), ordinals ("second
+    result" = 2nd of the most common kind of tappable row, top to bottom), pop-up wins a tie, spelling-insensitive.
+  - `zoom X1,Y1 X2,Y2` (their inspect): next turn the picture is that box only and the AI writes positions in the zoomed
+    picture; AgentText.unzoom() maps them back in code. `note "..."` (their note): kept and shown every turn.
+  - Surprise watch (their replan watch, without a model call): if the app windows change (pop-up, another app) after our
+    first action in a turn and not because of our last action, the turn stops and Vajra looks again.
+  - Dialog-aware safety (their gate reads dialogs): tapping anything but Cancel/No/Close inside a pop-up whose text says
+    delete/remove/pay/uninstall/post/discard... asks first.
+  - Companion ring (their overlay): VajraService.showTarget draws a fading blue ring where Vajra touches (taps, finger
+    moves); never takes touches, never delays.
+  Not taken: their Dexter pointer model (a separate GPU/MLX server), Guide mode (teaching someone who uses their hands),
+  acting on partial speech (we removed it for errors).
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
   Vajra Live = VOICE ONLY since Dec 18 2026 (Harshad: Gemini talked a lot, lost track of actions, repeated itself):
