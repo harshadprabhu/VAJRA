@@ -1,0 +1,22 @@
+# Deploys Vajra's UI-Venus screen model to Modal (manual). Needs repository secrets MODAL_TOKEN_ID and
+# MODAL_TOKEN_SECRET (modal.com -> Settings -> API tokens) and, once, a Modal secret named vajra-api.
+name: Deploy UI-Venus server
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Deploy
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          pip install modal
+          modal deploy server/venus_modal.py

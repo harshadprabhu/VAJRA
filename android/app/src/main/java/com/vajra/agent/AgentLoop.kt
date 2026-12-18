@@ -73,6 +73,8 @@ class AgentLoop(
             }
             log("Muscle memory: didn't fit this time; the agent carries on from here")
         }
+        // Your own UI-Venus-2 server: a model trained to operate phones does the screen steps.
+        if (Venus.active(prefs)) return runVenus(service, goal, card, history, t0)
         for (turn in 1..MAX_TURNS) {
             if (stopped()) return "Stopped by you."
             // --- LOOK ---
@@ -280,6 +282,64 @@ class AgentLoop(
         } catch (_: Exception) { null } // a failed check never blocks you
     }
 
+    /**
+     * The UI-Venus-2 loop: one clean screenshot per step, the model answers one action, Vajra performs it with all
+     * its own checks (a tap goes to the element under the point, so risky buttons still ask and taps check themselves;
+     * typing must match the task card; secrets are never typed).
+     */
+    private fun runVenus(service: VajraService, goal: String, card: TaskCard.Card?, history: MutableList<String>, t0: Long): String {
+        val messages = org.json.JSONArray().put(org.json.JSONObject().put("role", "system").put("content", VenusText.system(goal, card)))
+        var note = if (history.isNotEmpty()) "Already done: " + history.takeLast(6).joinToString("; ") else ""
+        var unknown = 0; var same = 0; var lastSig = ""
+        Venus.wake(prefs)
+        for (step in 1..30) {
+            if (stopped()) return "Stopped by you."
+            val elements = service.snapshot()
+            val labelsNow = AgentText.labels(elements); infosNow = AgentText.infos(elements)
+            val shot = markedScreenshot(service, emptySet()) ?: return "I couldn't see the screen."
+            val b64 = android.util.Base64.encodeToString(java.io.File(shot).readBytes(), android.util.Base64.NO_WRAP)
+            val tt = System.currentTimeMillis()
+            val reply = try { Venus.step(prefs, messages, b64, note) } catch (e: Exception) {
+                if (stopped()) return "Stopped by you."
+                return "Your UI-Venus server didn't answer: ${e.message?.take(80)}"
+            }
+            val action = VenusText.actionText(reply)
+            log("Venus step $step: ${System.currentTimeMillis() - tt} ms: $action")
+            // The model sees its own earlier replies, like in its training (screens of earlier steps are left out to keep it fast).
+            messages.put(org.json.JSONObject().put("role", "user").put("content", "(earlier screen)"))
+            messages.put(org.json.JSONObject().put("role", "assistant").put("content", VenusText.short(reply)))
+            val parsed = VenusText.toCmd(action)
+            when (parsed) {
+                is AgentText.Cmd.Done -> {
+                    val doubt = verify(service, goal, card, Providers.CUSTOM, service.currentPackage())
+                    if (doubt == null) { log("Agent: done in ${System.currentTimeMillis() - t0} ms (UI-Venus)"); return parsed.text.ifBlank { "Done." } }
+                    log("Judge: not done yet: $doubt"); note = "A check says the task is NOT done yet: $doubt"
+                    continue
+                }
+                is AgentText.Cmd.Ask -> return "Question: " + parsed.text
+                is AgentText.Cmd.Unknown -> {
+                    if (++unknown >= 3) return "Your UI-Venus server answered in a way I couldn't follow."
+                    note = "That reply had no valid action. Answer with one action."; continue
+                }
+                else -> unknown = 0
+            }
+            // A tap at a point goes to the element there when there is one: same safety checks as a named tap.
+            val under = if (parsed is AgentText.Cmd.TapXY) service.elementAt(parsed.x, parsed.y)?.takeIf { !labelsNow[it].isNullOrBlank() } else null
+            val cmd: AgentText.Cmd = if (under != null) AgentText.Cmd.Tap(under) else parsed
+            val result = try { act(service, cmd, labelsNow) } catch (e: Exception) { "failed: ${e.message}" }
+            log("Agent: $action -> $result")
+            history.add("${history.size + 1}. $action -> $result")
+            note = "Result of your last action: $result"
+            if (result.startsWith("refused: you said no")) return "Okay, I stopped there."
+            service.waitForSettle(if (cmd is AgentText.Cmd.Open) 1500 else 700)
+            val sig = service.screenSignature()
+            same = if (sig == lastSig && cmd !is AgentText.Cmd.Wait) same + 1 else 0
+            lastSig = sig
+            if (same >= 4) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
+        }
+        return "I stopped after 30 steps without finishing \"$goal\"."
+    }
+
     /** Who judges: the quickest AI you allow (a different one from the actor if there is one). */
     private fun judge(app: String, actor: String): String? {
         val quick = conductor.order(ConductorText.Job.QUICK, app)
@@ -424,7 +484,7 @@ class AgentLoop(
                 if (service.stateHash() == before) "nothing moved: this is already the end that way" else r
             }
             is AgentText.Cmd.Slide -> { check(cmd.id)?.let { return it }; service.setSlider(cmd.id, cmd.to) }
-            is AgentText.Cmd.Key -> service.global(cmd.key)
+            is AgentText.Cmd.Key -> if (cmd.key == "enter") service.pressEnter() else service.global(cmd.key)
             is AgentText.Cmd.Open -> try { service.launch(cmd.app) } catch (e: Exception) {
                 val msg = e.message.orEmpty()
                 val near = Regex("closest: (.+?)\\)?$").find(msg)?.groupValues?.get(1)?.split(",")?.map { it.trim() }.orEmpty()

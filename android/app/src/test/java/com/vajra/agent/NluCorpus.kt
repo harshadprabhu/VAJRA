@@ -734,6 +734,22 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         cn("pause", true); cn("volume up", true); cn("open whatsapp", true); cn("what time is it", true)
         cn("text Prajwal on WhatsApp that I'm late", false); cn("open whatsapp and", false); cn("send a message to", false)
         cn("find the cheapest flight to Delhi for tomorrow evening please", false)
+        // UI-Venus-2 adapter
+        fun v(reply: String, want: AgentText.Cmd) { val got = VenusText.toCmd(VenusText.actionText(reply)); if (got != want) out.add("[venus] \"$reply\" -> $got (expected $want)") }
+        v("<think>tap search</think>\n<action>Click(point=(512, 88))</action>", AgentText.Cmd.TapXY(512, 88))
+        v("<action>Type(content='Kal milte hain, it\\'s 5 pm')</action>", AgentText.Cmd.Type(null, "Kal milte hain, it's 5 pm", false))
+        v("<action>Swipe(start=(500, 800), end=(500, 200))</action>", AgentText.Cmd.Flick(500, 800, 500, 200, false))
+        v("<action>Drag(start=(100, 500), end=(900, 500))</action>", AgentText.Cmd.Drag(null, 100, 500, null, 900, 500))
+        v("<action>LongPress(point=(300, 400))</action>", AgentText.Cmd.Finger(listOf(300 to 400), 0, 800))
+        v("<action>LaunchApp(app='WhatsApp')</action>", AgentText.Cmd.Open("WhatsApp"))
+        v("<action>PressEnter()</action>", AgentText.Cmd.Key("enter"))
+        v("<action>PressBack()</action>", AgentText.Cmd.Key("back"))
+        v("<action>Finished(content='Sent the message to Prajwal.')</action>", AgentText.Cmd.Done("Sent the message to Prajwal."))
+        v("<action>CallUser(content='Which Prajwal?')</action>", AgentText.Cmd.Ask("Which Prajwal?"))
+        v("Click(box=(100, 200, 300, 400))", AgentText.Cmd.TapXY(200, 300))
+        v("<action>Wait()</action>", AgentText.Cmd.Wait)
+        if (VenusText.toCmd("GetScreenshot()") !is AgentText.Cmd.Unknown) out.add("[venus] saving screenshots is not allowed")
+        if (!VenusText.system("send hi", pc).contains("exact text to type: \"see you at 5\"")) out.add("[venus] the prompt carries the card's exact text")
         val g = ToolAtlas.guide()
         if (!g.contains("Eraser") || !g.contains("rub") || !g.contains("Never use Clear")) out.add("[atlas] guide missing how-to")
         return out

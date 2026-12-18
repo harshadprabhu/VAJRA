@@ -562,6 +562,22 @@ class VajraService : AccessibilityService() {
         }
     }
 
+    /** The element under a point (0-1000 grid) from the last screen read: the smallest tappable one. */
+    fun elementAt(x: Int, y: Int): Int? {
+        val dm = resources.displayMetrics
+        val px = dm.widthPixels * x / 1000; val py = dm.heightPixels * y / 1000
+        return nodes.entries.filter { (_, n) -> n.isClickable || n.isEditable || n.isCheckable }
+            .mapNotNull { (id, n) -> val r = Rect(); n.getBoundsInScreen(r); if (r.contains(px, py)) id to r.width().toLong() * r.height() else null }
+            .minByOrNull { it.second }?.first
+    }
+
+    /** Enter / Search / Send on the keyboard, for the box that has the cursor. */
+    fun pressEnter(): String {
+        val box = appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "failed: no text box has the cursor"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && box.act(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return "pressed enter"
+        return "failed: this box has no enter action"
+    }
+
     /** The middle of an element, in pixels. */
     fun centreOf(id: Int): Pair<Float, Float>? = nodes[id]?.let { n -> val r = Rect(); n.getBoundsInScreen(r); r.exactCenterX() to r.exactCenterY() }
 

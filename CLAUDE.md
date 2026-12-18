@@ -21,6 +21,18 @@ accessibility), not screenshots or video.
 
 - `server/modal_app.py`: vLLM serving Qwen/Qwen3-8B on a Modal L4, OpenAI-compatible
   `/v1/chat/completions`, API key from Modal secret `vajra-api` (`VAJRA_API_KEY`).
+- `server/venus_modal.py` (Dec 18 2026, Harshad chose UI-Venus; we use UI-Venus-2-9B, the same team's newer model:
+  AndroidWorld 80.2 vs 73.7 for 1.5-8B): vLLM on a Modal L4, FP8, served name "ui-venus", reasoning parser qwen3,
+  sleeps after 5 idle min, key from Modal secret vajra-api. Deploy: workflow "Deploy UI-Venus server" (needs repo
+  secrets MODAL_TOKEN_ID/MODAL_TOKEN_SECRET). Weights' license is "pending final confirmation" on Hugging Face: fine
+  for Harshad's own use, check before shipping it to others (1.5 is Apache-2.0 but uses a different prompt format).
+  On the phone: AI -> "Other server", base URL <modal url>/v1, the key, model "ui-venus". Venus.active() = that slot
+  usable with a model name containing "venus" -> AgentLoop.runVenus: clean screenshot each step, their own system
+  prompt (VenusText.system, + Vajra rules + task card exact texts), one action per reply (<action>Click(point=(x,y))
+  </action>, 0-999), VenusText.toCmd maps to Vajra commands; a Click becomes a tap on the element under the point
+  (VajraService.elementAt) so risky labels still confirm and taps self-check; PressEnter = VajraService.pressEnter;
+  history = its earlier replies; Finished -> judge; CallUser -> question. Venus.wake() pings /models when you start
+  speaking (Ears onStart) so the GPU is loading while you talk. Tested in NluCorpus toolChecks [venus].
 - `windows-client/vajra/`: Python. `ui.py` floating bubble + panel (tkinter), `agent.py` (lang →
   skills → model loop), `skills.py` instant skills (pure `parse()` + Windows `run()`), `apps.py`
   (Start menu + Store apps, fuzzy names), `lang.py`, `calc.py`, `config.py` (%APPDATA%\Vajra),
@@ -235,7 +247,7 @@ accessibility), not screenshots or video.
 
 ## Later (server work, parked by Harshad)
 
-- Deploy the Modal server; switch it to a vision model (Qwen3-VL 8B) for long/complex tasks.
+- (Done Dec 18 2026: server/venus_modal.py with UI-Venus-2-9B; waiting for Harshad's Modal token to deploy.)
 - Fine-tune the on-device model (LoRA) on `training.jsonl` collected on the phone.
 
 ## Roadmap (see the project doc for detail)

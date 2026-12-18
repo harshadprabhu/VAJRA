@@ -520,7 +520,7 @@ class Overlay(private val service: VajraService) {
         if (ears?.running == true) return
         loopRecognizer?.cancel(); loopRecognizer?.destroy(); loopRecognizer = null
         ears = Ears(service,
-            onStart = { bubble?.post { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() } },
+            onStart = { Venus.wake(Prefs(service)); bubble?.post { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() } },
             onFinal = { text, ms, who, snr -> bubble?.post {
                 paintBubble()
                 earsFailures = 0
