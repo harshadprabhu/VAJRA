@@ -46,6 +46,22 @@ sleep 1
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; shot app-6-configured
 
+# Video of each agent task (adb screenrecord); if this emulator can't record, a picture every 3 s instead.
+mkdir -p "$OUT/videos"
+adb shell screenrecord --time-limit 2 /sdcard/probe.mp4 >/dev/null 2>&1
+CANREC=$(adb shell stat -c %s /sdcard/probe.mp4 2>/dev/null | tr -dc 0-9); [ "${CANREC:-0}" -gt 1000 ] && CANREC=1 || CANREC=0
+echo "screen recording works: $CANREC"
+rec_start() {
+  if [ "$CANREC" = 1 ]; then adb shell screenrecord --bit-rate 900000 --size 540x1200 --time-limit 175 /sdcard/rec.mp4 >/dev/null 2>&1 & RECPID=$!
+  else ( i=0; while :; do adb exec-out screencap -p > "$OUT/videos/$1-$(printf %03d $i).png" 2>/dev/null; i=$((i+1)); sleep 3; done ) & RECPID=$!; fi
+}
+rec_stop() {
+  if [ "$CANREC" = 1 ]; then adb shell pkill -INT screenrecord >/dev/null 2>&1; sleep 1.5; wait $RECPID 2>/dev/null; adb pull /sdcard/rec.mp4 "$OUT/videos/$1.mp4" >/dev/null 2>&1; adb shell rm -f /sdcard/rec.mp4
+  else kill $RECPID 2>/dev/null; wait $RECPID 2>/dev/null; fi
+}
+# ONLY (workflow input): run just the categories matching this regex, to keep a run short.
+ONLY="${ONLY:-.*}"
+
 REPORT="$OUT/report.md"; CSV="$OUT/results.csv"
 echo "category,command,ok,ms,first_step_ms,path,screen,result" > "$CSV"
 echo "| # | Category | Command | Result | ms | Path | Screen | Check |" > "$REPORT"
@@ -56,6 +72,7 @@ while IFS= read -r line <&3; do
   [[ -z "$line" || "$line" == \#* ]] && continue
   if [[ "$line" == "@home" ]]; then adb shell input keyevent KEYCODE_HOME; sleep 1.5; continue; fi
   if [[ "$line" == @stoptest* ]]; then
+    echo "stop" | grep -Eq "^(${ONLY})$" || continue
     # Start a long task, press Stop after 6 s: Vajra must stop within 5 s.
     cmd="${line#@stoptest }"; n=$((n+1)); before=$(results)
     adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null; sleep 6
@@ -79,8 +96,11 @@ while IFS= read -r line <&3; do
   wantpkg="$(echo "$line" | awk -F' ;; ' '{print $3}' | sed 's/^ *//; s/ *$//')"
   wantres="$(echo "$line" | awk -F' ;; ' '{print $4}' | sed 's/^ *//; s/ *$//')"
   wantscreen="$(echo "$line" | awk -F' ;; ' '{print $5}' | sed 's/^ *//; s/ *$//')"
+  echo "$cat_" | grep -Eq "^(${ONLY})$" || continue
   limit=60; [ "$cat_" = "new" ] && limit=120
   n=$((n+1))
+  vname=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
+  [ "$cat_" = "new" ] || [ "$cat_" = "fix" ] && rec_start "$vname"
   before=$(results)
   linesBefore=$(dump | wc -l)
   t0=$(date +%s)
@@ -95,6 +115,7 @@ while IFS= read -r line <&3; do
   else
     res="$(dump | grep '^Result: ' | tail -1 | sed 's/^Result: //')"
   fi
+  [ "$cat_" = "new" ] || [ "$cat_" = "fix" ] && rec_stop "$vname"
   # This command's own log lines: from its "Command:" line to its "Result:" line.
   seg="$(dump | tail -n +$((linesBefore+1)))"
   path=instant
@@ -103,6 +124,7 @@ while IFS= read -r line <&3; do
   echo "$seg" | grep -q '^Answer \[' && path=ai-answer
   echo "$seg" | grep -q '^Agent turn' && path="agent ($(echo "$seg" | grep -c '^Agent turn') turns)"
   first="$(echo "$seg" | grep -oE 'first (step|command) after [0-9]+ ms' | head -1 | tr -dc 0-9)"
+  echo "$seg" > "$OUT/videos/$vname.log.txt"
   pkg="$(fg)"
   name=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   shot "$name"

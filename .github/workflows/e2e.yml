@@ -5,6 +5,11 @@ name: Emulator tests
 # Manual only (Harshad: at most two emulator runs per round of work). Start it from the Actions tab.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Categories to run (regex), e.g. new|fix. Empty = all"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -36,6 +41,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GEMINI_KEY: ${{ secrets.VAJRA_TEST_GEMINI_KEY }}
+          ONLY: ${{ inputs.only }}
         with:
           api-level: 34
           target: google_apis

@@ -106,3 +106,12 @@ new ;; turn off the automatic brightness ;; - ;; ^(?!I stopped|I couldn't|I'm st
 @home
 @home
 @stoptest open chrome and find the cheapest flight from mumbai to delhi next friday and compare three airlines
+# Dec 18 2026: today's fixes (play with nothing named, exact message text, remembered path, finger gestures)
+@home
+fix ;; play a video ;; - ;; ^(?!.*search)(Playing|Nothing was paused|What should I play|I opened) ;; -
+@home
+new ;; open messages and send hi from vajra to 5556 ;; messaging ;; ^(?!I stopped|I couldn't|I'm stuck) ;; hi from vajra
+@home
+new ;; open messages and send see you soon to 5556 ;; messaging ;; ^(?!I stopped|I couldn't|I'm stuck) ;; see you soon
+@home
+new ;; open chrome, go to wikipedia.org and zoom in on the page ;; com.android.chrome ;; ^(?!I stopped|I couldn't|I'm stuck) ;; -
