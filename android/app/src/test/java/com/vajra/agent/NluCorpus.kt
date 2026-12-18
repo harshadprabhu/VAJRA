@@ -258,6 +258,11 @@ home | pause | media_key(key=pause)
 home | pause the music | media_key(key=pause)
 home | gaana band karo | media_key(key=pause)
 home | resume | media_key(key=play)
+home | play a video | media_key(key=play)
+home | play video | media_key(key=play)
+home | play the song again | media_key(key=play)
+home | play it again | media_key(key=play)
+home | play some music | media_key(key=play)
 home | next song | media_key(key=next)
 home | skip | media_key(key=next)
 home | previous song | media_key(key=previous)
@@ -659,6 +664,48 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         if (!ToolAtlas.relevant("erase the eyes", emptyList())) out.add("[atlas] erasing is a drawing task")
         if (!ToolAtlas.relevant("make it nicer", listOf("Pencil", "Eraser", "Undo", "Send"))) out.add("[atlas] a toolbar of tools means a drawing app")
         if (ToolAtlas.relevant("send hi to Madhura", listOf("Send", "Back"))) out.add("[atlas] messaging isn't drawing")
+        // Finger language
+        t("finger 500,500 hold 600 to 500,200 300,200 over 700", AgentText.Cmd.Finger(listOf(500 to 500, 500 to 200, 300 to 200), 600, 700))
+        t("finger 120,880", AgentText.Cmd.Finger(listOf(120 to 880), 0, 60))
+        t("press 400 600 for 1200 ms", AgentText.Cmd.Finger(listOf(400 to 600), 0, 1200))
+        t("double tap #9", AgentText.Cmd.DoubleTap(9, null, 0, 0))
+        t("double tap @\"Photo 3\"", AgentText.Cmd.DoubleTap(null, "Photo 3", 0, 0))
+        t("double-tap 500 400", AgentText.Cmd.DoubleTap(null, null, 500, 400))
+        t("swipe 500 800 to 500 200 fast", AgentText.Cmd.Flick(500, 800, 500, 200, true))
+        t("swipe 100 500 to 900 500 slow", AgentText.Cmd.Flick(100, 500, 900, 500, false))
+        t("swipe down", AgentText.Cmd.Scroll("down"))
+        t("pinch out at 500 450", AgentText.Cmd.TwoFinger("pinch out", 500, 450))
+        t("zoom in", AgentText.Cmd.TwoFinger("pinch out", 500, 500))
+        t("twist right", AgentText.Cmd.TwoFinger("twist right", 500, 500))
+        val (fa, fb) = AgentText.twoFingers("pinch out", 500f, 500f, 1000f)
+        if (fa.first().first <= fa.last().first) out.add("[finger] pinch out: fingers must move apart")
+        // Muscle memory
+        val pc = TaskCard.parse("""{"steps":[{"action":"Send a message","app":"WhatsApp","target":"Prajwal Bakshi","text":"see you at 5"}]}""")!!
+        val pc2 = TaskCard.parse("""{"steps":[{"action":"send message","app":"whatsapp","target":"Madhura","text":"on my way"}]}""")!!
+        if (Paths.key(pc) != Paths.key(pc2)) out.add("[paths] same kind of task must share a key: ${Paths.key(pc)} vs ${Paths.key(pc2)}")
+        val ps = Paths.slots(pc)
+        val lab = mapOf(3 to "Search", 7 to "Prajwal Bakshi, 2 unread", 9 to "Message", 11 to "Send")
+        val rec = listOf(
+            Paths.step(AgentText.Cmd.Open("WhatsApp"), lab, ps),
+            Paths.step(AgentText.Cmd.Tap(3), lab, ps),
+            Paths.step(AgentText.Cmd.Type(3, "Prajwal Bakshi", false), lab, ps),
+            Paths.step(AgentText.Cmd.Tap(7), lab, ps),
+            Paths.step(AgentText.Cmd.Type(9, "see you at 5", false), lab, ps),
+            Paths.step(AgentText.Cmd.Tap(11), lab, ps))
+        val want = listOf("open WhatsApp", "tap @\"Search\"", "type @\"Search\" \"{target1}\"", "tap @\"{target1}\"", "type @\"Message\" \"{text1}\"", "tap @\"Send\"")
+        if (rec != want) out.add("[paths] recorded $rec")
+        else {
+            val again = rec.map { Paths.fill(it!!, Paths.slots(pc2)) }
+            if (again[3] != "tap @\"Madhura\"" || again[4] != "type @\"Message\" \"on my way\"") out.add("[paths] replay filled: $again")
+            if (AgentText.parse(again[4]) != AgentText.Cmd.TypeName("Message", "on my way", false)) out.add("[paths] replayed line must parse: ${again[4]}")
+            if (!Paths.fits(rec.filterNotNull(), Paths.slots(pc2))) out.add("[paths] a card with a name and text fits")
+            val noText = TaskCard.parse("""{"steps":[{"action":"send message","app":"whatsapp","target":"Madhura"}]}""")!!
+            if (Paths.fits(rec.filterNotNull(), Paths.slots(noText))) out.add("[paths] never replay a message with no text to fill")
+        }
+        if (Paths.step(AgentText.Cmd.TapXY(10, 10), lab, ps) != null) out.add("[paths] positions aren't replayable")
+        // Short list
+        val sl = AgentText.shortlist("send see you at 5 to Prajwal", pc.typeable, mapOf(1 to "Back", 2 to "Archived", 3 to "Prajwal Bakshi", 4 to "Search", 5 to "Prajwal's mom"))
+        if (sl.firstOrNull() != 3) out.add("[shortlist] the named contact first: $sl")
         val g = ToolAtlas.guide()
         if (!g.contains("Eraser") || !g.contains("rub") || !g.contains("Never use Clear")) out.add("[atlas] guide missing how-to")
         return out

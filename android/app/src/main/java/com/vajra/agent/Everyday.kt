@@ -345,9 +345,23 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             else -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
         }
         val am = context.getSystemService(AudioManager::class.java)
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
-        return when (which) { "pause" -> "Paused."; "play" -> "Playing."; "next" -> "Next."; else -> "Previous." }
+        fun press() { am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key)) }
+        press()
+        if (which == "play") {
+            // A reflex, no AI: Android hands "play" to the app that played last (YouTube in the background, Spotify...).
+            // If nothing starts, bring that app forward and press play again.
+            Thread.sleep(700)
+            if (am.isMusicActive) return "Playing" + (MediaState.title?.let { ": $it" } ?: "") + "."
+            val pkg = MediaState.app
+            if (pkg != null) {
+                context.packageManager.getLaunchIntentForPackage(pkg)?.let { start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+                Thread.sleep(1500); press(); Thread.sleep(600)
+                if (am.isMusicActive) return "Playing again in ${MediaState.appName ?: "the app"}."
+                return "I opened ${MediaState.appName ?: "the app"}; nothing started. Say which video to play."
+            }
+            return "Nothing was paused. What should I play?"
+        }
+        return when (which) { "pause" -> "Paused."; "next" -> "Next."; else -> "Previous." }
     }
 
     private fun call(s: VajraService, cmd: Cmd): String {

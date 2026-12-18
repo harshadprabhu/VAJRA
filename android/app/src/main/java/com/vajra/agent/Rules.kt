@@ -472,6 +472,8 @@ object Rules {
         when {
             re("^(?:pause|stop)(?: the| this| it| that)?(?: music| song| video| playback| audio)?$|^(?:pause|stop) (?:it|this|that)$|^ruko$").matches(c) -> return cmd("media_key", "key" to "pause")
             re("^(?:play|resume|continue|unpause)(?: the)?(?: music| song| video| playback)?$|^(?:play|start|put on) (?:some |any |a |the )?(?:music|songs?|something|tunes)$").matches(c) -> return cmd("media_key", "key" to "play")
+            // "play a video" with no title means: carry on with what you were watching, not "search for video".
+            re("^(?:play|start|put on|resume|continue)(?: (?:a|any|some|the|my|this|that|that same|the same|it))? ?(?:videos?|songs?|music|tracks?|clips?|movies?|episodes?|podcasts?|reels?|shows?)(?: (?:again|now|please))?$|^(?:play|resume) (?:it|that|this)(?: again)?$|^chalao$|^chala do$").matches(c) -> return cmd("media_key", "key" to "play")
             re("^(?:next|skip)(?: (?:song|track|video|one))?$|^skip (?:this|it)(?: song)?$|^play (?:the )?next(?: (?:song|track|one|video))?$|^agla(?: gaana)?$").matches(c) -> return cmd("media_key", "key" to "next")
             re("^(?:previous|last|go back a|play (?:the )?previous)(?: song| track| video)$|^previous$").matches(c) -> return cmd("media_key", "key" to "previous")
         }

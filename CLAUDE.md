@@ -102,6 +102,25 @@ accessibility), not screenshots or video.
      look, and HOW to use each. Given to the agent only for drawing/editing goals or a screen with 3+ tool labels;
      IconReader names icons from the same list. New command `rub X1,Y1 X2,Y2` (also erase/colour in/highlight) =
      zigzag rows over just that box with the selected tool ("erase the eyes", "colour the petals").
+  Brain + nervous system (Dec 18 2026, Harshad: "AI is the brain, our code is the hands and nervous system"; free AIs
+  stay; success = per-step accuracy ^ steps, so code takes steps off the AI and checks every one):
+  - Reflexes: "play a video/song/music", "play it again" with no title = media key PLAY (resumes the app that played last,
+    e.g. YouTube in the background); if nothing starts, MediaState's last media app is brought forward and PLAY pressed
+    again; else asks "what should I play?". (Before: "play a video" searched YouTube for "video".) MediaState is filled
+    from media notifications (CATEGORY_TRANSPORT / EXTRA_MEDIA_SESSION). VajraService.backgroundContext() = recent apps
+    from window changes + what's playing; given to the agent on turn 1 and when stuck ("go back to it, don't search").
+  - Self-checking hand: clickChecked (state hash of words/ticks/selection/focus/windows before vs after; unchanged ->
+    one finger tap at the centre, never for risky labels; still unchanged -> "failed: ... nothing changed"),
+    typeChecked (reads the box back; if missing, pastes via clipboard), scroll says "already the end" when nothing moved.
+  - Short list: AgentText.shortlist() ranks elements by words shared with the card (x3) and goal; the prompt shows
+    "Most likely matches (found by Vajra)" so a weak AI picks 1 of 5, not 1 of 120.
+  - Muscle memory (`Paths.kt`, files/paths.json, phone only): on a successful task with a card, the steps are kept by
+    NAME with card values as slots ({target1}, {text1}, {search1}); key = card actions+apps (not wording). Next time the
+    same kind of task replays with no AI, each step self-checked, then the quick judge; any failure -> the agent carries
+    on from there. Paths with positions/drawings aren't kept; a path never runs unless every slot is filled.
+  - Finger language: `finger X,Y [hold MS] [to X,Y ...] [over MS]` (any one-finger movement), `press X Y for MS`,
+    `double tap #N|@"x"|X Y`, `swipe A to B fast|slow`, `pinch in|out [at X Y]` / `zoom in|out`, `twist left|right`
+    (VajraService.finger / twoFinger).
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key
   cloud_screenshots_v2). Phone-only mode keeps the older planner.
   Vajra Live = VOICE ONLY since Dec 18 2026 (Harshad: Gemini talked a lot, lost track of actions, repeated itself):

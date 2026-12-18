@@ -216,3 +216,11 @@ object Contacts {
         return if (d.length == 10) "91$d" else d
     }
 }
+
+/** The last app that showed a media notification, and what it was playing (memory only). */
+object MediaState {
+    @Volatile var app: String? = null; private set
+    @Volatile var appName: String? = null; private set
+    @Volatile var title: String? = null; private set
+    fun saw(pkg: String, name: String, what: String?) { app = pkg; appName = name; if (!what.isNullOrBlank()) title = what.take(60) }
+}

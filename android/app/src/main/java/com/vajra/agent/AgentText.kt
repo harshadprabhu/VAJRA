@@ -13,6 +13,10 @@ type @"Field label" "text" | type #N "text"   (add: enter   at the end to press 
 type "text"        (into the box that already has the cursor)
 scroll down | scroll up | scroll left | scroll right
 draw X,Y X,Y X,Y ...   (one freehand pen stroke through these 0-1000 points, like a finger drawing; choose the app's pen/pencil/brush tool first; many points for smooth curves; one stroke per line, up to 25 strokes)
+finger X,Y [hold MS] [to X,Y X,Y ...] [over MS]   (ANY one-finger movement: press, optionally hold, move through points, lift)
+double tap X Y | double tap #N | press X Y for MS
+swipe X1 Y1 to X2 Y2 fast|slow   (fast = flick to throw a list/card; slow = careful move)
+pinch in|out [at X Y] | twist left|right [at X Y]   (two fingers: zoom a map/photo/canvas, rotate)
 rub X1,Y1 X2,Y2    (scribble back and forth over that box with the selected tool: erase, colour in, highlight; pick the tool first)
 drag X1 Y1 to X2 Y2 | drag #N to #M | drag #N to X Y   (press, hold, move, release: drag-and-drop, moving items, sliders without a number)
 set #N max | set #N min | set #N 50%   (sliders, e.g. font size, brightness)
@@ -25,6 +29,8 @@ ask: <one short question, only if the goal is unclear or needs the user's decisi
 Rules:
 - Act only on what is on this screen. Write at most 3 commands (draw strokes don't count). After a command that changes the screen (tap, open, back, enter), stop: you will see the new screen next.
 - Name elements by their label (tap @"Send"); use #N only when labels repeat or are empty. Never invent labels or numbers.
+- If what the goal is about is already open in the background or paused (see "Also open" / "Media"), go back to it (open <that app>) and continue there; don't start a new search.
+- "Most likely matches" is Vajra's own short list for this goal: prefer one of them unless the screen clearly needs something else.
 - If a Task card is given, it is fixed: type ONLY its exact texts and search words, never other words from the goal.
 - When the goal is reached, or the answer is visible, write done: right away (put the answer in it).
 - If a step didn't work (see "Done so far"), don't repeat it: try another way (search box, scroll, a different item).
@@ -78,6 +84,12 @@ tap #7"""
         data class TapName(val name: String, val long: Boolean = false) : Cmd()
         /** Type into the field with this label. */
         data class TypeName(val name: String, val text: String, val enter: Boolean) : Cmd()
+        /** The general finger: press at the first point, hold, move through the rest, lift. */
+        data class Finger(val points: List<Pair<Int, Int>>, val holdMs: Long, val moveMs: Long) : Cmd()
+        data class DoubleTap(val id: Int?, val name: String?, val x: Int, val y: Int) : Cmd()
+        data class Flick(val x1: Int, val y1: Int, val x2: Int, val y2: Int, val fast: Boolean) : Cmd()
+        /** Two fingers: pinch in/out (zoom) or twist (rotate), centred at x,y. */
+        data class TwoFinger(val kind: String, val x: Int, val y: Int) : Cmd()
         /** Scribble over a box (0-1000) with whatever tool is selected: erase, colour in, highlight. */
         data class Rub(val x1: Int, val y1: Int, val x2: Int, val y2: Int) : Cmd()
         /** One freehand stroke through 0-1000 screen points. */
@@ -140,6 +152,29 @@ tap #7"""
             fun n(i: Int) = g[i].toIntOrNull()
             return Cmd.Drag(n(1), (n(2) ?: 0).coerceIn(0, 1000), (n(3) ?: 0).coerceIn(0, 1000), n(4), (n(5) ?: 0).coerceIn(0, 1000), (n(6) ?: 0).coerceIn(0, 1000))
         }
+        // The finger language: any movement a finger can make, in one line.
+        re("^finger\\s+(.+?)$").matchEntire(l)?.let { m ->
+            val body = m.groupValues[1]
+            val hold = Regex("\\bhold\\s+(\\d{2,5})", RegexOption.IGNORE_CASE).find(body)?.groupValues?.get(1)?.toLong() ?: 0L
+            val over = Regex("\\bover\\s+(\\d{2,5})", RegexOption.IGNORE_CASE).find(body)?.groupValues?.get(1)?.toLong()
+            val pts = points(body.replace(Regex("\\b(?:hold|over)\\s+\\d+\\s*(?:ms)?", RegexOption.IGNORE_CASE), " ").replace(Regex("\\bto\\b"), " "))
+            if (pts.isNotEmpty()) return Cmd.Finger(pts, hold.coerceIn(0, 5000), (over ?: (if (pts.size > 1) 500L else 60L)).coerceIn(40, 5000))
+        }
+        re("^press\\s+\\(?(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})\\)?\\s+(?:for\\s+)?(\\d{2,5})\\s*(?:ms)?$").matchEntire(l)?.let {
+            return Cmd.Finger(listOf(it.groupValues[1].toInt().coerceIn(0, 1000) to it.groupValues[2].toInt().coerceIn(0, 1000)), 0, it.groupValues[3].toLong().coerceIn(40, 5000))
+        }
+        re("^double[ -]?tap\\s+(?:on\\s+)?(?:#\\[?(\\d+)\\]?|@\\s*[\"“'](.+?)[\"”']|\\(?(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})\\)?)\\s*$").matchEntire(l)?.let {
+            val g = it.groupValues
+            return Cmd.DoubleTap(g[1].toIntOrNull(), g[2].ifBlank { null }, (g[3].toIntOrNull() ?: 0).coerceIn(0, 1000), (g[4].toIntOrNull() ?: 0).coerceIn(0, 1000))
+        }
+        re("^(?:swipe|flick|fling)\\s+(?:from\\s+)?\\(?(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})\\)?\\s+to\\s+\\(?(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})\\)?\\s*(fast|quick|slow|slowly)?\\s*$").matchEntire(l)?.let {
+            val g = it.groupValues.drop(1).take(4).map { v -> v.toInt().coerceIn(0, 1000) }
+            return Cmd.Flick(g[0], g[1], g[2], g[3], fast = !it.groupValues[5].lowercase().startsWith("slow"))
+        }
+        re("^(pinch\\s+(?:in|out)|zoom\\s+(?:in|out)|twist\\s+(?:left|right)|rotate\\s+(?:left|right))(?:\\s+(?:at|on)\\s+\\(?(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})\\)?)?\\s*$").matchEntire(l)?.let {
+            val k = it.groupValues[1].lowercase().replace(Regex("\\s+"), " ").replace("zoom in", "pinch out").replace("zoom out", "pinch in").replace("rotate", "twist")
+            return Cmd.TwoFinger(k, it.groupValues[2].toIntOrNull()?.coerceIn(0, 1000) ?: 500, it.groupValues[3].toIntOrNull()?.coerceIn(0, 1000) ?: 500)
+        }
         re("^(?:scroll|swipe)\\s+(down|up|left|right)\\b.*$").matchEntire(l)?.let { return Cmd.Scroll(it.groupValues[1].lowercase()) }
         re("^(?:go\\s+|press\\s+)?(back|home)$").matchEntire(l)?.let { return Cmd.Key(it.groupValues[1].lowercase()) }
         re("^(?:open|launch)\\s+(?:the\\s+)?(.+?)(?:\\s+app)?$").matchEntire(l)?.let { return Cmd.Open(it.groupValues[1].trim().trim('"')) }
@@ -160,7 +195,7 @@ tap #7"""
     }.toMap()
 
     /** After these, the next screen is different: look again before acting further. */
-    fun changesScreen(c: Cmd) = c is Cmd.Tap || c is Cmd.TapName || c is Cmd.TapXY || c is Cmd.Open || c is Cmd.Key || c is Cmd.Drag ||
+    fun changesScreen(c: Cmd) = c is Cmd.DoubleTap || c is Cmd.Flick || c is Cmd.TwoFinger || c is Cmd.Tap || c is Cmd.TapName || c is Cmd.TapXY || c is Cmd.Open || c is Cmd.Key || c is Cmd.Drag ||
         (c is Cmd.Type && c.enter) || (c is Cmd.TypeName && c.enter)
 
     /**
@@ -191,7 +226,49 @@ tap #7"""
         return if (bestScore >= 45) best else null
     }
 
+    private val STOP = setOf("the", "a", "an", "to", "on", "in", "of", "and", "for", "my", "me", "it", "is", "with", "that", "this", "please",
+        "vajra", "open", "tap", "click", "go", "app", "then", "can", "you", "i", "want", "some", "her", "him", "them")
+    private val PROGRESS = Regex("^(?:send|search|next|done|ok|continue|save|post|share|play|start|go|submit|apply|confirm)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * The short list: the few elements most likely meant, worked out by code (shared words with the goal and the task
+     * card, names and search words weigh most). A weak AI picks well from 3-5 candidates; it picks badly from 120.
+     */
+    fun shortlist(goal: String, cardWords: List<String>, labels: Map<Int, String>, max: Int = 5): List<Int> {
+        fun words(x: String) = norm(x).split(' ').filter { it.length > 1 && it !in STOP }.map { it.trimEnd('s') }.toSet()
+        val g = words(goal)
+        val strong = cardWords.flatMap { words(it) }.toSet()
+        val scored = labels.mapNotNull { (id, raw) ->
+            if (raw.isBlank() || raw == "(no label)") return@mapNotNull null
+            val w = words(raw)
+            if (w.isEmpty()) return@mapNotNull null
+            var score = 3.0 * w.count { it in strong } + 1.0 * w.count { it in g }
+            val l = norm(raw)
+            if (strong.isNotEmpty() && cardWords.any { c -> norm(c).isNotEmpty() && (l == norm(c) || l.startsWith(norm(c))) }) score += 4
+            if (PROGRESS.matches(l)) score += 0.5
+            if (raw.length > 80) score -= 1 // long text is content, rarely the thing to tap
+            if (score >= 1.0) Triple(id, score, raw) else null
+        }
+        return scored.sortedWith(compareByDescending<Triple<Int, Double, String>> { it.second }.thenBy { it.first }).take(max).map { it.first }
+    }
+
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /** Two finger paths for pinch (out = apart = zoom in) or twist (rotate), centred at cx,cy, in pixels. */
+    fun twoFingers(kind: String, cx: Float, cy: Float, size: Float): Pair<List<Pair<Float, Float>>, List<Pair<Float, Float>>> {
+        val steps = 10
+        fun arc(start: Double, sweep: Double, r: Float) = (0..steps).map { i ->
+            val a = start + sweep * i / steps
+            (cx + r * Math.cos(a).toFloat()) to (cy + r * Math.sin(a).toFloat())
+        }
+        return when (kind) {
+            "pinch out" -> (0..steps).map { i -> val d = size * (0.08f + 0.32f * i / steps); (cx - d) to (cy - d) } to
+                (0..steps).map { i -> val d = size * (0.08f + 0.32f * i / steps); (cx + d) to (cy + d) }
+            "pinch in" -> (0..steps).map { i -> val d = size * (0.4f - 0.32f * i / steps); (cx - d) to (cy - d) } to
+                (0..steps).map { i -> val d = size * (0.4f - 0.32f * i / steps); (cx + d) to (cy + d) }
+            else -> { val sweep = if (kind.endsWith("right")) Math.PI / 3 else -Math.PI / 3; arc(Math.PI, sweep, size * 0.25f) to arc(0.0, sweep, size * 0.25f) }
+        }
+    }
 
     /** A zigzag over a box: back and forth rows, close enough that an eraser or brush covers it all. */
     fun zigzag(x1: Float, y1: Float, x2: Float, y2: Float, rowGap: Float): List<Pair<Float, Float>> {

@@ -59,6 +59,9 @@ class VajraService : AccessibilityService() {
         ) {
             lastChangeAt = System.currentTimeMillis()
             onScreenChanged?.invoke() // Vajra Live: send the new screen within a moment
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) event.packageName?.toString()?.let { pkg ->
+                if (pkg != "com.android.systemui" && pkg != "android") synchronized(recent) { recent.remove(pkg); recent.addFirst(pkg); while (recent.size > 6) recent.removeLast() }
+            }
         }
         if (event?.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             val pkg = event.packageName?.toString() ?: return
@@ -67,6 +70,9 @@ class VajraService : AccessibilityService() {
             val title = n?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
             val body = n?.extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
             val text = listOfNotNull(title, body).joinToString(": ").ifBlank { event.text.joinToString(" ") }
+            // A media notification (YouTube, Spotify...): remember what was last playing and where.
+            if (n != null && (n.category == android.app.Notification.CATEGORY_TRANSPORT || n.extras?.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION) == true))
+                MediaState.saw(pkg, try { apps.labelOf(pkg) } catch (_: Exception) { pkg }, title)
             NotificationLog.add(try { apps.labelOf(pkg) } catch (_: Exception) { pkg }, text)
         }
     }
@@ -195,6 +201,55 @@ class VajraService : AccessibilityService() {
         node(id).getBoundsInScreen(r)
         tap(r.exactCenterX(), r.exactCenterY(), if (long) 800L else 60L)
         return "tapped screen at [$id]"
+    }
+
+    // ---------- reflexes: the hand feels whether the action landed, without asking any AI ----------
+
+    /** Everything a person would notice changing: words, ticks, selection, focus, windows. */
+    fun stateHash(): Int = (currentPackage() + windows.size + visibleNodes().take(120).joinToString("|") { n ->
+        (n.text ?: n.contentDescription ?: "").toString().take(24) + (if (n.isChecked) "✓" else "") + (if (n.isSelected) "*" else "") +
+            (if (n.isFocused) "^" else "") + (if (n.isExpanded()) "+" else "")
+    }).hashCode()
+
+    private fun AccessibilityNodeInfo.isExpanded(): Boolean =
+        actionList.any { it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE.id }
+
+    /**
+     * Tap, then check: if nothing at all changed, the tap didn't land (custom views often accept the click and ignore
+     * it), so the finger taps the element's centre instead. One retry, never for risky buttons. Says honestly if still nothing.
+     */
+    fun clickChecked(id: Int, long: Boolean, mayRetry: Boolean): String {
+        val before = stateHash()
+        val r = Rect().also { node(id).getBoundsInScreen(it) }
+        val first = click(id, long)
+        waitForSettle(700, 120)
+        if (stateHash() != before) return "$first (screen changed)"
+        if (!mayRetry || first.startsWith("tapped screen")) return "failed: $first, but nothing changed on screen"
+        tap(r.exactCenterX(), r.exactCenterY(), if (long) 800L else 60L)
+        waitForSettle(700, 120)
+        return if (stateHash() != before) "tapped [$id] with the finger (screen changed)" else "failed: tapped [$id] twice, but nothing changed on screen"
+    }
+
+    /** Type, then read the box back. If the words aren't there, paste them instead. */
+    fun typeChecked(id: Int?, text: String, enter: Boolean): String {
+        val r = type(id, text, false)
+        val box = (if (id != null) nodes[id] else appRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))
+        box?.refresh()
+        val shown = box?.text?.toString().orEmpty()
+        fun squash(x: String) = x.lowercase().replace(Regex("\\s+"), "")
+        var result = r
+        if (box != null && text.isNotBlank() && !squash(shown).contains(squash(text).take(40))) {
+            // Some boxes ignore "set text": paste it like a person would.
+            val clip = getSystemService(android.content.ClipboardManager::class.java)
+            clip?.setPrimaryClip(android.content.ClipData.newPlainText("vajra", text))
+            box.act(AccessibilityNodeInfo.ACTION_FOCUS)
+            box.act(AccessibilityNodeInfo.ACTION_PASTE)
+            box.refresh()
+            result = if (squash(box.text?.toString().orEmpty()).contains(squash(text).take(40))) "pasted ${text.length} characters (checked)"
+                else "typed, but the box shows \"${box.text?.toString()?.take(40).orEmpty()}\""
+        } else if (box != null) result = "$r (checked)"
+        if (enter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) box?.act(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        return result
     }
 
     fun type(id: Int?, text: String, enter: Boolean): String {
@@ -399,6 +454,41 @@ class VajraService : AccessibilityService() {
         return ok
     }
 
+    /**
+     * The general finger: press at the first point, optionally HOLD there, then move through the rest and lift.
+     * Any one-finger movement is this: tap, long press, drag, drag-and-drop, draw, flick, slider, colour wheel.
+     */
+    fun finger(points: List<Pair<Float, Float>>, holdMs: Long, moveMs: Long): Boolean {
+        if (Agent.halting || points.isEmpty()) return false
+        val (x0, y0) = points[0]
+        if (points.size == 1) return gesture(Path().apply { moveTo(x0, y0) }, maxOf(holdMs, moveMs))
+        val move = Path().apply { moveTo(x0 + 1, y0 + 1); points.drop(1).forEach { lineTo(it.first, it.second) } }
+        if (holdMs <= 0) return stroke(points, moveMs)
+        val hold = GestureDescription.StrokeDescription(Path().apply { moveTo(x0, y0); lineTo(x0 + 1, y0 + 1) }, 0, holdMs, true)
+        if (!dispatchStroke(hold, holdMs)) return false
+        return dispatchStroke(hold.continueStroke(move, 0, moveMs, false), moveMs)
+    }
+
+    /** Two fingers at once (pinch to zoom, twist to rotate). */
+    fun twoFinger(a: List<Pair<Float, Float>>, b: List<Pair<Float, Float>>, ms: Long = 450): Boolean {
+        if (Agent.halting || a.size < 2 || b.size < 2) return false
+        fun path(p: List<Pair<Float, Float>>) = Path().apply { moveTo(p[0].first, p[0].second); p.drop(1).forEach { lineTo(it.first, it.second) } }
+        val latch = CountDownLatch(1)
+        var ok = false
+        val g = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path(a), 0, ms))
+            .addStroke(GestureDescription.StrokeDescription(path(b), 0, ms)).build()
+        val sent = dispatchGesture(g, object : GestureResultCallback() {
+            override fun onCompleted(d: GestureDescription?) { ok = true; latch.countDown() }
+            override fun onCancelled(d: GestureDescription?) { latch.countDown() }
+        }, null)
+        if (sent) latch.await(ms + 2000, TimeUnit.MILLISECONDS)
+        return ok
+    }
+
+    /** The middle of an element, in pixels. */
+    fun centreOf(id: Int): Pair<Float, Float>? = nodes[id]?.let { n -> val r = Rect(); n.getBoundsInScreen(r); r.exactCenterX() to r.exactCenterY() }
+
     fun tapPoint(x: Float, y: Float): Boolean = gesture(Path().apply { moveTo(x, y) }, 50L)
 
     fun doubleTap(x: Float, y: Float) {
@@ -462,6 +552,20 @@ class VajraService : AccessibilityService() {
     }
 
     fun currentPackage(): String = appRoot()?.packageName?.toString().orEmpty()
+
+    /** Apps you used most recently (newest first), seen from window changes. */
+    private val recent = java.util.ArrayDeque<String>()
+
+    /** What else is open and what's playing: so the AI goes back to YouTube instead of searching again. */
+    fun backgroundContext(): String {
+        val now = currentPackage()
+        val others = synchronized(recent) { recent.toList() }.filter { it != now && it != packageName && !it.contains("launcher") }
+            .take(4).map { try { apps.labelOf(it) } catch (_: Exception) { it } }
+        val playing = getSystemService(android.media.AudioManager::class.java)?.isMusicActive == true
+        val media = MediaState.appName?.let { a -> "$a" + (MediaState.title?.let { " \"$it\"" } ?: "") + if (playing) " (playing)" else " (paused or stopped)" }
+        return listOfNotNull(if (others.isNotEmpty()) "Also open in the background: " + others.joinToString(", ") else null,
+            media?.let { "Media: $it" }).joinToString(". ")
+    }
 
     private fun windowsPackages(): List<String> = try {
         windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }

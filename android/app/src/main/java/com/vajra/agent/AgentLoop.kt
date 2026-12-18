@@ -45,6 +45,31 @@ class AgentLoop(
         val card = if (TaskCard.needed(goal)) makeCard(service, goal) else null
         val tools = ToolAtlas.relevant(goal, emptyList())
         activeCard = card
+        // Muscle memory: the same kind of task that worked before runs from memory, no AI, each step checked.
+        val slots = card?.let { Paths.slots(it) }.orEmpty()
+        val pathKey = card?.let { Paths.key(it) }
+        val recorded = ArrayList<String>()
+        var replayable = card != null
+        if (pathKey != null) loadPath(service, pathKey)?.takeIf { it.isNotEmpty() && Paths.fits(it, slots) }?.let { steps ->
+            log("Muscle memory: ${steps.size} steps from a past success")
+            var ok = true
+            for (step in steps) {
+                if (stopped()) return "Stopped by you."
+                val line = Paths.fill(step, slots)
+                val c = AgentText.parse(line)
+                val r = try { act(service, c, AgentText.labels(service.snapshot())) } catch (e: Exception) { "failed: ${e.message}" }
+                log("Memory: $line -> $r")
+                history.add("${history.size + 1}. $line -> $r (from memory)")
+                if (r.startsWith("failed") || r.startsWith("refused")) { ok = false; break }
+                recorded.add(step)
+                if (AgentText.changesScreen(c)) service.waitForSettle(if (c is AgentText.Cmd.Open) 1500 else 900)
+            }
+            if (ok && verify(service, goal, card, "", service.currentPackage()) == null) {
+                log("Agent: done from memory in ${System.currentTimeMillis() - t0} ms")
+                return "Done."
+            }
+            log("Muscle memory: didn't fit this time; the agent carries on from here")
+        }
         for (turn in 1..MAX_TURNS) {
             if (stopped()) return "Stopped by you."
             // --- LOOK ---
@@ -65,6 +90,11 @@ class AgentLoop(
                 if (history.isNotEmpty()) append("Done so far:\n").append(history.takeLast(10).joinToString("\n")).append("\n")
                 if (stuck > 0) append("Note: your last commands did not change the screen. Try something different.\n")
                 if (turn == 1) append("Installed apps: ").append(installedApps(service)).append("\n")
+                if (turn == 1 || stuck > 0) service.backgroundContext().takeIf { it.isNotBlank() }?.let { append(it).append("\n") }
+                // Code narrows the choice first; the AI picks from a short list instead of the whole screen.
+                AgentText.shortlist(goal, card?.typeable.orEmpty(), labelsNow).takeIf { it.isNotEmpty() }?.let { best ->
+                    append("Most likely matches (found by Vajra): ").append(best.joinToString(", ") { "[$it] \"${labelsNow[it]?.take(40)}\"" }).append("\n")
+                }
                 append("\nScreen now (").append(service.currentAppLabel().ifBlank { "home screen" }).append("):\n")
                 append(elements.take(3500))
                 if (shot == null && service.needsEyes()) Ocr.describe(service, 25).takeIf { it.isNotBlank() }?.let { append("\nText seen on screen:\n").append(it) }
@@ -139,6 +169,7 @@ class AgentLoop(
                             break
                         }
                         conductor.record(provider, app, true, System.currentTimeMillis() - t0)
+                        if (pathKey != null && replayable && recorded.isNotEmpty()) { savePath(service, pathKey, recorded); log("Muscle memory: kept ${recorded.size} steps") }
                         log("Agent: done in ${System.currentTimeMillis() - t0} ms (${Providers.info(provider).name})")
                         return cmd.text.ifBlank { "Done." }
                     }
@@ -159,6 +190,12 @@ class AgentLoop(
                 log("Agent: $line -> $result")
                 history.add("${history.size + 1}. $line -> $result")
                 if (result.startsWith("failed") || result.startsWith("refused")) { lastFailed = true; cancel.cancel(); break }
+                // Remember it in a general form, by names (positions and drawings can't be replayed: such paths aren't kept).
+                val general = Paths.step(cmd, labelsNow, slots)
+                if (general != null) recorded.add(general)
+                else if (cmd is AgentText.Cmd.Tap || cmd is AgentText.Cmd.TapXY || cmd is AgentText.Cmd.Draw || cmd is AgentText.Cmd.Rub ||
+                    cmd is AgentText.Cmd.Drag || cmd is AgentText.Cmd.Slide || cmd is AgentText.Cmd.Finger || cmd is AgentText.Cmd.Flick ||
+                    cmd is AgentText.Cmd.TwoFinger || cmd is AgentText.Cmd.DoubleTap) replayable = false
                 if (AgentText.changesScreen(cmd)) {
                     // Look again rather than act on a screen we haven't seen yet.
                     cancel.cancel()
@@ -166,7 +203,7 @@ class AgentLoop(
                     changed = true
                     break
                 }
-                if (cmd is AgentText.Cmd.Draw || cmd is AgentText.Cmd.Rub) drew++
+                if (cmd is AgentText.Cmd.Draw || cmd is AgentText.Cmd.Rub || cmd is AgentText.Cmd.Finger) drew++
                 if (acted - drew >= 3 || drew >= 25) { cancel.cancel(); break }
             }
             writer.join(1500)
@@ -240,6 +277,20 @@ class AgentLoop(
         } catch (e: Exception) { log("Task card failed: ${e.message?.take(60)}"); null }
     }
 
+    private fun pathFile(s: VajraService) = java.io.File(s.filesDir, "paths.json")
+
+    /** Remembered paths stay on the phone only. */
+    private fun loadPath(s: VajraService, key: String): List<String>? = try {
+        org.json.JSONObject(pathFile(s).readText()).optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } }
+    } catch (_: Exception) { null }
+
+    private fun savePath(s: VajraService, key: String, steps: List<String>) = try {
+        val f = pathFile(s)
+        val o = try { org.json.JSONObject(f.readText()) } catch (_: Exception) { org.json.JSONObject() }
+        o.put(key, org.json.JSONArray(steps.takeLast(30)))
+        f.writeText(o.toString())
+    } catch (_: Exception) {}
+
     /** The card being worked on now; typing is checked against it. */
     @Volatile private var activeCard: TaskCard.Card? = null
 
@@ -265,7 +316,8 @@ class AgentLoop(
             is AgentText.Cmd.Tap -> {
                 check(cmd.id)?.let { return it }
                 if (risky(cmd.id) && !service.askConfirm("Tap \"${labelsNow[cmd.id]}\"?")) return "refused: you said no"
-                service.click(cmd.id, long = cmd.long)
+                // The hand checks itself: a tap that changed nothing is retried with the finger, once (never for risky buttons).
+                service.clickChecked(cmd.id, cmd.long, mayRetry = !RISKY.containsMatchIn(labelsNow[cmd.id].orEmpty()))
             }
             is AgentText.Cmd.TapXY -> service.tapAt(cmd.x, cmd.y)
             is AgentText.Cmd.TapName, is AgentText.Cmd.TypeName -> {
@@ -281,6 +333,30 @@ class AgentLoop(
                     else -> "failed"
                 }.let { r -> if (r.startsWith("refused") || r.startsWith("failed")) r else "$r (\"${labels[id]?.take(30)}\")" }
             }
+            is AgentText.Cmd.Finger -> {
+                val sz = service.screenSize()
+                val pts = cmd.points.map { (x, y) -> sz.x * x / 1000f to sz.y * y / 1000f }
+                if (service.finger(pts, cmd.holdMs, cmd.moveMs)) "moved the finger (${cmd.points.size} points" + (if (cmd.holdMs > 0) ", held ${cmd.holdMs} ms" else "") + ")"
+                else "failed: the movement didn't go through"
+            }
+            is AgentText.Cmd.DoubleTap -> {
+                val sz = service.screenSize()
+                val id = cmd.id ?: cmd.name?.let { n -> AgentText.resolve(n, labelsNow) ?: AgentText.resolve(n, AgentText.labels(service.snapshot())) }
+                if (cmd.name != null && id == null) return "failed: nothing called \"${cmd.name}\" on this screen"
+                if (id != null) check(id)?.let { return it }
+                val c = id?.let { service.centreOf(it) } ?: (sz.x * cmd.x / 1000f to sz.y * cmd.y / 1000f)
+                service.doubleTap(c.first, c.second); "double-tapped"
+            }
+            is AgentText.Cmd.Flick -> {
+                val sz = service.screenSize()
+                val pts = listOf(sz.x * cmd.x1 / 1000f to sz.y * cmd.y1 / 1000f, sz.x * cmd.x2 / 1000f to sz.y * cmd.y2 / 1000f)
+                if (service.stroke(pts, if (cmd.fast) 140 else 700)) (if (cmd.fast) "flicked" else "swiped slowly") else "failed: the swipe didn't go through"
+            }
+            is AgentText.Cmd.TwoFinger -> {
+                val sz = service.screenSize()
+                val (a, b) = AgentText.twoFingers(cmd.kind, sz.x * cmd.x / 1000f, sz.y * cmd.y / 1000f, minOf(sz.x, sz.y).toFloat())
+                if (service.twoFinger(a, b)) "${cmd.kind} done" else "failed: two-finger gesture didn't go through"
+            }
             is AgentText.Cmd.Rub -> {
                 // Back-and-forth rows over just that box: an eraser or brush covers it, and nothing outside it.
                 val sz = service.screenSize()
@@ -295,9 +371,14 @@ class AgentLoop(
                 activeCard?.let { c -> if (c.hasText && !TaskCard.allows(c, cmd.text))
                     return "refused: \"${cmd.text.take(30)}\" isn't on the task card; type only its exact text or search words" }
                 cmd.id?.let { id -> check(id)?.let { return it } }
-                service.type(cmd.id, cmd.text, cmd.enter)
+                service.typeChecked(cmd.id, cmd.text, cmd.enter)
             }
-            is AgentText.Cmd.Scroll -> service.scroll(null, cmd.direction)
+            is AgentText.Cmd.Scroll -> {
+                val before = service.stateHash()
+                val r = service.scroll(null, cmd.direction)
+                service.waitForSettle(500, 120)
+                if (service.stateHash() == before) "nothing moved: this is already the end that way" else r
+            }
             is AgentText.Cmd.Slide -> { check(cmd.id)?.let { return it }; service.setSlider(cmd.id, cmd.to) }
             is AgentText.Cmd.Key -> service.global(cmd.key)
             is AgentText.Cmd.Open -> service.launch(cmd.app)
