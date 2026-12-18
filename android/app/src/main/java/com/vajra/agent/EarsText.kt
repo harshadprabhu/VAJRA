@@ -10,6 +10,24 @@ object EarsText {
 
     enum class Event { START, END }
 
+    /** Freefall's early transcription: after this much quiet, what was said so far is written down at once. */
+    const val EARLY_PAUSE_MS = 250
+
+    /**
+     * Freefall's "is the request already complete?", done by Vajra's own rules instead of an AI call: a short
+     * sentence that the instant rules fully understand ("pause", "volume up", "open WhatsApp"), not ending in a word
+     * that promises more ("and", "to", "then"). Only then does Vajra act before the 750 ms end-of-speech wait.
+     */
+    fun completeNow(text: String, plan: List<String>): Boolean {
+        val t = text.trim().trimEnd('.', '!', '?', ',')
+        if (t.isEmpty() || t.split(Regex("\\s+")).size > 7) return false
+        if (Regex("\\b(?:and|then|to|with|on|in|for|the|a|an|my|of|or|but|also|aur|ko|se|par|pe)$", RegexOption.IGNORE_CASE).containsMatchIn(t)) return false
+        // Never early for anything that carries your words (a message, a search, a song name, a note, a call):
+        // a pause mid-message must not send half of it.
+        return plan.isNotEmpty() && plan.all { it.startsWith("everyday:") || it.startsWith("intent:") || it.startsWith("inapp:") } &&
+            plan.none { !it.startsWith("intent:open(") && Regex("(?:q|what|text|body|message|name|who|to|query|title|note)=|\\b(?:call|sms|message|email|note|type|search|send|post|play_media|open_and_play)", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+    }
+
     /**
      * Voice activity detection by loudness against the room's own noise floor (learned while quiet).
      * Speech starts after 60 ms clearly above the floor; it ends after [endMs] of quiet, so a short pause
@@ -25,6 +43,8 @@ object EarsText {
             private set
         var speaking = false
             private set
+        /** How long it has been quiet inside the current speech (ms): Freefall transcribes early at 250 ms. */
+        val quietMs: Int get() = if (speaking) quiet * 20 else 0
         private var loud = 0
         private var quiet = 0
         private var speechFrames = 0

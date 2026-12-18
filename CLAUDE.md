@@ -136,6 +136,21 @@ accessibility), not screenshots or video.
     delete/remove/pay/uninstall/post/discard... asks first.
   - Companion ring (their overlay): VajraService.showTarget draws a fading blue ring where Vajra touches (taps, finger
     moves); never takes touches, never delays.
+  HOW Freefall uses its parts (Harshad: "the important part is how they use them"), applied Dec 18 2026:
+  - One AI reply = several actions. Their planner writes up to 6 lines, each runs as written, and the turn is cut only
+    by a surprise (replan watch), a refused line or a big change; the model ends its own reply after opening an app/page/
+    dialog. Ours used to cut the reply after EVERY tap (one tap per AI round trip: the main slowness). Now: up to 6, a tap
+    continues unless the app or windows changed (open/back/home/enter always end the reply); names after a moved screen
+    are found on a fresh read; #N taps are re-checked as before.
+  - "Acts while you're still talking" in Freefall is NOT acting on half-heard words. It is (a) early transcription in the
+    250 ms pause (audio/early.py): transcribe what was said so far; if you stay quiet it IS the final transcript (saves the
+    end-of-speech wait + transcription); if you talk again it's thrown away; and (b) partial transcripts every 1 s, started
+    only when a fast decider says BOTH "addressed to me" and "already a complete actionable request" (p>=0.7, >=4 words),
+    the full transcript later corrects the task. Our removed earlyRun/getReady acted on the phone recogniser's guesses and
+    opened apps mid-sentence: the opposite. Now Ears does (a); for (b) "complete" = EarsText.completeNow(): our instant
+    rules fully understand a short sentence with nobody's words in it (no messages, searches, song names, calls, notes),
+    so "pause", "volume up", "open WhatsApp" act in the pause; everything else waits for the end of speech. If you go on
+    talking after an early action, only the new part is a new request.
   Not taken: their Dexter pointer model (a separate GPU/MLX server), Guide mode (teaching someone who uses their hands),
   acting on partial speech (we removed it for errors).
   Screenshots to the chosen AI are ON by default (Harshad chose "fastest result", Dec 17 2026; key

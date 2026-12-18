@@ -537,6 +537,14 @@ class Overlay(private val service: VajraService) {
                     ears?.stop(); ears = null; scheduleRestart(300)
                 }
             } },
+            // Freefall: start as soon as the request is complete. Here "complete" = the instant rules fully understand
+            // a short sentence; anything for the AI agent waits for the end of speech as before.
+            isComplete = { t ->
+                val prefs = Prefs(service)
+                val n = Lang.normalise(t)
+                !prefs.wakeWord && Sessions.active == null &&
+                    EarsText.completeNow(n, Router.plan(n, Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())))
+            },
         ).also { it.start() }
         LogBus.log("Listening with AI ears (${Stt.providers(Prefs(service)).joinToString(", ") { Providers.info(it).name }}).")
     }

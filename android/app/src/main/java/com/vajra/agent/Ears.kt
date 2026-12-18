@@ -19,6 +19,8 @@ class Ears(
     private val onStart: () -> Unit,
     private val onFinal: (text: String, msAfterYouStopped: Long, who: String, snrDb: Double) -> Unit,
     private val onFail: (String) -> Unit,
+    /** Is this already a whole command the instant rules understand? Then Vajra acts in the pause, not after it. */
+    private val isComplete: (String) -> Boolean = { false },
 ) {
     @Volatile var running = false
         private set
@@ -26,6 +28,38 @@ class Ears(
     private var thread: Thread? = null
     private val finalWorker = Executors.newCachedThreadPool()
     @Volatile private var utterance = 0
+
+    // ---- Freefall's early transcription (audio/early.py), for this utterance ----
+    /** Bytes of the recording the early transcript covers (0 = none running). */
+    @Volatile private var earlyLen = 0
+    /** Only quiet came after the early snapshot (still true = the early transcript is the whole request). */
+    @Volatile private var earlyValid = false
+    @Volatile private var earlyText: String? = null
+    @Volatile private var earlyBusy = false
+    @Volatile private var deliveredEarly = false
+    @Volatile private var earlyAt = 0L
+
+    private fun resetEarly() { earlyLen = 0; earlyValid = false; earlyText = null; deliveredEarly = false }
+
+    /** 250 ms of quiet: write down what was said so far, now. If you stay quiet, that IS the answer. */
+    private fun startEarly(pcm: ByteArray, id: Int, snr: Double) {
+        val prefs = Prefs(service)
+        val p = Stt.providers(prefs).firstOrNull { Stt.budget(it).canUse(System.currentTimeMillis()) } ?: return
+        earlyLen = pcm.size; earlyValid = true; earlyText = null; earlyBusy = true; earlyAt = System.currentTimeMillis()
+        val wav = VoiceIn.wav(pcm); val hint = hint()
+        finalWorker.execute {
+            val text = try { Stt.transcribe(prefs, p, wav, hint, LlmClient.Cancel()) } catch (_: Exception) { null }
+            earlyBusy = false
+            if (id != utterance || text.isNullOrBlank()) return@execute
+            earlyText = text
+            // Still quiet, and it's a complete instant command: act now instead of after the end-of-speech wait.
+            if (earlyValid && !deliveredEarly && isComplete(text)) {
+                deliveredEarly = true
+                LogBus.log("Ears: acted in the pause (${System.currentTimeMillis() - earlyAt} ms after you paused): $text")
+                onFinal(text, System.currentTimeMillis() - earlyAt, Providers.info(p).name + " (early)", snr)
+            }
+        }
+    }
 
     /** Vajra is talking: don't listen to itself. */
     fun pause(on: Boolean) { paused = on }
@@ -70,16 +104,30 @@ class Ears(
                         preroll.addLast(copy); if (preroll.size > 15) preroll.removeFirst() // 300 ms before you started
                         if (event == EarsText.Event.START) {
                             speech = ByteArrayOutputStream().also { out -> preroll.forEach { out.write(it) } }
-                            preroll.clear(); utterance++
+                            preroll.clear(); utterance++; resetEarly()
                             onStart()
                         }
                         continue
                     }
                     s.write(copy)
+                    // You went on talking: the early transcript is only part of the request.
+                    if (earlyLen > 0 && earlyValid && vad.speaking && vad.quietMs == 0) earlyValid = false
+                    if (vad.speaking && vad.quietMs >= EarsText.EARLY_PAUSE_MS && !earlyValid && !earlyBusy && !deliveredEarly)
+                        startEarly(s.toByteArray(), utterance, EarsText.snrDb(vad.peak, vad.floor))
                     val tooLong = s.size() >= rate * 2 * 20
                     if (event == EarsText.Event.END || tooLong) {
                         val pcm = s.toByteArray(); speech = null
-                        finish(pcm, utterance, EarsText.snrDb(vad.peak, vad.floor))
+                        val snr = EarsText.snrDb(vad.peak, vad.floor)
+                        when {
+                            // Already acted in the pause, and nothing more was said: done.
+                            deliveredEarly && earlyValid -> {}
+                            // Acted early, then you said more: only the new part is a new request.
+                            deliveredEarly -> if (pcm.size - earlyLen > rate * 2 * 4 / 10) finish(pcm.copyOfRange(earlyLen, pcm.size), utterance, snr)
+                            // You stayed quiet after the early snapshot: its transcript is the answer (often ready already).
+                            earlyValid -> finishEarly(pcm, utterance, snr)
+                            else -> finish(pcm, utterance, snr)
+                        }
+                        resetEarly()
                         if (tooLong) vad = EarsText.Vad()
                     } else if (!vad.speaking) {
                         speech = null // a cough or click, not speech
@@ -96,6 +144,19 @@ class Ears(
     }
 
     fun stop() { running = false }
+
+    /** The early transcript covers everything you said: use it (waiting a moment if it's still coming), else the full one. */
+    private fun finishEarly(pcm: ByteArray, id: Int, snr: Double) {
+        val stoppedAt = System.currentTimeMillis()
+        finalWorker.execute {
+            while (earlyBusy && earlyText == null && System.currentTimeMillis() - stoppedAt < 4000) Thread.sleep(15)
+            val t = earlyText
+            if (t != null && id == utterance) {
+                LogBus.log("Ears: early transcript used (saved the wait after you stopped)")
+                onFinal(t, System.currentTimeMillis() - stoppedAt, "early", snr)
+            } else finish(pcm, id, snr)
+        }
+    }
 
     private fun hint() = EarsText.hint(VoiceIn.names(service, service.apps))
 

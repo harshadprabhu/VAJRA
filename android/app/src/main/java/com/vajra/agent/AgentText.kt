@@ -29,7 +29,8 @@ look               (if you need to see a picture of the screen)
 done: <short result for the user; if they asked a question, the answer>
 ask: <one short question, only if the goal is unclear or needs the user's decision>
 Rules:
-- Act only on what is on this screen. Write at most 3 commands (draw strokes don't count). After a command that changes the screen (tap, open, back, enter), stop: you will see the new screen next.
+- Speed matters: write the next few commands you are sure of in ONE reply (up to 6; draw strokes don't count), e.g. tap @"Search" / type "lofi" enter. Each runs the moment you write it. Vajra stops your reply by itself if another app, window or dialog opens.
+- End your reply yourself after a command that opens an app, a new page or a dialog: you'll see it next.
 - Name elements by their label (tap @"Send"); use #N only when labels repeat or are empty. Never invent labels or numbers.
 - If what the goal is about is already open in the background or paused (see "Also open" / "Media"), go back to it (open <that app>) and continue there; don't start a new search.
 - "Most likely matches" is Vajra's own short list for this goal: prefer one of them unless the screen clearly needs something else.

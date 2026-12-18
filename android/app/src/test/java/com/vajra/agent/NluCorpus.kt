@@ -722,6 +722,11 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         if (AgentText.unzoom(AgentText.Cmd.TapXY(500, 500), zb) != AgentText.Cmd.TapXY(500, 400)) out.add("[zoom] centre of the box maps to its middle")
         if (AgentText.unzoom(AgentText.Cmd.Rub(0, 0, 1000, 1000), zb) != AgentText.Cmd.Rub(400, 300, 600, 500)) out.add("[zoom] rub over the whole zoom = the box")
         if (AgentText.unzoom(AgentText.Cmd.Tap(4), zb) != AgentText.Cmd.Tap(4)) out.add("[zoom] numbered taps are unchanged")
+        // Acting in the pause (Freefall's "request already complete"), by our own rules
+        fun cn(t: String, want: Boolean) { val n = Lang.normalise(t); val got = EarsText.completeNow(n, Router.plan(n, Ctx(onHome = true, app = ""))); if (got != want) out.add("[early] \"$t\" complete=$got (expected $want)") }
+        cn("pause", true); cn("volume up", true); cn("open whatsapp", true); cn("what time is it", true)
+        cn("text Prajwal on WhatsApp that I'm late", false); cn("open whatsapp and", false); cn("send a message to", false)
+        cn("find the cheapest flight to Delhi for tomorrow evening please", false)
         val g = ToolAtlas.guide()
         if (!g.contains("Eraser") || !g.contains("rub") || !g.contains("Never use Clear")) out.add("[atlas] guide missing how-to")
         return out

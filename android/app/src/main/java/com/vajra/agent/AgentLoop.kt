@@ -144,6 +144,8 @@ class AgentLoop(
             var acted = 0
             var changed = false
             var windowsSeen = service.windowKey()
+            var movedThisTurn = false
+            val appAtStart = service.currentPackage()
             lastFailed = false
             var first = true
             var aiFailed = false
@@ -203,7 +205,8 @@ class AgentLoop(
                     recent.clear(); stuck++; lastFailed = true; cancel.cancel(); break
                 }
                 recent.add(line)
-                val result = try { act(service, cmd, labelsNow) } catch (e: Exception) { "failed: ${e.message}" }
+                val windowsBefore = service.windowKey()
+                val result = try { act(service, cmd, labelsNow, fresh = movedThisTurn) } catch (e: Exception) { "failed: ${e.message}" }
                 acted++
                 log("Agent: $line -> $result")
                 history.add("${history.size + 1}. $line -> $result")
@@ -216,14 +219,23 @@ class AgentLoop(
                     cmd is AgentText.Cmd.Drag || cmd is AgentText.Cmd.Slide || cmd is AgentText.Cmd.Finger || cmd is AgentText.Cmd.Flick ||
                     cmd is AgentText.Cmd.TwoFinger || cmd is AgentText.Cmd.DoubleTap) replayable = false
                 if (AgentText.changesScreen(cmd)) {
-                    // Look again rather than act on a screen we haven't seen yet.
-                    cancel.cancel()
-                    service.waitForSettle(if (cmd is AgentText.Cmd.Open) 1500 else 900)
+                    // Freefall's way: the reply keeps running (tap the box, type, enter in ONE round trip). The turn ends
+                    // only on a BIG change: another app, a new window or dialog, a page load, back/home. Elements named
+                    // by #N are re-checked before each tap, and names are found on the screen as it is now.
+                    val big = cmd is AgentText.Cmd.Open || cmd is AgentText.Cmd.Key ||
+                        (cmd is AgentText.Cmd.Type && cmd.enter) || (cmd is AgentText.Cmd.TypeName && cmd.enter) ||
+                        service.windowKey() != windowsBefore || service.currentPackage() != appAtStart
+                    if (big) {
+                        cancel.cancel()
+                        service.waitForSettle(if (cmd is AgentText.Cmd.Open) 1500 else 900)
+                        changed = true
+                        break
+                    }
+                    movedThisTurn = true
                     changed = true
-                    break
                 }
                 if (cmd is AgentText.Cmd.Draw || cmd is AgentText.Cmd.Rub || cmd is AgentText.Cmd.Finger) drew++
-                if (acted - drew >= 3 || drew >= 25) { cancel.cancel(); break }
+                if (acted - drew >= 6 || drew >= 25) { cancel.cancel(); break }
             }
             writer.join(1500)
             if (stopped()) return "Stopped by you."
@@ -316,7 +328,7 @@ class AgentLoop(
     /** The card being worked on now; typing is checked against it. */
     @Volatile private var activeCard: TaskCard.Card? = null
 
-    internal fun act(service: VajraService, cmd: AgentText.Cmd, labelsNow: Map<Int, String>): String {
+    internal fun act(service: VajraService, cmd: AgentText.Cmd, labelsNow: Map<Int, String>, fresh: Boolean = false): String {
         // Elements are re-read just before acting: if one changed or vanished, refuse rather than tap the wrong thing.
         fun check(id: Int): String? {
             if (!service.hasControl(id)) return "refused: #$id isn't on this screen"
@@ -349,8 +361,9 @@ class AgentLoop(
                 val name = if (cmd is AgentText.Cmd.TapName) cmd.name else (cmd as AgentText.Cmd.TypeName).name
                 // Found by name on the screen as it is NOW: still right if the list shifted since the AI looked.
                 var labels = labelsNow
-                var id = AgentText.resolve(name, labels, infosNow)
-                if (id == null) { val fresh = service.snapshot(); labels = AgentText.labels(fresh); infosNow = AgentText.infos(fresh); id = AgentText.resolve(name, labels, infosNow) }
+                // After the screen moved in this reply, names are looked up on the screen as it is now.
+                var id = if (fresh) null else AgentText.resolve(name, labels, infosNow)
+                if (id == null) { val snap2 = service.snapshot(); labels = AgentText.labels(snap2); infosNow = AgentText.infos(snap2); id = AgentText.resolve(name, labels, infosNow) }
                 if (id == null) return "failed: nothing called \"$name\" on this screen; use a label you can see"
                 return when (cmd) {
                     is AgentText.Cmd.TapName -> act(service, AgentText.Cmd.Tap(id, cmd.long), labels)
