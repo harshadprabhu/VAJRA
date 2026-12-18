@@ -24,6 +24,8 @@ class TestReceiver : BroadcastReceiver() {
             }
             "com.vajra.agent.TEST_STOP" -> Agent.get(context).stop()
             "com.vajra.agent.TEST_CONFIG" -> {
+                // Emulator tests stand in for the person reading the disclosure (only adb can send this: DUMP).
+                if (intent.getBooleanExtra("agree", false)) prefs.accessConsent = Disclosure.VERSION
                 intent.getStringExtra("provider")?.let { prefs.provider = it }
                 intent.getStringExtra("key")?.let { prefs.setKeyFor(prefs.provider, it) }
                 intent.getStringExtra("model")?.let { prefs.setModelFor(prefs.provider, it) }

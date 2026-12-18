@@ -28,6 +28,11 @@ adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.VajraService
 adb shell settings put secure accessibility_enabled 1
 sleep 4
+# The disclosure: a person reads it and says "I agree"; the test does that step (Vajra refuses to act until then).
+adb shell am broadcast $RX -a $PKG.TEST_CONFIG --ez agree true >/dev/null
+sleep 1
+adb shell am broadcast $RX -a $PKG.TEST_DUMP >/dev/null; sleep 0.5
+adb shell cat /sdcard/Android/data/$PKG/files/vajra-log.txt 2>/dev/null | grep -i "test config" | tail -1
 
 # The app screen (glass design): top, middle, bottom.
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
