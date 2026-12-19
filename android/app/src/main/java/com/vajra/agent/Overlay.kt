@@ -500,6 +500,7 @@ class Overlay(private val service: VajraService) {
             listenLoop()
         } else {
             bubble?.removeCallbacks(restart)
+            quiet.stop()
             ears?.stop(); ears = null
             live?.stop(); live = null
             loopRecognizer?.cancel()
@@ -549,7 +550,7 @@ class Overlay(private val service: VajraService) {
             onFail = { why -> bubble?.post {
                 paintBubble()
                 earsFailures++
-                LogBus.log("AI ears: $why")
+                LogBus.log("AI ears: $why"); hearingProblem = "AI ears: $why"
                 if (!aiEarsOn() && listening) {
                     LogBus.log("AI ears failed 3 times: using the phone's recogniser for now.")
                     ears?.stop(); ears = null; scheduleRestart(300)
@@ -596,7 +597,7 @@ class Overlay(private val service: VajraService) {
         ears?.stop(); ears = null
         live = LiveSession(service) { why ->
             bubble?.post {
-                liveFailures++; liveFailedAt = System.currentTimeMillis()
+                liveFailures++; liveFailedAt = System.currentTimeMillis(); hearingProblem = "Gemini Live: $why"
                 live = null
                 LogBus.log("Vajra Live stopped ($why); " + (if (aiEarsOn()) "AI ears take over; Live is tried again later." else "using the normal path."))
                 if (listening) scheduleRestart(500)
@@ -608,14 +609,42 @@ class Overlay(private val service: VajraService) {
     /** Acting while you talk (phone recogniser path; Live has its own). */
     private val reactive by lazy { Reactive(service) }
 
+    // ---- the phone recogniser fallback, without its endless start/stop tones (Dec 20 2026) ----
+    /** Silent listening between requests: the recogniser (which beeps) starts only when someone starts speaking. */
+    private val quiet by lazy { QuietWait({ mediaPlaying() }) { bubble?.post { silentRuns = 0; if (listening) listenLoop() } } }
+    /** Recogniser runs in a row that ended in silence (no one spoke). */
+    @Volatile private var silentRuns = 0
+    @Volatile private var spokeThisRun = false
+    @Volatile private var hearingProblem = ""
+    @Volatile private var fallbackToldAt = 0L
+
+    /** Once in a while, say why Vajra is on the phone's own recogniser (it used to happen silently). */
+    private fun tellFallback() {
+        val now = System.currentTimeMillis()
+        if (now - fallbackToldAt < 30 * 60_000L) return
+        fallbackToldAt = now
+        val why = hearingProblem.ifBlank { "Gemini Live and AI ears aren't set up or switched on" }
+        LogBus.log("Hearing: using the phone's own recogniser ($why). It plays a tone each time it starts and stops; between requests Vajra now waits silently.")
+        if (Prefs(service).speak) Speaker.speak("Gemini Live isn't available right now, so I'm listening with the phone's own recogniser.")
+    }
+
     private fun listenLoop() {
         if (!listening) return
-        if (liveOn()) { startLive(); return }
-        if (aiEarsOn()) { startEars(); return }
+        if (liveOn()) { quiet.stop(); startLive(); return }
+        if (aiEarsOn()) { quiet.stop(); startEars(); return }
+        tellFallback()
+        // In a quiet room the recogniser gives up after a few seconds and is restarted: a start and an end tone every few
+        // seconds. After one silent run, wait silently with Vajra's own listener until someone speaks.
+        if (silentRuns >= 1 && Sessions.active == null && mode != Mode.CONFIRM) {
+            if (!quiet.waiting) { loopRecognizer?.cancel(); quiet.start() }
+            paintBubble(hearing = false)
+            return
+        }
+        spokeThisRun = false
         val r = loopRecognizer ?: SpeechRecognizer.createSpeechRecognizer(service).also { loopRecognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() { paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
+            override fun onBeginningOfSpeech() { spokeThisRun = true; paintBubble(hearing = true); speechStartAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { paintBubble(); speechEndAt = System.currentTimeMillis() }
@@ -627,6 +656,9 @@ class Overlay(private val service: VajraService) {
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
                 paintBubble()
+                // Nobody spoke this time: the next wait is silent (QuietWait), not another beeping run.
+                if ((error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH) && !spokeThisRun) silentRuns++
+                else silentRuns = 0
                 if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                     error == SpeechRecognizer.ERROR_CLIENT
                 ) {
@@ -639,6 +671,7 @@ class Overlay(private val service: VajraService) {
                 // The recogniser's own best guess, as it is: no second-guessing layers.
                 val said = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                 if (said.isNotEmpty()) { logSpeechTiming(said); heard(said) }
+                silentRuns = if (said.isEmpty() && !spokeThisRun) silentRuns + 1 else 0
                 scheduleRestart(120)
             }
         })

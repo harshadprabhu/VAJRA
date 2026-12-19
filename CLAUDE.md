@@ -308,6 +308,13 @@ accessibility), not screenshots or video.
   partials (no part runs twice); Live waits for late transcription (<= 1 s) and falls back to the model's task when nothing
   ran early; "stop" is heard even while Vajra talks.
 
+- Beeps (Harshad, Dec 20 2026: "a beep every few seconds, two different sounds"): the phone-recogniser fallback (used when
+  Live and AI ears are both unavailable) plays a start and an end tone per run, and in silence it times out every few
+  seconds and was restarted 120 ms later. Now after one silent run (SPEECH_TIMEOUT/NO_MATCH with no onBeginningOfSpeech)
+  `QuietWait` listens silently (own AudioRecord + EarsText.Vad, loudness only, strict while media plays) and starts the
+  recogniser only when speech begins (the first ~0.3 s may be clipped in this fallback). Vajra also says once per 30 min
+  why it's on the fallback (Overlay.tellFallback, reason from Live/AI-ears failures in the log).
+
 ## Everyday phrasing, hints, waits (Dec 19 2026, Harshad approved after the accuracy/speed review)
 
 - Messages: VERB lists the long forms first ("whatsapp message|text message|sms message" before "message"/"whatsapp"):
