@@ -25,6 +25,8 @@ for app in com.google.android.youtube com.android.chrome com.google.android.apps
   adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2>/dev/null
 done
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+# Messages is the default SMS app on a real phone (sent texts are then saved where the test can check them).
+adb shell cmd role add-role-holder android.app.role.SMS com.google.android.apps.messaging 0 >/dev/null 2>&1
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.VajraService
 adb shell settings put secure accessibility_enabled 1
 sleep 4
@@ -148,10 +150,20 @@ while IFS= read -r line <&3; do
   vname=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   [ "$cat_" = "new" ] || [ "$cat_" = "fix" ] && rec_start "$vname"
   before=$(results)
+  asked=$(dump | grep -c "^Asked: ")
   linesBefore=$(dump | wc -l)
   t0=$(date +%s)
   adb shell am broadcast $RX -a $PKG.TEST_COMMAND --es cmd "\"$cmd\"" >/dev/null
-  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt $limit ]; do sleep 0.7; done
+  while [ "$(results)" -le "$before" ] && [ $(( $(date +%s) - t0 )) -lt $limit ]; do
+    sleep 0.7
+    # Vajra asked something out loud ("Add gym on Tue 8:15 PM to your calendar?"): answer "yes" like a person.
+    # Payments ("say approve") are never answered by the test.
+    q=$(dump | grep -c '^Asked: ')
+    if [ "$q" -gt "$asked" ]; then
+      asked=$q
+      dump | grep '^Asked: ' | tail -1 | grep -qi 'approve' || { sleep 1; adb shell am broadcast $RX -a $PKG.TEST_ANSWER --es said yes >/dev/null; }
+    fi
+  done
   sleep 1.2
   if [ "$(results)" -le "$before" ]; then
     res="(no result in $limit s)"

@@ -381,7 +381,10 @@ class Overlay(private val service: VajraService) {
 
     /** "Allow this?": a small question beside the bubble with ✓ and ✕ (or say yes / no). */
     /** Hands-free: the question is read out, and "yes"/"no" answers it (also when Vajra Live has the microphone). */
-    private fun sayQuestion(q: String) { Speaker.speak(q.take(200) + " Say yes or no.") }
+    private fun sayQuestion(q: String) {
+        // A money question already says "say approve"; adding "say yes or no" contradicted it.
+        Speaker.speak(q.take(200) + if (moneyConfirm || Regex("\\bsay (?:approve|yes|no)\\b", RegexOption.IGNORE_CASE).containsMatchIn(q)) "" else " Say yes or no.")
+    }
 
     /** A spoken yes/no for an open question. True if it was one. */
     fun answerByVoice(said: String): Boolean {
@@ -407,7 +410,8 @@ class Overlay(private val service: VajraService) {
         confirmEditable = false
         val col = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tipText(question, lines = 5))
-        col.addView(yesNo())
+        // Money is approved by voice only (Harshad: "an audio approval, not a tick"): no ✓ / ✕ to confuse it.
+        if (!money) col.addView(yesNo())
         mode = Mode.CONFIRM
         showTip(col, focusable = false)
     }
@@ -589,6 +593,9 @@ class Overlay(private val service: VajraService) {
         paintBubble(hearing = true)
     }
 
+    /** Acting while you talk (phone recogniser path; Live has its own). */
+    private val reactive by lazy { Reactive(service) }
+
     private fun listenLoop() {
         if (!listening) return
         if (liveOn()) { startLive(); return }
@@ -600,7 +607,11 @@ class Overlay(private val service: VajraService) {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { paintBubble(); speechEndAt = System.currentTimeMillis() }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                // Act while you talk (no wake word needed only when the wake word is off, as for any command).
+                if (mode == Mode.CONFIRM || Sessions.active != null || Prefs(service).wakeWord || Agent.get(service).running) return
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { reactive.feed(it) }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
                 paintBubble()
@@ -625,6 +636,7 @@ class Overlay(private val service: VajraService) {
             // The online recogniser is far more accurate (Indian English, names, Hinglish); it falls back to
             // the offline one by itself when there's no network.
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
                     ArrayList(VoiceIn.names(service, service.apps).take(100)))
@@ -707,6 +719,17 @@ class Overlay(private val service: VajraService) {
             if (command.isBlank()) return
         }
         LogBus.log("Heard: $command")
+        // Parts already done while you were talking: only the rest runs now.
+        if (reactive.busy) {
+            val (rest, doneNow) = reactive.finish(command)
+            if (rest.isBlank()) {
+                val msg = "Done: " + doneNow.joinToString("; ") + "."
+                LogBus.log("Result: $msg"); if (Prefs(service).speak) Speaker.speak(msg)
+                return
+            }
+            LogBus.log("Done while you talked: ${doneNow.joinToString("; ")}")
+            command = rest
+        }
         agent.start(command, goHome = false)
     }
 

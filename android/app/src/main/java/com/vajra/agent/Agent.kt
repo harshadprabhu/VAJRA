@@ -212,7 +212,7 @@ class Agent private constructor(private val context: Context) {
             if (stopped.get()) return "Stopped by you."
             // An in-app action or everyday skill for this part?
             // ("open YouTube and play any video", "set an alarm for 7 and open YouTube")
-            if (parts.size > 1) {
+            if (parts.size > 1 || !parts[0].equals(fullCommand, true)) {
                 val ts = System.currentTimeMillis()
                 // Commands that mean the same on any screen ("open display settings", "set a timer") skip
                 // reading the app on screen, which can take seconds while that app is still opening.
@@ -482,6 +482,9 @@ class Agent private constructor(private val context: Context) {
                 "Question: $question\n\nScreen:\n$screen", imagePath = shot, provider = who, maxTokens = 80, fast = true).trim().ifBlank { "not shown" }
         } catch (e: Exception) { "failed: ${e.message?.take(60)}" }
     }
+
+    /** One finished part of what you're still saying, run at once by the instant engine (Reactive). Not while a task runs. */
+    fun reactiveStep(service: VajraService, part: String): String? = if (running) null else runInstant(service, part)
 
     private fun runInstant(service: VajraService, raw: String): String? {
         val line = Lang.normalise(raw)

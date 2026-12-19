@@ -139,10 +139,11 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             start(Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)
                 .putExtra(android.provider.ContactsContract.Intents.Insert.NAME, cmd["name"])
                 .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, cmd["number"]))
-            s.waitForSettle(2500)
+            // The form can take seconds to appear: wait for it (a fixed pause raced the app and missed Save).
+            s.waitForSettle(1500)
             // First use on some phones asks where to keep contacts: keep them on this phone.
-            s.tapAnyLabel(listOf("Keep local", "Device", "Phone", "This device"), ocrFallback = false)?.let { s.waitForSettle(1200) }
-            val saved = s.tapAnyLabel(listOf("Save", "Done"), ocrFallback = false) != null
+            if (s.tapWhenReady(re("^(?:keep local|device|this device|phone)$"), 1500L)) s.waitForSettle(1200)
+            val saved = s.tapWhenReady(re("^(?:save|done)$"), 8000L)
             s.waitForSettle(1500)
             if (saved && s.visibleNodes().none { (it.text ?: "").toString().equals("Save", true) }) "Saved ${cmd["name"]} (${cmd["number"]}) to your contacts."
             else "Opened a new contact for ${cmd["name"]}, but I couldn't press Save."
@@ -192,6 +193,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             val prefs = Prefs(context)
             val on = cmd["on"] == "true"
             when (cmd["name"]) {
+                "reactive" -> prefs.actWhileTalking = on
                 "live" -> prefs.liveMode = on
                 "handsfree" -> prefs.handsFree = on
                 "wakeword" -> prefs.wakeWord = on
@@ -201,7 +203,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
                 "screen" -> prefs.cloudScreenshots = on
                 "team" -> prefs.swarm = on
             }
-            val label = mapOf("live" to "Vajra Live", "handsfree" to "Hands-free", "wakeword" to "Wake word", "speak" to "Reading answers aloud",
+            val label = mapOf("reactive" to "Acting while you talk", "live" to "Vajra Live", "handsfree" to "Hands-free", "wakeword" to "Wake word", "speak" to "Reading answers aloud",
                 "confirmsend" to "Asking before sending", "aiears" to "AI hearing", "screen" to "Letting your AI see the screen", "team" to "Team mode")[cmd["name"]]
             "$label ${if (on) "on" else "off"}." + if (cmd["name"] in setOf("live", "aiears")) " It switches the next time listening starts." else ""
         }
@@ -244,7 +246,11 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
                     val pkg = mapOf("youtube" to "com.google.android.youtube", "amazon" to "in.amazon.mShop.android.shopping",
                         "flipkart" to "com.flipkart.android")[cmd["site"]]
                     val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    if (pkg != null && i.setPackage(pkg).resolveActivity(context.packageManager) != null) start(i) else s.openWeb(url)
+                    // YouTube's app doesn't always claim its search link: ask it to search directly, so it doesn't open in Chrome.
+                    val ytSearch = Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube").putExtra("query", q)
+                    if (pkg != null && i.setPackage(pkg).resolveActivity(context.packageManager) != null) start(i)
+                    else if (cmd["site"] == "youtube" && ytSearch.resolveActivity(context.packageManager) != null) start(ytSearch)
+                    else s.openWeb(url)
                 }
                 else -> start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             }
@@ -294,6 +300,24 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
     private fun webSearch(s: VajraService, q: String, browser: String = "") {
         s.openWeb("https://www.google.com/search?q=" + enc(q), browser.ifBlank { null })
     }
+
+    /** What Android itself says a setting is (null if it can't tell). Bluetooth can take a few seconds to switch. */
+    private fun actualState(thing: String): Boolean? = try {
+        when {
+            thing == "bluetooth" -> {
+                val bt = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+                var st = bt?.state
+                repeat(15) { if (st == android.bluetooth.BluetoothAdapter.STATE_TURNING_ON || st == android.bluetooth.BluetoothAdapter.STATE_TURNING_OFF) { Thread.sleep(300); st = bt?.state } }
+                st?.let { it == android.bluetooth.BluetoothAdapter.STATE_ON }
+            }
+            thing == "dark mode" -> context.getSystemService(android.app.UiModeManager::class.java)?.nightMode?.let {
+                if (it == android.app.UiModeManager.MODE_NIGHT_YES) true else if (it == android.app.UiModeManager.MODE_NIGHT_NO) false else null
+            }
+            thing in setOf("battery saver", "power saving", "battery") -> context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode
+            thing.startsWith("wi") -> context.getSystemService(android.net.wifi.WifiManager::class.java)?.isWifiEnabled
+            else -> null
+        }
+    } catch (_: Exception) { null }
 
     /** Writes one of the phone's own settings (needs "Modify system settings" once); says what it did. */
     private fun systemSetting(key: String, value: Int, said: String): String {
@@ -637,10 +661,22 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         s.waitForSettle(1200)
         // Do Not Disturb has a "Turn on now" / "Turn off now" button on most phones, not a switch.
         if (thing in setOf("do not disturb", "dnd")) {
-            val btn = if (want) listOf("turn on now", "turn on") else listOf("turn off now", "turn off")
-            if (s.tapAnyLabel(btn, ocrFallback = false) != null) { s.waitForSettle(800); return "Do not disturb ${if (want) "on" else "off"}." }
+            // (waits for a slow settings page; then the phone's own setting tells whether it really changed)
+            if (s.tapWhenReady(re(if (want) "^turn on(?: now)?$" else "^turn off(?: now)?$"), 5000L)) {
+                s.waitForSettle(1000)
+                val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                val dndOn = nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                if (dndOn == want) return "Do not disturb ${if (want) "on" else "off"}."
+            }
         }
-        return when (s.setSwitch(re(label), want)) {
+        val flipped = s.setSwitch(re(label), want)
+        // Trust the phone's own state over the switch picture where Android tells us (Bluetooth, dark mode, saver, Wi-Fi).
+        if (flipped != null) {
+            s.waitForSettle(600)
+            val real = actualState(thing)
+            if (real != null && real != want) return "Opened $name settings, but it's still ${if (want) "off" else "on"}. Say \"tap the switch\" to try again."
+        }
+        return when (flipped) {
             true -> "$name ${if (want) "on" else "off"}."
             false -> "$name is already ${if (want) "on" else "off"}."
             null -> "Opened $name settings, but I couldn't flip the switch. Say \"tap the switch\" to turn it ${if (want) "on" else "off"}."

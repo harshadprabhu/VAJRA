@@ -23,6 +23,12 @@ class TestReceiver : BroadcastReceiver() {
                 Agent.get(context).start(cmd, goHome = intent.getBooleanExtra("home", false))
             }
             "com.vajra.agent.TEST_STOP" -> Agent.get(context).stop()
+            // The emulator test answers a spoken question the way a person would ("yes"); it goes through the same voice
+            // answer path, so a payment still needs the word "approve".
+            "com.vajra.agent.TEST_ANSWER" -> {
+                val said = intent.getStringExtra("said") ?: return
+                android.os.Handler(android.os.Looper.getMainLooper()).post { VajraService.instance?.overlayOrNull()?.answerByVoice(said) }
+            }
             // Long runs (1,000 scenarios): start each with an empty log (it keeps only 1,500 lines).
             "com.vajra.agent.TEST_CLEAR" -> LogBus.clear()
             // The exploration robot (emulator): --es apps "Settings,Clock,Contacts" maps each app's menus onto the app map.

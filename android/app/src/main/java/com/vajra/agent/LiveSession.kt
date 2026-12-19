@@ -32,6 +32,9 @@ class LiveSession(private val service: VajraService, private val onFail: (String
     private var reconnects = 0
     private val tools = Executors.newSingleThreadExecutor()
     private val speech = LinkedBlockingQueue<ByteArray>()
+    @Volatile private var taskRunning = false
+    private val reactive = Reactive(service)
+    @Volatile private var mutedNoted = false
     @Volatile private var lastSpokeAt = 0L
     private var track: AudioTrack? = null
     private val audio = service.getSystemService(AudioManager::class.java)
@@ -104,14 +107,21 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 if (track == null) { routeAudio(); startSpeaker(); startMic() }
             }
             is LiveText.Event.Speech -> {
+                // One voice at a time: while Vajra is doing a task (and may be asking you something), Gemini stays quiet.
+                // It speaks again when the task's result comes back.
+                if (taskRunning) { if (!mutedNoted) { mutedNoted = true; LogBus.log("Live: kept quiet while the task runs (Vajra asks its own questions)") }; continue }
                 lastSpokeAt = System.currentTimeMillis()
                 if (firstAudioAt == 0L) firstAudioAt = lastSpokeAt
                 speech.put(Base64.decode(e.pcm24kB64, Base64.DEFAULT))
             }
             is LiveText.Event.Heard -> {
+                // Vajra's own voice reaching the mic is not you: don't take it as an answer or a request.
+                if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 400) continue
                 if (heard.isEmpty()) turnStart = System.currentTimeMillis()
                 lastHeardAt = System.currentTimeMillis()
                 heard.append(e.text)
+                // Act while you talk: a finished, safe part of your sentence runs now, before you finish.
+                if (!taskRunning && !Agent.get(service).running) reactive.feed(heard.toString())
                 // "Stop" while the agent is working stops it at once (the voice model waits for the task's result).
                 if (Agent.get(service).running && Regex("^\\W*(?:stop|cancel|ruko|ruk ja|bas|wait|enough)\\b", RegexOption.IGNORE_CASE).containsMatchIn(heard)) {
                     Agent.get(service).stop(); LogBus.log("Live: you said stop")
@@ -129,6 +139,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                     (if (firstToolAt > 0) "first action ${firstToolAt - lastHeardAt} ms, " else "") +
                     (if (firstAudioAt > 0) "first voice ${firstAudioAt - lastHeardAt} ms, " else "") + "turn done ${now - lastHeardAt} ms")
                 heard.setLength(0); said.setLength(0)
+                if (reactive.busy) Thread { reactive.finish("") }.start() // a turn that ended without a task: settle what ran
                 lastHeardAt = 0; firstToolAt = 0; firstAudioAt = 0; toolsThisTurn = 0
             }
             is LiveText.Event.Tools -> tools.also {
@@ -161,8 +172,20 @@ class LiveSession(private val service: VajraService, private val onFail: (String
         LogBus.log("Live: task -> \"$task\"")
         // Your own words go along verbatim, so the task card copies the exact text to send, not the voice model's retelling.
         val words = heard.toString().trim()
+        // Parts already done while you were talking: only the rest goes to the agent.
+        if (reactive.busy) {
+            val (rest, doneNow) = reactive.finish(words)
+            val doneText = doneNow.joinToString("; ")
+            LogBus.log("Live: done while you talked: ${doneText.ifBlank { "nothing" }}; left: ${rest.ifBlank { "nothing" }}")
+            if (rest.isBlank()) return "Task finished. Result: Done: $doneText."
+            taskRunning = true; mutedNoted = false
+            val r2 = try { Agent.get(service).runAndWait(rest) ?: "Another task is still running; say stop first." } finally { taskRunning = false; speech.clear() }
+            LogBus.log("Live: task done in ${System.currentTimeMillis() - t0} ms: ${r2.take(80)}")
+            return "Task finished. Result: " + (if (doneText.isNotBlank()) "Done: $doneText. Then: " else "") + r2
+        }
         val full = if (words.length > 3 && !task.contains(words, ignoreCase = true)) "$task\n(Your exact words: \"$words\")" else task
-        val r = Agent.get(service).runAndWait(full) ?: "Another task is still running; say stop first."
+        taskRunning = true; mutedNoted = false
+        val r = try { Agent.get(service).runAndWait(full) ?: "Another task is still running; say stop first." } finally { taskRunning = false; speech.clear() }
         LogBus.log("Live: task done in ${System.currentTimeMillis() - t0} ms: ${r.take(80)}")
         return "Task finished. Result: $r"
     }
@@ -193,6 +216,8 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 if (!ready) continue
                 // No echo canceller: don't send while Vajra is talking, so it doesn't hear itself.
                 if (!echoCancel && System.currentTimeMillis() - lastSpokeAt < 400) continue
+                // Vajra's own spoken question isn't covered by the echo canceller (another audio stream): don't send it.
+                if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 300) continue
                 ws?.send(LiveText.audio(Base64.encodeToString(buf, Base64.NO_WRAP)))
             }
         } finally { runCatching { rec.stop() }; rec.release() }

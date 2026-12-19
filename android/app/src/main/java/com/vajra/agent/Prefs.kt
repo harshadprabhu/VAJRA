@@ -143,6 +143,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voice_pin", true)
         set(v) = sp.edit().putBoolean("voice_pin", v).apply()
 
+    /** Acting while you talk: each finished, safe part of a long request runs before you finish the sentence. */
+    var actWhileTalking: Boolean
+        get() = sp.getBoolean("act_while_talking", true)
+        set(v) = sp.edit().putBoolean("act_while_talking", v).apply()
+
     var handsFree: Boolean
         get() = sp.getBoolean("hands_free", true)
         set(v) = sp.edit().putBoolean("hands_free", v).apply()

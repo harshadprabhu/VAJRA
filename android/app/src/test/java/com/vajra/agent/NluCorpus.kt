@@ -778,6 +778,21 @@ Settings | tap wi-fi | inapp:tap && wi-fi
                 "open chrome and search google for weather in Mumbai then tell me the temperature shown",
                 "set a timer for 5 minutes and open the clock and add Paris to world clock"))
             if (Router.allInstant(c)) out.add("[plan] needs the planner: $c")
+        // Acting while you talk: a part runs once you've moved on to the next; only safe, instant parts; order kept.
+        run {
+            fun r(t: String, done: Int = 0) = ReactiveText.runnable(t, done)
+            if (r("set an alarm for 7 and then turn on dark") != listOf("set an alarm for 7")) out.add("[reactive] alarm while talking: ${r("set an alarm for 7 and then turn on dark")}")
+            if (r("set an alarm for 7 and") != emptyList<String>()) out.add("[reactive] '7 and' may continue (7 and 30)")
+            if (r("turn on bluetooth and set brightness to 40 percent and open") != listOf("turn on bluetooth")) out.add("[reactive] one-word tail: ${r("turn on bluetooth and set brightness to 40 percent and open")}")
+            if (r("set a timer for 5 minutes then send sms to 5556 saying hi and turn on the torch") != listOf("set a timer for 5 minutes"))
+                out.add("[reactive] stops at a message: ${r("set a timer for 5 minutes then send sms to 5556 saying hi and turn on the torch")}")
+            if (r("send sms to 5556 saying hi and then set an alarm for 7") .isNotEmpty()) out.add("[reactive] nothing before the message ends")
+            if (r("call mom and then turn on the torch").isNotEmpty()) out.add("[reactive] a call waits")
+            if (r("set an alarm for 7 and then turn on dark mode and open youtube", 1) != listOf("turn on dark mode")) out.add("[reactive] continues after 1 done")
+            if (ReactiveText.remaining("set an alarm for 7 and then turn on dark mode", 1) != "turn on dark mode") out.add("[reactive] remaining: ${ReactiveText.remaining("set an alarm for 7 and then turn on dark mode", 1)}")
+            if (r("wifi chalu karo and then youtube kholo and set") != listOf("turn on wifi")) out.add("[reactive] hinglish: ${r("wifi chalu karo and then youtube kholo and set")}")
+        }
+        if (Router.plan("turn off acting while I talk").firstOrNull()?.contains("vajra_setting(name=reactive, on=false)") != true) out.add("[reactive] voice switch: ${Router.plan("turn off acting while I talk")}")
         // Phrasings found by the 1,000-scenario run.
         for ((c, want) in listOf(
             "show Dadar on the map" to "site_search(site=maps, q=Dadar)",

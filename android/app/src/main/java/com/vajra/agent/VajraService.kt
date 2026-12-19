@@ -1031,54 +1031,58 @@ class VajraService : AccessibilityService() {
      * Turns a labelled switch on or off (e.g. the Wi-Fi switch in a settings panel).
      * Returns true if it changed, false if it was already in that state, null if not found.
      */
-    /** Waits up to [ms] for a switch to show [on] (re-reading it from the screen). */
-    private fun switchNow(n: AccessibilityNodeInfo, on: Boolean, ms: Long): Boolean {
+    /** The on/off switch whose own text or row text matches [label], read fresh from the screen; null if not shown. */
+    private fun findSwitch(label: Regex): AccessibilityNodeInfo? {
+        val roots = listOfNotNull(appRoot()) + try { windows.mapNotNull { it.root }.filter { it.packageName != packageName } } catch (_: Exception) { emptyList() }
+        for (r in roots) {
+            val queue = ArrayDeque<AccessibilityNodeInfo>(); queue.add(r)
+            while (queue.isNotEmpty()) {
+                val n = queue.removeFirst()
+                if (n.isCheckable && n.isVisibleToUser) {
+                    val texts = ArrayList<String>()
+                    listOfNotNull(n.text, n.contentDescription).forEach { texts.add(it.toString()) }
+                    n.parent?.let { p ->
+                        for (i in 0 until p.childCount) p.getChild(i)?.let { ch -> listOfNotNull(ch.text, ch.contentDescription).forEach { texts.add(it.toString()) } }
+                        listOfNotNull(p.text, p.contentDescription).forEach { texts.add(it.toString()) }
+                    }
+                    if (texts.any { label.containsMatchIn(it.trim()) }) return n
+                }
+                for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            }
+        }
+        return null
+    }
+
+    /** Waits up to [ms] for that switch, read fresh each time, to show [on]. */
+    private fun switchShows(label: Regex, on: Boolean, ms: Long): Boolean {
         val end = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < end) {
-            Thread.sleep(150)
-            try { if (n.refresh() && n.isChecked == on) return true } catch (_: Exception) { return false }
+            Thread.sleep(200)
+            if (findSwitch(label)?.isChecked == on) return true
         }
         return false
     }
 
+    /**
+     * Flips a settings switch: true = flipped (checked on the screen afterwards), false = it was already that way,
+     * null = no such switch, or it didn't change. Waits up to 6 s for a slow settings page to show it.
+     */
     fun setSwitch(label: Regex, on: Boolean): Boolean? {
-        repeat(3) {
-            val root = appRoot()
-            val windowsRoots = try { windows.mapNotNull { it.root } } catch (_: Exception) { emptyList() }
-            for (r in listOfNotNull(root) + windowsRoots) {
-                val queue = ArrayDeque<AccessibilityNodeInfo>()
-                queue.add(r)
-                while (queue.isNotEmpty()) {
-                    val n = queue.removeFirst()
-                    if (n.isCheckable && n.isVisibleToUser) {
-                        // A switch's label is its own text or a nearby text in the same row.
-                        val texts = ArrayList<String>()
-                        listOfNotNull(n.text, n.contentDescription).forEach { texts.add(it.toString()) }
-                        n.parent?.let { p ->
-                            for (i in 0 until p.childCount) p.getChild(i)?.let { ch ->
-                                listOfNotNull(ch.text, ch.contentDescription).forEach { texts.add(it.toString()) }
-                            }
-                            listOfNotNull(p.text, p.contentDescription).forEach { texts.add(it.toString()) }
-                        }
-                        if (texts.any { label.containsMatchIn(it.trim()) }) {
-                            if (n.isChecked == on) return false
-                            var c: AccessibilityNodeInfo? = n
-                            var clicked = false
-                            while (c != null && !clicked) {
-                                if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) clicked = true
-                                c = c.parent
-                            }
-                            // Check it really flipped (some switches ignore the click); else a real finger tap on the switch.
-                            if (switchNow(n, on, 1500)) return true
-                            val r = Rect().also { n.getBoundsInScreen(it) }
-                            if (!r.isEmpty) { tap(r.exactCenterX(), r.exactCenterY(), 60L); if (switchNow(n, on, 1500)) return true }
-                            return null
-                        }
-                    }
-                    for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
-                }
-            }
-            Thread.sleep(400)
+        val end = System.currentTimeMillis() + 6000
+        while (System.currentTimeMillis() < end) {
+            val n = findSwitch(label)
+            if (n == null) { Thread.sleep(400); continue }
+            if (n.isChecked == on) return false
+            var c: AccessibilityNodeInfo? = n
+            while (c != null) { if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) break; c = c.parent }
+            if (switchShows(label, on, 2500)) return true
+            // Still the wrong way (some switches ignore an accessibility click): one real finger tap on the switch.
+            val again = findSwitch(label) ?: return null
+            if (again.isChecked == on) return true
+            val r = Rect().also { again.getBoundsInScreen(it) }
+            if (r.isEmpty) return null
+            tap(r.exactCenterX(), r.exactCenterY(), 60L)
+            return if (switchShows(label, on, 2500)) true else null
         }
         return null
     }
@@ -1260,7 +1264,8 @@ class VajraService : AccessibilityService() {
      */
     fun launch(appName: String): String {
         if (Agent.halting) throw IllegalStateException("stopped")
-        val app = apps.find(appName)
+        // Phones name the same app differently ("My Files" on Samsung is "Files" on a Pixel).
+        val app = apps.find(appName) ?: SAME_APP[appName.lowercase()]?.firstNotNullOfOrNull { apps.find(it) }
         if (app == null) {
             // Like a person: open the app drawer, search for the name, tap the result.
             drawerLaunch(appName)?.let { return it }
@@ -1271,6 +1276,14 @@ class VajraService : AccessibilityService() {
         apps.launch(app)
         return "opened ${app.label}"
     }
+
+    private val SAME_APP = mapOf(
+        "my files" to listOf("Files", "Files by Google"), "files" to listOf("Files", "My Files", "Files by Google"),
+        "gallery" to listOf("Photos", "Google Photos"), "samsung notes" to listOf("Keep Notes", "Google Keep", "Notes"),
+        "clock" to listOf("Clock", "Alarm"), "calendar" to listOf("Calendar", "Google Calendar", "Samsung Calendar"),
+        "contacts" to listOf("Contacts", "Phone"), "messages" to listOf("Messages", "Google Messages", "Samsung Messages"),
+        "internet" to listOf("Chrome", "Samsung Internet"), "galaxy store" to listOf("Play Store"),
+    )
 
     /** Home -> swipe up to all apps -> type the name in its search box -> tap the matching app. */
     fun drawerLaunch(name: String): String? {
@@ -1288,9 +1301,10 @@ class VajraService : AccessibilityService() {
         typeInto(box, name, enter = false)
         waitForSettle(1500, 250)
         val want = name.lowercase()
+        // Only an app with that name (not "Search the web for ...", not a shortcut or file that mentions it).
         val hit = visibleNodes().filter { n ->
-            !n.isEditable && listOfNotNull(n.text, n.contentDescription).any {
-                val l = it.toString().trim().lowercase(); l == want || l.startsWith(want) || l.contains(want)
+            !n.isEditable && n.isVisibleToUser && listOfNotNull(n.text, n.contentDescription).any {
+                val l = it.toString().trim().lowercase(); l == want || (l.startsWith("$want ") && l.split(" ").size <= want.split(" ").size + 2 && !Regex("\\d$").containsMatchIn(l))
             }
         }.minByOrNull { n ->
             val l = (n.text ?: n.contentDescription ?: "").toString().trim().lowercase()
@@ -1428,6 +1442,7 @@ class VajraService : AccessibilityService() {
 
     /** Blocks the calling (background) thread until the user taps Allow or Deny. */
     fun askConfirm(question: String, money: Boolean = false): Boolean {
+        LogBus.log("Asked: $question")
         var result = false
         val latch = CountDownLatch(1)
         main.post {

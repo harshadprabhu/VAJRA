@@ -650,12 +650,13 @@ object Rules {
 
     private fun readScreen(c: String): Cmd? {
         // Vajra's own settings by voice (hands-free: no need to touch the settings screen).
-        val setting = "(vajra live|live mode|live|hands[- ]?free(?: mode)?|wake ?word|read(?:ing)? answers(?: out loud| aloud)?|speaking answers|" +
+        val setting = "(vajra live|live mode|live|act(?:ing)? while (?:i|you) (?:talk|speak)|hands[- ]?free(?: mode)?|wake ?word|read(?:ing)? answers(?: out loud| aloud)?|speaking answers|" +
             "ask(?:ing)? before sending(?: messages?)?|confirm(?:ing)? messages|ai (?:hearing|ears)|hear me with ai|" +
             "(?:let (?:the |my )?ai see|ai seeing) (?:the )?screen|screenshots?|team mode)"
         (re("^(?:(?:turn|switch|put) )?(on|off|enable|disable|start|stop) (?:the )?$setting$").matchEntire(c)?.let { it.groupValues[1] to it.groupValues[2] }
             ?: re("^(?:turn |switch |put )?(?:the )?$setting (on|off)$").matchEntire(c)?.let { it.groupValues[2] to it.groupValues[1] })?.let { (w, what) ->
             val name = when {
+                what.contains("while") -> "reactive"
                 what.contains("live") -> "live"
                 what.contains("hands") -> "handsfree"
                 what.contains("wake") -> "wakeword"
@@ -875,7 +876,7 @@ object Router {
         var ctx = start
         var i = 0
         while (i < parts.size) {
-            if (parts.size > 1) {
+            if (parts.size > 1 || !parts[0].equals(full, true)) {
                 val r = Rules.skill(parts[i])?.let { "skill:$it" } ?: Rules.inApp(parts[i], ctx)?.let { "inapp:$it" }
                     ?: Rules.everyday(parts[i], ctx)?.let { "everyday:$it" }
                 if (r != null) { out.add(r); i++; continue }

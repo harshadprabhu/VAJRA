@@ -281,6 +281,24 @@ accessibility), not screenshots or video.
   saving phrasings. e2e/check_rules.py scores all 1,000 offline against scenarios-1000.expect.json in seconds
   (465 -> 1000/1000 understood as intended); run it before spending an emulator run. Only 74 of 1,000 still need the AI.
 
+## One voice, acting while you talk (Dec 19 2026, Harshad: no more emulator tests for now)
+
+- Double approval (Harshad: male voice asked "approve", the bubble showed ✓/✕, then Gemini asked again in its voice):
+  Vajra's Speaker asked, and Gemini Live heard that question (TTS is a different audio stream, not echo-cancelled) or your
+  answer and replied. Now: while a do_task runs, Live's audio is dropped (taskRunning) and the mic isn't streamed to Live
+  while Speaker talks (+300 ms); Heard while Speaker talks is ignored; money confirmations show NO ✓/✕ (voice only) and
+  no longer get "Say yes or no." appended.
+- Acting while you talk (Harshad asked for it back; it was removed Dec 17 for acting on half-heard words): `ReactiveText`
+  (pure, tested [reactive]) + `Reactive`. A part of the sentence runs only once you've moved on to the next part (connector
+  + 2 words), only if its plan is ONE safe instant kind (alarm, timer, setting, brightness, volume, torch, open app/url,
+  searches, route, list, answers), and in order: the first part that must wait (message, call, pay, contact, calendar,
+  anything for the AI) stops it. Live: fed from input transcription; do_task then runs only what's left (Reactive.finish).
+  Phone recogniser: partial results (wake word off). AI ears: not yet (final transcript only). Switch: Prefs.actWhileTalking,
+  by voice "turn off acting while I talk". Race fixes the same day: setSwitch re-reads the switch fresh and waits up to 6 s,
+  then the real state (BluetoothAdapter, UiModeManager, PowerManager, WifiManager) is checked before saying on/off; contact
+  Save and DND "Turn on now" wait for the button (tapWhenReady); calendar questions are answered "yes" by the test
+  (TEST_ANSWER, never "approve").
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

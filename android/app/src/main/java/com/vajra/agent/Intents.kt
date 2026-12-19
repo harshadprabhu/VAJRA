@@ -17,6 +17,13 @@ object Intents {
             .filter { it.isNotEmpty() }
             .flatMap { splitOpenIn(it) }
             .toMutableList()
+        // "open maps and search for Powai" is one Maps search (Maps' own search box isn't needed; the place link opens Maps there).
+        for (i in parts.size - 2 downTo 0) {
+            if (Regex("^(?:open|launch|go to) (?:the )?(?:google )?maps?(?: app)?$", RegexOption.IGNORE_CASE).matches(parts[i]))
+                Regex("^(?:search|look|find)(?: for| up)? (.+)$", RegexOption.IGNORE_CASE).matchEntire(parts[i + 1])?.let {
+                    parts[i] = "find ${it.groupValues[1]} on google maps"; parts.removeAt(i + 1)
+                }
+        }
         // "tap on network and internet", "open terms and conditions": a short tail that isn't a new
         // action belongs to the name before it, not a second command.
         var k = 1
