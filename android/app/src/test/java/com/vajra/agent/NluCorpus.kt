@@ -834,6 +834,32 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             if (ReactiveText.sameSentence("set an alarm for 7 and then", "open youtube and play lofi")) out.add("[reactive] different sentence")
         }
         if (Router.plan("turn off acting while I talk").firstOrNull()?.contains("vajra_setting(name=reactive, on=false)") != true) out.add("[reactive] voice switch: ${Router.plan("turn off acting while I talk")}")
+        // Understand first (Dec 20 2026, Harshad: "open WhatsApp" opens at once; "message this person" must use the chat on
+        // screen; never a random person or random words).
+        run {
+            fun reflex(c: String) = UnderstandText.reflex(Router.plan(c), Intents.clauses(Lang.normalise(c)).size)
+            for (c in listOf("open whatsapp", "whatsapp kholo", "volume up", "turn on the torch", "go back", "set an alarm for 7 am", "set a timer for 5 minutes", "what time is it"))
+                if (!reflex(Lang.normalise(c))) out.add("[understand] reflex: $c -> ${Router.plan(Lang.normalise(c))}")
+            for (c in listOf("message this person saying I'm on my way", "send him the best route", "tell Prajwal I'll be late", "reply ok",
+                    "open whatsapp and message Riya saying hi", "send the best route from Dapoli to Pune to Madhura", "message Rajwal"))
+                if (reflex(Lang.normalise(c))) out.add("[understand] must be understood, not a reflex: $c")
+            val p = UnderstandText.parse("""Sure: {"for_vajra":true,"question":"","steps":[{"do":"open","app":"WhatsApp"},{"do":"message","person":"this person","app":"whatsapp","text":"I'm on my way","compose":false}]}""")
+            if (p == null || p.steps.size != 2 || p.steps[1].person != "this person" || p.steps[1].text != "I'm on my way") out.add("[understand] parse: $p")
+            if (p != null && !UnderstandText.isPronoun(p.steps[1].person)) out.add("[understand] 'this person' is the chat on screen")
+            val said = "okay message this person saying I'm on my way"
+            if (p != null && UnderstandText.messageProblem(p.steps[1], said) != null) out.add("[understand] own words pass")
+            // Words the user never said are refused in code even if the AI wrote them.
+            val bad = UnderstandText.Step("message", person = "Prajwal", text = "Hey Prajwal! Hope you're doing well, let's catch up soon")
+            if (UnderstandText.messageProblem(bad, "tell Prajwal I'll be late") == null) out.add("[understand] invented words must be refused")
+            if (UnderstandText.messageProblem(UnderstandText.Step("message", person = "Prajwal", text = ""), "message Prajwal") == null) out.add("[understand] no words -> ask")
+            if (UnderstandText.messageProblem(UnderstandText.Step("message", person = "", text = "hi"), "send hi") == null) out.add("[understand] no person -> ask")
+            if (UnderstandText.messageProblem(UnderstandText.Step("message", person = "Riya", text = "ask if she is free tomorrow", compose = true), "ask Riya if she is free tomorrow") != null) out.add("[understand] described message is written")
+            val n = UnderstandText.parse("""{"for_vajra":false,"steps":[]}""")
+            if (n == null || n.forVajra) out.add("[understand] not for Vajra")
+            val q = UnderstandText.parse("""{"for_vajra":true,"question":"What should I send to Prajwal?","steps":[{"do":"teleport"}]}""")
+            if (q == null || q.steps.isNotEmpty() || q.question.isBlank()) out.add("[understand] unknown steps dropped, question kept: $q")
+            if (!UnderstandText.context("WhatsApp", "Prajwal", listOf("You said: \"open whatsapp\"")).contains("Screen title (the open chat or page): Prajwal")) out.add("[understand] context")
+        }
         // Phrasings found by the 1,000-scenario run.
         for ((c, want) in listOf(
             "show Dadar on the map" to "site_search(site=maps, q=Dadar)",

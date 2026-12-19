@@ -114,6 +114,7 @@ class Agent private constructor(private val context: Context) {
             // Already wrapped up by Stop's watchdog, or a newer command has started: stay quiet.
             if (done.getAndSet(true) || myRun != runId) return@Thread
             log("Result: $result  (${System.currentTimeMillis() - t0} ms)")
+            if (!sensitive) remember("Vajra: ${result.take(160)}")
             running = false
             service.finish(result)
             onDone?.let { cb -> onDone = null; cb(result); return@Thread } // Vajra Live says the result itself
@@ -164,6 +165,17 @@ class Agent private constructor(private val context: Context) {
 
         val history = ArrayList<String>()
         val doneSteps = ArrayList<String>()
+        if (!sensitive) remember("You said: \"${(yours.ifBlank { taskPart }).take(160)}\"")
+
+        // UNDERSTAND FIRST (Dec 20 2026, Harshad: "it should see what is happening on the screen and not randomly do
+        // anything"): unless it's a short reflex with one meaning ("open WhatsApp", "volume up"), your AI reads the whole
+        // request once, with the screen and the recent conversation, and plans steps that keep commands and the words to
+        // send apart. The rules below are the fallback when no AI is reachable.
+        if (prefs.understandFirst && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY && Sessions.active == null) {
+            val ctx0 = Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())
+            val reflex = UnderstandText.reflex(Router.plan(fullCommand, ctx0), Intents.clauses(fullCommand).size)
+            if (!reflex) timed("understanding") { understandAndRun(service, yours.ifBlank { taskPart }, taskPart) }?.let { return it }
+        }
 
         // 0) Built-in skills on the whole command (messages and lists may contain "and").
         // ...unless it's clearly several commands that are each understood ("set an alarm for 7 and turn on silent mode").
@@ -469,6 +481,95 @@ class Agent private constructor(private val context: Context) {
         }
         log("Plan finished in ${System.currentTimeMillis() - t0} ms")
         return MultiText.summary(results)
+    }
+
+    // ---------------- understand first ----------------
+
+    /** The recent conversation (what you said, what Vajra did), for follow-ups like "message this person". 10 min. */
+    private val dialogue = ArrayDeque<Pair<Long, String>>()
+    @Synchronized private fun remember(line: String) {
+        dialogue.addLast(System.currentTimeMillis() to line)
+        while (dialogue.size > 10) dialogue.removeFirst()
+    }
+    @Synchronized private fun recent(): List<String> =
+        dialogue.filter { System.currentTimeMillis() - it.first < 10 * 60_000L }.map { it.second }.dropLast(1) // not this request itself
+
+    /**
+     * One call to your AI with your exact words, the screen and the recent conversation; then each planned step is done
+     * by Vajra's hands. Null = no AI answered (the rules take over as before).
+     */
+    private fun understandAndRun(service: VajraService, said: String, task: String): String? {
+        val conductor = Conductor(context, prefs)
+        val who = conductor.order(ConductorText.Job.ACT, service.currentPackage()).firstOrNull() ?: return null
+        val title = service.topTexts().filter { it.length in 2..40 && !Regex("^(?:back|navigate up|more options|search|online|typing…|last seen.*|\\d.*)$", RegexOption.IGNORE_CASE).matches(it) }.take(2).joinToString(" / ")
+        val screen = service.snapshot().lines().take(45).joinToString("\n").take(1800)
+        val user = buildString {
+            append("User said: \"").append(said).append("\"\n")
+            if (task.isNotBlank() && !task.equals(said, true)) append("(The voice model's retelling: \"").append(task).append("\")\n")
+            append(UnderstandText.context(service.currentAppLabel(), title, recent()))
+            append("Screen now (control list):\n").append(screen)
+        }
+        val t0 = System.currentTimeMillis()
+        val reply = try { LlmClient(prefs).chat(UnderstandText.PROMPT, user, provider = who, maxTokens = 600, fast = true) }
+            catch (e: Exception) { log("Understanding: ${e.message?.take(100)}"); return null }
+        val plan = UnderstandText.parse(reply) ?: return null.also { log("Understanding: no plan in the reply") }
+        log("Understood (${System.currentTimeMillis() - t0} ms, ${Providers.info(who).name}): ${UnderstandText.describe(plan)}")
+        if (!plan.forVajra) return "I didn't take that as a request for me."
+        if (plan.steps.isEmpty()) return if (plan.question.isNotBlank()) "Question: ${plan.question}" else "I didn't catch what to do."
+
+        val outs = HashMap<String, String>()
+        val results = ArrayList<String>()
+        val history = ArrayList<String>()
+        for ((i, st0) in plan.steps.withIndex()) {
+            if (stopped.get()) return "Stopped by you."
+            val st = st0.copy(text = MultiText.fill(st0.text, outs))
+            service.setStatus("${i + 1}/${plan.steps.size}: ${st.kind} ${listOf(st.app, st.person).filter { it.isNotBlank() }.joinToString(" ")}")
+            val ts = System.currentTimeMillis()
+            val r: String = when (st.kind) {
+                "open" -> runInstant(service, "open ${st.app}") ?: "failed: couldn't open ${st.app}"
+                "message" -> {
+                    // Checked in code, not left to the AI: a person, and words you actually said (unless you described them).
+                    UnderstandText.messageProblem(st, said)?.let { return (if (results.isNotEmpty()) "Done: ${results.joinToString("; ")}. " else "") + "Question: I didn't send anything yet. Tell me $it." }
+                    val chatOpen = title.isNotBlank() && Regex("whatsapp|messag|mms|telegram|signal", RegexOption.IGNORE_CASE).containsMatchIn(service.currentPackage())
+                    val onScreen = UnderstandText.isPronoun(st.person) || (chatOpen && title.substringBefore(" / ").equals(st.person, true))
+                    if (onScreen && !chatOpen) return "Question: Who should I send it to? I don't see a chat open."
+                    if (onScreen && !st.compose) {
+                        // "message this person" / "reply ...": the chat on screen IS the person (groups too); its title is logged.
+                        log("Sending in the open chat: ${title.substringBefore(" / ")}")
+                        InApp.sendHere(service, st.text).let { if (it.startsWith("Sent")) "Sent to ${title.substringBefore(" / ")}: \"${st.text}\"" else it }
+                    } else {
+                        val person = if (UnderstandText.isPronoun(st.person)) title.substringBefore(" / ") else st.person
+                        val channel = if (st.app.contains("sms", true) || st.app.contains("text", true)) "sms" else "whatsapp"
+                        skills.sendMessage(service, person, channel, st.text, literal = !st.compose)
+                    }
+                }
+                "call" -> runInstant(service, "call ${st.person}") ?: "failed: couldn't call ${st.person}"
+                "command" -> (try { runInstant(service, st.text) } catch (e: Exception) { "failed: ${e.message}" })?.takeIf { !MultiText.failed(it) }
+                    ?: AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, st.text, history) ?: "failed: no AI could do this step"
+                "screen" -> {
+                    val goal = if (st.app.isNotBlank() && !st.text.contains(st.app, true)) "In ${st.app}: ${st.text}" else st.text
+                    AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, goal, history) ?: "failed: no AI could do this step"
+                }
+                "read" -> readScreen(service, st.text).let { a -> if (a.trim().trimEnd('.').equals("not shown", true)) "I couldn't find that on the screen (${st.text})." else a }
+                "answer" -> st.text
+                "pay" -> {
+                    val what = "pay ${st.person} ${st.amount} rupees on ${st.app.ifBlank { "GPay" }}"
+                    if (!service.askConfirm("Should I $what? Say approve to send, or cancel.", money = true)) "Cancelled: you didn't approve the payment."
+                    else AgentLoop(context, prefs, { stopped.get() }, ::log).also { it.preApproved = true }.run(service, what, history) ?: "failed: no AI could do this step"
+                }
+                else -> "failed: unknown step"
+            }
+            log("Step ${i + 1} [${st.kind}, ${System.currentTimeMillis() - ts} ms] -> ${r.take(140)}")
+            history.add("${i + 1}. ${st.kind} ${st.text.take(60)} -> ${r.take(100)}")
+            if (st.out.isNotBlank()) outs[st.out] = r.removePrefix("Done: ").take(160)
+            if (r.startsWith("failed") || MultiText.failed(r) || r.startsWith("Cancelled") || r.startsWith("Not sent") || r.startsWith("Question:")) {
+                return (if (results.isNotEmpty()) "Done: ${results.joinToString("; ")}. Then: " else "") + r
+            }
+            results.add(r.trim().trimEnd('.'))
+            if (i < plan.steps.size - 1) service.waitForSettle(900)
+        }
+        val summary = if (results.size == 1) results[0] else "Done: " + results.joinToString("; ") + "."
+        return if (plan.question.isNotBlank()) "$summary Question: ${plan.question}" else summary
     }
 
     /** A "read" step: one fact from the screen (after it settles), by the quickest AI; "not shown" if it isn't there. */

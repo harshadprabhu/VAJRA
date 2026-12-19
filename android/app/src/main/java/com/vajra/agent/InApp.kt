@@ -10,6 +10,14 @@ object InApp {
 
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
+    /** Types [text] into the message box of the chat that is open and presses Send (the chat on screen is the person). */
+    fun sendHere(service: VajraService, text: String): String {
+        val box = service.findOrOpenField() ?: return "I don't see a message box here."
+        val t = if (Prefs(service).confirmSend) service.askConfirmText("Send in this chat:", text) ?: return "Okay, not sent." else text
+        service.typeInto(box, t, enter = false)
+        return if (service.pressSend()) "Sent: $t" else "Typed it, but I couldn't press Send."
+    }
+
     fun tryRun(service: VajraService, c: String): String? {
         val app = service.currentAppLabel()
         val cmd = Rules.inApp(c, Ctx(onHome = service.isOnHome(), app = if (service.onChooser()) "Open with" else app)) ?: return null
@@ -39,13 +47,7 @@ object InApp {
             "play_first" -> service.tapFirstMedia()?.let { "Playing: $it" } ?: "I don't see a video to play here."
             "play_nth" -> service.tapMedia(cmd["n"].toInt())?.let { "Opened: $it" }
             "shutter" -> if (service.pressShutter(cmd["video"] == "true")) "Done." else null
-            "type_send" -> {
-                val box = service.findOrOpenField() ?: return "I don't see a message box here."
-                val text = if (Prefs(service).confirmSend) service.askConfirmText("Send in this chat:", cmd["text"]) ?: return "Okay, not sent."
-                    else cmd["text"]
-                service.typeInto(box, text, enter = false)
-                if (service.pressSend()) "Sent: $text" else "Typed it, but I couldn't press Send."
-            }
+            "type_send" -> sendHere(service, cmd["text"])
             "play_search" -> {
                 if (!service.inAppSearch(cmd["q"])) return null
                 service.waitForSettle(1500)

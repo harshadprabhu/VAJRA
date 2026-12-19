@@ -156,6 +156,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voice_pin", true)
         set(v) = sp.edit().putBoolean("voice_pin", v).apply()
 
+    /** Understand first: your AI reads every request (except short reflexes) with the screen before anything is done. */
+    var understandFirst: Boolean
+        get() = sp.getBoolean("understand_first", true)
+        set(v) = sp.edit().putBoolean("understand_first", v).apply()
+
     /** Acting while you talk: each finished, safe part of a long request runs before you finish the sentence. */
     var actWhileTalking: Boolean
         get() = sp.getBoolean("act_while_talking", true)

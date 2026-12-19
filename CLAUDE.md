@@ -485,3 +485,19 @@ accessibility), not screenshots or video.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).
 - Never add consumer-subscription logins for Claude or Gemini (their terms forbid third-party apps); API keys only.
+
+## Understand first (Dec 20 2026, Harshad: "the reasoning and planning should be done perfectly"; "it should see what is happening on the screen and not randomly do anything")
+
+- Agent.run: after sessions, unless the request is a REFLEX (UnderstandText.reflex: one clause whose Router.plan is open app,
+  back/home, volume, media key, torch, a settings switch, brightness, alarm, timer, time/date/battery, maths), ONE call to the
+  ACT AI (fast model) = Agent.understandAndRun: UnderstandText.PROMPT + your exact words (Live's "Your exact words" note) +
+  the app, the screen title (open chat), the last 10 min of conversation (Agent.dialogue: "You said"/"Vajra:" lines) + the
+  screen's control list. It returns JSON steps (open, message{person, text, compose}, call, command, screen, read, answer,
+  pay) or a question, or for_vajra=false (chatter / half sentences: nothing is done).
+- Code checks the AI: a message needs a person and words; the words must be the user's own (80% of words heard;
+  UnderstandText.messageProblem), unless compose=true (the user described the message); otherwise Vajra asks. "this person/
+  him/her/reply" or the open chat's own name = send in the chat on screen (InApp.sendHere, groups too); any other person
+  goes through Skills.sendMessage (strict contact match, said back if unsure, chat title checked before Send), with the AI's
+  exact text (no regex re-reading of the sentence). Payments still need a spoken "approve".
+- No AI reachable / no plan in the reply -> the rules path below runs as before. Switch: Prefs.understandFirst (default on).
+- Tests: NluCorpus [understand].

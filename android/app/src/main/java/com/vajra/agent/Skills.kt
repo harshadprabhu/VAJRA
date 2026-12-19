@@ -94,7 +94,11 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     // ---------------- Messages (WhatsApp / SMS) ----------------
 
-    private fun message(service: VajraService, name: String, channel: String, what: String, alts: List<String> = emptyList()): String {
+    /** Sends [text] to [person] (all the safety checks of a message: the person said back if not sure, chat title checked). */
+    fun sendMessage(service: VajraService, person: String, channel: String, text: String, literal: Boolean): String =
+        message(service, person, channel, text, forceLiteral = literal)
+
+    private fun message(service: VajraService, name: String, channel: String, what: String, alts: List<String> = emptyList(), forceLiteral: Boolean? = null): String {
         log("Skill: message \"$name\" on $channel about: $what")
 
         // A number said as the recipient ("send sms to 98765 43210") needs no contact.
@@ -117,7 +121,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
         }
         // Words you said are sent as you said them; only instructions ("ask if he's free",
         // "about the meeting", "say hi") are written into a message.
-        val literal = !Regex("^(?:if|whether|about|regarding|re|asking|to ask|ask|tell|say|saying|that (?:he|she|they|we)|to (?:say|tell|ask|bring|come|call|check|send|get|buy|meet))\\b",
+        val literal = forceLiteral ?: !Regex("^(?:if|whether|about|regarding|re|asking|to ask|ask|tell|say|saying|that (?:he|she|they|we)|to (?:say|tell|ask|bring|come|call|check|send|get|buy|meet))\\b",
             RegexOption.IGNORE_CASE).containsMatchIn(what.trim())
         val greetName = greetingName(contact.first, name)
         val drafted = if (literal) what.trim().replaceFirstChar { it.uppercase() } else {
