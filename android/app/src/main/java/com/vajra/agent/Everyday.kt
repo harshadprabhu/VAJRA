@@ -207,6 +207,7 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
                 "confirmsend" to "Asking before sending", "aiears" to "AI hearing", "screen" to "Letting your AI see the screen", "team" to "Team mode")[cmd["name"]]
             "$label ${if (on) "on" else "off"}." + if (cmd["name"] in setOf("live", "aiears")) " It switches the next time listening starts." else ""
         }
+        "log_send" -> try { LogUpload.upload(context) } catch (e: Exception) { "The log upload failed: ${e.message?.take(60)}" }
         "swarm" -> {
             val prefs = Prefs(context)
             prefs.swarm = cmd["on"] == "true"

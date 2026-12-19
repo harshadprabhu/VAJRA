@@ -463,6 +463,8 @@ home | how to go to bandra | navigate(place=bandra)
 home | nearest petrol pump | nearby(what=petrol pump)
 home | how's the weather | everyday:weather
 home | check the weather | weather(
+home | send my log | log_send
+home | upload the logs now | log_send
 home | tell me the weather today | weather(
 home | opened youtube | intent:open(explicit_app=true, name=youtube)
 home | opening whatsapp | intent:open(explicit_app=true, name=WhatsApp)
@@ -1005,6 +1007,19 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val noisy = List(80) { 900.0 }
         if (run(noisy + List(30) { 1500.0 }).isNotEmpty()) out.add("[ears] noise just above the room shouldn't start")
         if (run(noisy + List(30) { 6000.0 }).firstOrNull()?.second != EarsText.Event.START) out.add("[ears] speech over noise should start")
+        // Private log upload: what may leave the phone.
+        fun lg(line: String, bad: String) { val c = LogText.clean(line); if (c != null && c.contains(bad, true)) out.add("[log] \"$line\" -> $c") }
+        lg("Skill: message \"Rahul\" on whatsapp about: I'll be late", "late")
+        lg("Sent to Rahul: running 10 minutes late", "running")
+        lg("Agent: type #4 \"my secret note\" -> typed", "secret note")
+        lg("skill:message(name=mom, channel=whatsapp, what=reached home)", "reached")
+        lg("send sms to 9876543210 saying hi", "9876543210")
+        lg("email harshad.p@example.com", "example.com")
+        lg("pay rahul@okaxis 500", "okaxis")
+        lg("key AIzaSyA1234567890abcdefghijklmnopqrstuv", "AIza")
+        if (LogText.clean("PinVoice: heard the pin 4 digits") != null) out.add("[log] a line about a PIN must stay on the phone")
+        if (LogText.clean("Agent: tap #3 -> tapped \"Open\"") != "Agent: tap #3 -> tapped \"Open\"") out.add("[log] ordinary lines stay")
+        if (LogText.repo("https://github.com/harshad/vajra-logs") != "harshad/vajra-logs" || LogText.repo("not a repo") != null) out.add("[log] repo")
         val picked = EarsText.pickNames(List(100) { "Friend $it" }, List(100) { "App $it" }, 60)
         if (picked.size != 60 || picked.count { it.startsWith("Friend") } != 30 || picked[0] != "Friend 0") out.add("[ears] hint names: contacts and apps take turns: ${picked.take(4)}")
         if (EarsText.pickNames(emptyList(), listOf("WhatsApp", "WhatsApp", "x"), 60) != listOf("WhatsApp")) out.add("[ears] hint names: no repeats or one-letter names")

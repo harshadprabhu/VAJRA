@@ -29,6 +29,10 @@ object LogBus {
     @Synchronized
     fun all(): List<String> = lines.toList()
 
+    /** Lines logged after [since] (ms), each with its time (for the private log upload). */
+    @Synchronized
+    fun timedSince(since: Long): List<String> = lines.zip(times).filter { it.second > since }.map { (l, t) -> fmt.format(java.util.Date(t)) + "  " + l }
+
     @Synchronized
     fun clear() { lines.clear(); times.clear() }
 

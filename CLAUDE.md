@@ -325,6 +325,15 @@ accessibility), not screenshots or video.
 - Harshad (Dec 19 2026): "just do everything on production, it's a test": push Vajra work straight to main (each push
   builds and replaces the `latest` APK). Run NluCorpus/check_rules locally first.
 
+## Private log upload (Dec 19 2026, Harshad asked for it)
+
+- Off by default (Prefs.logUpload, settings "Send my log privately" in Help us improve; voice "send my log" = Rules log_send).
+  LogUpload: every 10 min (thread started in VajraService.onServiceConnected) the new LogBus lines (timedSince) are cleaned by
+  LogText.clean (pure, tested [log]: drops any line mentioning PIN/password/OTP/CVV; message words -> "[N chars]"; keys,
+  emails, UPI ids, 5+ digit numbers masked) and PUT as logs/<date>/<time>-<model>.txt in the user's OWN repo (Prefs.logRepo,
+  Prefs.logToken: a fine-grained token with Contents write on that one repo). Refuses unless the repo is private (GET
+  /repos says private) and never harshadprabhu/vajra. Heard commands stay in the log (that's what we debug).
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

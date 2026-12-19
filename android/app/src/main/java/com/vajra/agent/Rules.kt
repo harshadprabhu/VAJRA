@@ -683,6 +683,8 @@ object Rules {
             }
             return cmd("vajra_setting", "name" to name, "on" to (w.lowercase() in setOf("on", "enable", "start")).toString())
         }
+        // "send my log": the private log upload, now (LogUpload).
+        if (re("^(?:send|upload|share|push) (?:my |the |vajra's )?(?:debug )?logs?(?: now| to my repo(?:sitory)?)?$").matches(c)) return cmd("log_send")
         // Swarm mode on/off (several AIs at once).
         re("^(?:(?:turn|switch) )?(on|off|start|stop|enable|disable) (?:the )?swarm(?: mode)?$|^(?:turn |switch )?(?:the )?swarm(?: mode)? (on|off)$|^(use|start) (?:the )?swarm(?: mode)?$").matchEntire(c)?.let { m ->
             val w = m.groupValues.drop(1).first { it.isNotEmpty() }.lowercase()

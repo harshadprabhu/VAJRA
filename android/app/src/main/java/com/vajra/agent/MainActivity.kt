@@ -424,6 +424,22 @@ class MainActivity : Activity() {
         ))
         logBox.addView(ui.space(10))
         debug.addView(logBox)
+        // Private log upload (off by default): the cleaned log goes to YOUR private GitHub repository every 10 minutes.
+        debug.addView(ui.divider())
+        debug.addView(ui.toggleRow("Send my log privately",
+            "Every 10 minutes the log goes to your own private GitHub repository. PINs, passwords, codes, numbers, emails and message words are removed first.",
+            prefs.logUpload) { prefs.logUpload = it })
+        val logRepo = ui.field("Your private repository, e.g. yourname/vajra-logs", prefs.logRepo)
+        val logToken = ui.field("Token that can write to it", prefs.logToken, secret = true)
+        debug.addView(logRepo); debug.addView(ui.space(6)); debug.addView(logToken); debug.addView(ui.space(8))
+        debug.addView(ui.row(
+            ui.glassButton("Save") { prefs.logRepo = logRepo.text.toString(); prefs.logToken = logToken.text.toString(); toast("Saved") },
+            ui.glassButton("Send now") {
+                prefs.logRepo = logRepo.text.toString(); prefs.logToken = logToken.text.toString()
+                Thread { val r = try { LogUpload.upload(this) } catch (e: Exception) { "Failed: ${e.message?.take(60)}" }; runOnUiThread { toast(r) } }.start()
+            },
+        ))
+        debug.addView(ui.space(10))
         col.addView(debug)
 
         col.addView(ui.text("Open source · your keys stay on this phone", 12f, Ui.FAINT).apply {

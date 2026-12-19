@@ -50,6 +50,17 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("cloud_screenshots_v2", v).apply()
 
     /** Ask before sending a message. Off: "send hi" / "message andy ..." just sends. */
+    /** Private log upload to the user's own GitHub repository (off by default). */
+    var logUpload: Boolean
+        get() = sp.getBoolean("log_upload", false)
+        set(v) = sp.edit().putBoolean("log_upload", v).apply()
+    var logRepo: String
+        get() = sp.getString("log_repo", "") ?: ""
+        set(v) = sp.edit().putString("log_repo", v.trim()).apply()
+    var logToken: String
+        get() = sp.getString("log_token", "") ?: ""
+        set(v) = sp.edit().putString("log_token", v.trim()).apply()
+
     var confirmSend: Boolean
         get() = sp.getBoolean("confirm_send", false)
         set(v) = sp.edit().putBoolean("confirm_send", v).apply()

@@ -44,6 +44,7 @@ class VajraService : AccessibilityService() {
         if (Prefs(this).handsFree && Prefs(this).bubble && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             main.postDelayed({ (overlay ?: Overlay(this).also { overlay = it }).let { if (!it.listening) it.setListening(true) } }, 1500)
         Agent.get(this).preload()
+        LogUpload.start(this)
         Thread { apps.all() }.start() // read app names now, not during your first command
     }
 
