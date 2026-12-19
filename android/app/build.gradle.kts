@@ -46,7 +46,9 @@ android {
             if (keyPassword != null) signingConfig = signingConfigs.getByName("vajra")
             // Code shrinking (R8): drops library code Vajra never calls. Rules keep the on-phone AI (LiteRT-LM), text
             // recognition (ML Kit) and all of Vajra's own classes; names aren't obfuscated, so logs stay readable.
-            isMinifyEnabled = true
+            // OFF again (Dec 19 2026): the first shrunk build lost screen access on Harshad's phone. Keep rules in
+            // proguard-rules.pro stay for a later, tested try; switch on only with a device check.
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

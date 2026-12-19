@@ -25,7 +25,7 @@ about 11 MB on arm64).
 1. **ARM-only phone app** (`ndk.abiFilters` arm64-v8a + armeabi-v7a): -52.7 MB. Nothing changes on any phone. The emulator
    tests get their own x86_64 build (`-Pvajra.abis=x86_64`), published by android.yml to the `latest-emulator` release.
 2. **Unused font** `rajdhani_semibold.ttf` removed (only Bold is used, for the wordmark): -0.4 MB. It stays in git history.
-3. **Code shrinking (R8)** on, with keep rules for Vajra's own classes, LiteRT-LM and ML Kit (`proguard-rules.pro`),
+3. **Code shrinking (R8)**: tried and switched OFF the same day, because that build lost screen access on Harshad's phone. It was on with keep rules for Vajra's own classes, LiteRT-LM and ML Kit (`proguard-rules.pro`),
    no obfuscation: a few MB. Watch on the phone: text recognition (tap by text seen on screen, "read the screen" on an
    image) and the on-phone model (offline mode). If either breaks, widen the keep rules or set `isMinifyEnabled = false`.
 
