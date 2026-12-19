@@ -39,10 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Get the newest APK
+      - name: Get the newest emulator APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release download latest --pattern "*.apk" --output vajra.apk
+        run: gh release download latest-emulator --pattern "*.apk" --output vajra.apk   # x86_64 build (the phone app is ARM-only)
 
       - name: Free disk space (the emulator died when the machine ran out, Dec 19 2026)
         run: |

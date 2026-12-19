@@ -18,6 +18,9 @@ android {
         versionName = "0.1.$buildNumber"
         // Address of the Vajra Free proxy (server/free-proxy), from the repo variable VAJRA_FREE_URL.
         buildConfigField("String", "FREE_URL", "\"${System.getenv("VAJRA_FREE_URL") ?: ""}\"")
+        // Phones are ARM: the phone app carries only ARM libraries (it was 115 MB with the emulator's x86 ones, Dec 19 2026).
+        // Emulator test builds pass -Pvajra.abis=x86_64 (android.yml publishes that APK to the "latest-emulator" release).
+        ndk { abiFilters += ((project.findProperty("vajra.abis") as String?) ?: "arm64-v8a,armeabi-v7a").split(",").map { it.trim() } }
     }
 
     buildFeatures {
@@ -41,6 +44,10 @@ android {
     buildTypes {
         getByName("debug") {
             if (keyPassword != null) signingConfig = signingConfigs.getByName("vajra")
+            // Code shrinking (R8): drops library code Vajra never calls. Rules keep the on-phone AI (LiteRT-LM), text
+            // recognition (ML Kit) and all of Vajra's own classes; names aren't obfuscated, so logs stay readable.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 

@@ -317,6 +317,14 @@ accessibility), not screenshots or video.
 - Local checks: kotlinc 2.3.0 + the real org.json jar on the pure files (no Android imports) runs NluCorpus and
   e2e/check_rules.py (needs a tiny `ExploreKt` main printing "cmd -> Router.plan") in seconds; stub BuildConfig/Prefs.
 
+## App size (Dec 19 2026, Harshad: "make the app lighter")
+
+- docs/size-report.md: what's inside the APK and what could go. Done: phone APK ARM-only (abiFilters arm64-v8a,armeabi-v7a;
+  -Pvajra.abis=x86_64 for emulator builds, published to the `latest-emulator` release that e2e.yml downloads), unused
+  Rajdhani SemiBold removed, R8 shrinking on (proguard-rules.pro keeps com.vajra.agent, LiteRT-LM, ML Kit; no obfuscation).
+- Harshad (Dec 19 2026): "just do everything on production, it's a test": push Vajra work straight to main (each push
+  builds and replaces the `latest` APK). Run NluCorpus/check_rules locally first.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

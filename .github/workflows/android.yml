@@ -51,6 +51,19 @@ jobs:
           VAJRA_KEY_PASSWORD: ${{ secrets.VAJRA_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
+      # The emulator (PC, x86_64) can't use the phone app's ARM-only libraries: a second APK for emulator tests only.
+      - name: Build the emulator test APK
+        if: github.event_name != 'pull_request'
+        working-directory: android
+        env:
+          VAJRA_FREE_URL: ${{ vars.VAJRA_FREE_URL }}
+          VAJRA_KEY_PASSWORD: ${{ secrets.VAJRA_KEY_PASSWORD }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/phone.apk
+          gradle :app:assembleDebug -Pvajra.abis=x86_64 --no-daemon --stacktrace
+          mkdir -p ../out-emulator && cp app/build/outputs/apk/debug/app-debug.apk "../out-emulator/vajra-emulator-${{ github.run_number }}.apk"
+          cp /tmp/phone.apk app/build/outputs/apk/debug/app-debug.apk
+
       - name: Confirm the APK carries the Vajra key
         run: |
           apksigner=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
@@ -79,4 +92,9 @@ jobs:
           gh release create latest out/*.apk \
             --title "Vajra Android build ${{ github.run_number }}" \
             --notes "Built from ${{ github.sha }}. Install on your phone; it updates the previous version." \
+            --prerelease
+          gh release delete latest-emulator --yes --cleanup-tag || true
+          gh release create latest-emulator out-emulator/*.apk \
+            --title "Vajra emulator test build ${{ github.run_number }}" \
+            --notes "For the emulator tests only (x86_64). Phones install from the latest release." \
             --prerelease
