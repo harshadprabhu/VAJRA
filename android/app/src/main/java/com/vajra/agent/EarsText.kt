@@ -100,6 +100,18 @@ object EarsText {
         return if (snrDb >= 18) Verdict.ACCEPT else Verdict.IGNORE
     }
 
+    /** Contacts and app names taking turns (contact first), without repeats, so a short hint holds some of each. */
+    fun pickNames(contacts: List<String>, apps: List<String>, max: Int): List<String> {
+        fun ok(s: String) = s.trim().length in 2..30
+        val c = contacts.map { it.trim() }.filter(::ok).distinct(); val a = apps.map { it.trim() }.filter(::ok).distinct()
+        val out = LinkedHashSet<String>()
+        var i = 0
+        while (out.size < max && (i < c.size || i < a.size)) {
+            c.getOrNull(i)?.let { out.add(it) }; if (out.size < max) a.getOrNull(i)?.let { out.add(it) }; i++
+        }
+        return out.toList()
+    }
+
     /** What the transcriber gets as a hint: the kind of speech, plus names it should spell exactly. */
     fun hint(names: List<String>): String {
         val list = names.map { it.trim() }.filter { it.length in 2..30 }.distinct().take(60)

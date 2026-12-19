@@ -32,14 +32,17 @@ object VoiceIn {
     @Volatile private var namesAt = 0L
     fun names(ctx: Context, apps: AppFinder): List<String> {
         if (System.currentTimeMillis() - namesAt < 10 * 60_000 && names.isNotEmpty()) return names
-        val list = ArrayList<String>()
-        list += apps.all().map { it.label }.distinct()
+        val contacts = ArrayList<String>()
         try {
+            // Favourites first (Android stopped updating "times contacted" in Android 10, so it can't rank on its own).
             ctx.contentResolver.query(ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
-                null, null, ContactsContract.Contacts.TIMES_CONTACTED + " DESC")?.use { c ->
-                while (c.moveToNext() && list.size < 700) c.getString(0)?.takeIf { it.isNotBlank() }?.let { list.add(it) }
+                null, null, ContactsContract.Contacts.STARRED + " DESC, " + ContactsContract.Contacts.TIMES_CONTACTED + " DESC")?.use { c ->
+                while (c.moveToNext() && contacts.size < 700) c.getString(0)?.takeIf { it.isNotBlank() }?.let { contacts.add(it) }
             }
         } catch (_: Exception) {}
+        // Contacts and apps take turns: the hint keeps only the first names, and with apps first (as before) a phone with
+        // 60+ apps sent no contact names at all, so names were misheard and the transcriber leaned towards app names.
+        val list = EarsText.pickNames(contacts, apps.all().map { it.label }, 700)
         names = list; namesAt = System.currentTimeMillis()
         return list
     }

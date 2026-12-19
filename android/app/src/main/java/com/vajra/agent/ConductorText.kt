@@ -53,6 +53,18 @@ object ConductorText {
         else -> c.priorMs.toDouble()
     }
 
+    /**
+     * With one AI only, when to also ask its lighter model (it was a fixed 6 s). Nothing measured yet: 6 s. If the strong
+     * model usually needs more than 5 s for its first line (Gemini Flash on a free key), the lighter model wins the race
+     * anyway, so it starts after 2.5 s instead of 6. Otherwise at the strong model's usual 90th percentile, 2.5 to 6 s.
+     */
+    fun selfFastDelayMs(c: Candidate): Long {
+        val r = c.record
+        if (r.firstMs <= 0) return 6000
+        if (r.firstMs > 5000) return 2500
+        return (r.firstMs + 1.28 * Math.sqrt(r.firstVar)).toLong().coerceIn(2500, 6000)
+    }
+
     /** The 90th-percentile first-line time: when to stop waiting and ask a second AI too. */
     fun hedgeDelayMs(c: Candidate): Long {
         val p90 = if (c.record.firstMs > 0) c.record.firstMs + 1.28 * Math.sqrt(c.record.firstVar) else c.priorMs * 1.6

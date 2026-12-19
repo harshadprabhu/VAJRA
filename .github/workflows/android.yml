@@ -6,6 +6,11 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
+  # Pull requests are built and tested too, but never published to "latest" (the phone installs from there).
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
@@ -66,6 +71,7 @@ jobs:
       # A release called "latest" always holds the newest APK,
       # so it can be downloaded from the phone in one tap.
       - name: Publish to the "latest" release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

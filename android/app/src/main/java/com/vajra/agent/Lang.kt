@@ -39,6 +39,9 @@ object Lang {
         "\\bblue tooth\\b" to "bluetooth",
         "\\bscreen shot\\b" to "screenshot",
         "^open up\\b" to "open",
+        // Speech-to-text often writes the command in another tense: "opened YouTube", "opening camera" (a short name only:
+        // "opening hours of DMart" is a question).
+        "^(?:opened|opening) (?=\\S+(?: \\S+){0,2}$)(?!.*\\b(?:hours?|times?|balance|ceremony|soon|now)\\b)" to "open ",
         // "Excalidraw" is heard as "excel draw" and friends
         "\\b(?:excel ?draw(?:ing)?|excali ?draw|excalibur draw|excel raw|ex cali draw|escali draw|exca draw|excalidra)\\b" to "excalidraw",
         "^(?:google|search|search for|find) excalidraw$" to "open excalidraw",
@@ -73,7 +76,11 @@ object Lang {
         "(.+?) (?:likho|likh do|type karo|type kar do|type kar)" to "type $1",
         "(.+?) ko call karo" to "call $1",
         "(.+?) ko phone karo" to "call $1",
+        "whatsapp (?:karo|kar do|bhejo) (.+?) ko(?: ki| ke)? (.+)" to "whatsapp $1 $2",
+        "(.+?) ko whatsapp (?:karo|kar do|bhejo)(?: ki| ke)? (.+)" to "whatsapp $1 $2",
+        "message (?:karo|kar do|bhejo) (.+?) ko(?: ki| ke)? (.+)" to "message $1 $2",
         "(.+?) ko message (?:karo|bhejo|kar do)(?: ki)? (.+)" to "message $1 $2",
+        "(.+?) ko (.+?) (?:bhejo|bhej do)" to "send $2 to $1",
         "(.+?) ko (?:message|msg) (?:karo|bhejo|kar do)" to "message $1",
         "(.+?) ko video call karo" to "video call $1",
         "(.+?) ko (?:bolo|batao) ki (.+)" to "tell $1 that $2",

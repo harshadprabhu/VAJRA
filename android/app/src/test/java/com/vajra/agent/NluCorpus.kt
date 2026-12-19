@@ -233,6 +233,20 @@ home | tell riya to call me | message(name=riya
 home | ping andy on whatsapp | message(name=andy
 home | send whatsapp to andy hello | message(name=andy, channel=whatsapp, what=hello
 home | sms mom that i reached | message(name=mom, channel=sms
+# Everyday ways of saying it (Dec 19 2026: "send a whatsapp message to X" picked a contact called "message")
+home | send a whatsapp message to prajwal saying i'll be late | message(name=prajwal, channel=whatsapp, what=i'll be late)
+home | send a text message to mom saying i'm home | message(name=mom, && what=i'm home)
+home | send an sms message to mom saying i reached | message(name=mom, channel=sms, what=i reached)
+home | send a message on whatsapp to mom saying i reached | message(name=mom, channel=whatsapp, what=i reached)
+home | tell prajwal i'll be late on whatsapp | message(name=prajwal, channel=whatsapp, what=i'll be late
+home | send hi to prajwal on whatsapp | message(name=prajwal, channel=whatsapp, what=hi)
+home | message prajwal and tell him i'll be late | message(name=prajwal, channel=whatsapp, what=i'll be late) && !name2
+home | send a message to rahul and tell him the report is ready | message(name=rahul, channel=whatsapp, what=the report is ready)
+home | let mom know i'm on my way | message(name=mom, channel=whatsapp, what=i'm on my way)
+home | let me know the time | !message(
+home | whatsapp karo prajwal ko ki main late hoon | message(name=prajwal, channel=whatsapp, what=main late hoon
+home | prajwal ko whatsapp karo ki main late hoon | message(name=prajwal, channel=whatsapp, what=main late hoon
+home | whatsapp kholo aur prajwal ko hi bhejo | open(explicit_app=true, name=WhatsApp) && message(name=prajwal, channel=whatsapp, what=hi)
 home | message harshad prabhu | message(name=harshad && name2=harshad prabhu
 home | send my last photo to andy | share_photo(who=andy && !skill:message
 home | share my latest screenshot with riya | share_photo(who=riya, screenshot=true)
@@ -448,6 +462,11 @@ home | clear notifications | intent:clear_notifications
 home | how to go to bandra | navigate(place=bandra)
 home | nearest petrol pump | nearby(what=petrol pump)
 home | how's the weather | everyday:weather
+home | check the weather | weather(
+home | tell me the weather today | weather(
+home | opened youtube | intent:open(explicit_app=true, name=youtube)
+home | opening whatsapp | intent:open(explicit_app=true, name=WhatsApp)
+home | opening hours of dmart | !intent:open(
 home | take screenshot and send to andy | intent:screenshot && share_photo(who=andy, screenshot=true)
 home | take a photo and send it to mom | camera(mode=photo) && share_photo(who=mom, screenshot=false)
 home | screenshot | intent:screenshot
@@ -846,6 +865,8 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         if (!MultiText.worth("set an alarm for 6:45 am tomorrow and then set a timer for 10 minutes and also turn on dark mode")) out.add("[plan] alarm+timer+dark mode is a plan")
         if (!MultiText.worth("find the best route between home and work then send it to Prajwal and Hemant on whatsapp and set an alarm")) out.add("[plan] long request is worth planning")
         if (MultiText.worth("open whatsapp")) out.add("[plan] one command isn't")
+        if (MultiText.worth("send a whatsapp message to prajwal saying i'll be late")) out.add("[plan] one message is instant, no planning call")
+        if (!MultiText.worth("send a message to prajwal saying hi then open maps and search for dadar")) out.add("[plan] message + more is still planned")
         // the route shortcut
         val rt = Rules.everyday("directions from home to work", Ctx(onHome = true, app = ""))
         if (rt?.kind != "route" || rt["from"] != "home" || rt["place"] != "work") out.add("[route] directions from home to work -> $rt")
@@ -984,6 +1005,9 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val noisy = List(80) { 900.0 }
         if (run(noisy + List(30) { 1500.0 }).isNotEmpty()) out.add("[ears] noise just above the room shouldn't start")
         if (run(noisy + List(30) { 6000.0 }).firstOrNull()?.second != EarsText.Event.START) out.add("[ears] speech over noise should start")
+        val picked = EarsText.pickNames(List(100) { "Friend $it" }, List(100) { "App $it" }, 60)
+        if (picked.size != 60 || picked.count { it.startsWith("Friend") } != 30 || picked[0] != "Friend 0") out.add("[ears] hint names: contacts and apps take turns: ${picked.take(4)}")
+        if (EarsText.pickNames(emptyList(), listOf("WhatsApp", "WhatsApp", "x"), 60) != listOf("WhatsApp")) out.add("[ears] hint names: no repeats or one-letter names")
         val h = EarsText.hint(listOf("Prajwal Bakshi", "WhatsApp", "x"))
         if (!h.contains("Prajwal Bakshi") || h.contains(" x,")) out.add("[ears] hint")
         if (EarsText.clean(" Thank you. ", h) != "") out.add("[ears] Whisper's 'thank you' on silence")
@@ -1035,6 +1059,12 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val d = ConductorText.hedgeDelayMs(c("x", 80, true, r))
         if (r.firstMs !in 1200.0..2000.0 || d !in 1500L..4000L) out.add("[conductor] first-line stats ${r.firstMs}/${Math.sqrt(r.firstVar)} hedge $d")
         if (ConductorText.hedgeDelayMs(c("y", 80, true).copy(priorMs = 450)) != 900L) out.add("[conductor] hedge delay floor")
+        // One AI: when to also ask its lighter model.
+        if (ConductorText.selfFastDelayMs(c("g", 80, true)) != 6000L) out.add("[conductor] lighter model: nothing known -> 6 s")
+        val slow = (1..6).fold(R) { acc, _ -> acc.addFirst(9000) }
+        if (ConductorText.selfFastDelayMs(c("g", 80, true, slow)) != 2500L) out.add("[conductor] lighter model: slow strong model -> 2.5 s")
+        val quick = (1..6).fold(R) { acc, _ -> acc.addFirst(1500) }
+        if (ConductorText.selfFastDelayMs(c("g", 80, true, quick)) !in 2500L..3000L) out.add("[conductor] lighter model: quick strong model -> its p90, at least 2.5 s")
         // Rate budget (AIMD): busy halves it and pauses; reserve keeps calls for the main task.
         val b = ConductorText.Budget(10.0)
         repeat(8) { b.used(1000L + it) }
