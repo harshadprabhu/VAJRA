@@ -614,7 +614,11 @@ class Agent private constructor(private val context: Context) {
         val words = c.split(" ").size
         // The keyboard is up in a text box: words that aren't a command are typed, like dictation. Never on a drawing or
         // editing screen (a canvas page keeps a hidden box focused: "erase it" was typed into Chrome, Dec 19 2026).
-        service.focusedField()?.takeIf { !ToolAtlas.relevant(c, AgentText.labels(service.snapshot()).values) }?.let { box ->
+        // Not in a chat app's message box: there a sentence cut off by a pause ("the best route") was typed into the chat
+        // (Dec 20 2026). Words for a chat go in with "type ..." or "send ...".
+        val chatApp = Regex("whatsapp|telegram|messages|messenger|signal|instagram|teams|slack|chat|mail", RegexOption.IGNORE_CASE)
+            .containsMatchIn(service.currentAppLabel() + " " + service.currentPackage())
+        if (!chatApp) service.focusedField()?.takeIf { !ToolAtlas.relevant(c, AgentText.labels(service.snapshot()).values) }?.let { box ->
             val shown = box.text?.toString().orEmpty()
             val current = if (shown == box.hintText?.toString()) "" else shown
             val spoken = clause.trim()

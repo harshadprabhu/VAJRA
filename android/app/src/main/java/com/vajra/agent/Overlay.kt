@@ -686,9 +686,10 @@ class Overlay(private val service: VajraService) {
                 putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
                     ArrayList(VoiceIn.names(service, service.apps).take(100)))
             }
-            // Act soon after you stop talking.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 350L)
+            // The end of a request: 1 s of quiet. (0.45 s split "send the best route from Dapoli ..." at a thinking pause
+            // into pieces that each ran on their own, Dec 20 2026.)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 300L)
         }
         try {

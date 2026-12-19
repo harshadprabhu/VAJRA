@@ -269,6 +269,10 @@ WhatsApp | reply ok | inapp:type_send(text=ok)
 WhatsApp | type hi and send | inapp:type_send(text=hi)
 WhatsApp | type hello | inapp:type(text=hello
 WhatsApp | search andy | inapp:app_search(q=andy)
+WhatsApp | send the best route | !inapp:type_send
+WhatsApp | send the best route from dapoli to mumbai | !inapp:type_send
+WhatsApp | send directions on google maps | !inapp:type_send
+WhatsApp | say the meeting is moved to 4 | inapp:type_send(text=the meeting is moved to 4)
 
 # ---------- music and video ----------
 home | play arijit singh | play_media(what=arijit singh, where=youtube)

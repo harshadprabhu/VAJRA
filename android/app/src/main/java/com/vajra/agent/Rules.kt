@@ -92,6 +92,11 @@ object Rules {
     private val NOT_NAMES = setOf("me", "us", "him", "her", "them", "it", "google", "vajra", "everyone", "someone", "the", "a",
         "call", "video call", "voice call", "this", "that", "my", "all", "everybody")
     /** Things sent that aren't words: photos, files, location... (other skills handle those). */
+    /**
+     * Words that make "send X" in an open chat a command for Vajra, not a message to type and send (Dec 20 2026: "send the
+     * best route from Dapoli..." was cut by a pause and "the best route" was sent into the chat).
+     */
+    private val COMMAND_LIKE = re("^(?:the |a |my )?(?:best |fastest |shortest )?(?:route|directions|way|location|travel time|eta)\\b|\\b(?:on|in|from) (?:google maps|maps|google|youtube|chrome)\\b|\\bfrom .+ to .+|\\b(?:and then|then)\\b")
     private val NOT_TEXT = re("\\b(?:photo|picture|pic|image|screenshot|file|document|pdf|video|location|contact|voice note|sticker|gif|money|rs|rupees|₹)\\b")
     private val sendTo = re("^(?:send|say|text|write|message|whatsapp) (.+?) to ([\\p{L}.' ]+?)(?: (?:on|via|over|in) ($CHANNEL))?$")
     private val nameFirst = re("^(?:send|drop|shoot) ([\\p{L}.' ]+?) (?:a|an)(?: quick| short)? (?:whatsapp message|text message|sms message|message|msg|text|whatsapp|sms|note)(?: (?:on|via) ($CHANNEL))?(?:\\s*$JOINER)?\\s*(.*)$")
@@ -299,7 +304,7 @@ object Rules {
         if (re("whatsapp|telegram|messages|messenger|signal|instagram|teams|slack|chat").containsMatchIn(app)) {
             re("^(?:send|reply|reply with|say|write back|respond)(?: with)? (.+)$").matchEntire(c)?.let {
                 val t = it.groupValues[1].trim().trim('"')
-                if (!NOT_TEXT.containsMatchIn(t) && !re("^(?:it|this|that|message|a message)$").matches(t))
+                if (!NOT_TEXT.containsMatchIn(t) && !re("^(?:it|this|that|message|a message)$").matches(t) && !COMMAND_LIKE.containsMatchIn(t))
                     return cmd("type_send", "text" to t)
             }
         }

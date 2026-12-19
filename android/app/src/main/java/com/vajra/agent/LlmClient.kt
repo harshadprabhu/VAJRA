@@ -104,7 +104,8 @@ class LlmClient(private val prefs: Prefs) {
         content.put(JSONObject().put("type", "text").put("text", user))
         val body = JSONObject()
             .put("model", modelOverride ?: prefs.modelFor(Providers.CLAUDE)).put("max_tokens", maxTokens).put("stream", true)
-            .put("temperature", 0.2).put("system", system)
+            // No temperature: newer Claude models refuse it (400 "`temperature` is deprecated for this model", Dec 20 2026).
+            .put("system", system)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
         val headers = mapOf(
             "Content-Type" to "application/json", "Accept" to "text/event-stream",

@@ -323,6 +323,12 @@ accessibility), not screenshots or video.
   adds the AI to swarmMembers (a saved members list used to leave a new key switched off) and moves hearing off the phone
   recogniser (MainActivity.keyAdded).
 
+- Dec 20 2026 (Harshad's screenshot): Claude 400 "`temperature` is deprecated for this model" -> LlmClient.claude sends no
+  temperature. Pieces of a spoken command were typed and SENT into an open WhatsApp chat: the phone recogniser ended speech
+  after 0.45 s of quiet (now 1.0 s / 0.8 s), in-chat "send/say/reply X" sent a command piece ("the best route") -> Rules
+  COMMAND_LIKE keeps route/directions/"on google maps"/"from A to B"/"then" out of type_send, and quickFallback no longer
+  dictates into a chat app's box (say "type ..." there).
+
 ## Everyday phrasing, hints, waits (Dec 19 2026, Harshad approved after the accuracy/speed review)
 
 - Messages: VERB lists the long forms first ("whatsapp message|text message|sms message" before "message"/"whatsapp"):
