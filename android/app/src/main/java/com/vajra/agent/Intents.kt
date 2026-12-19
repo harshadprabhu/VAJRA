@@ -30,9 +30,12 @@ object Intents {
         return out
     }
 
+    private val MSG_PART = Regex("^(?:send|message|text|whatsapp|sms|ping|drop|tell|reply|write|msg)\\b.*\\b(?:saying|that|says|to)\\b", RegexOption.IGNORE_CASE)
+
     fun clauses(command: String): List<String> {
         val parts = command.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and|after that|aur|phir)\\b\\s*", RegexOption.IGNORE_CASE))
-            .map { it.trim().trim('.', '!', '?', ',').replace(Regex("^(?:also|and also|after that|then)\\s+", RegexOption.IGNORE_CASE), "").trim() }
+            // A dictated question keeps its "?" in a message part ("... message Dad saying lunch at 1?").
+            .map { it.trim().trim('.', '!', ',').let { t -> if (MSG_PART.containsMatchIn(t)) t else t.trim('?', ',', '.') }.replace(Regex("^(?:also|and also|after that|then)\\s+", RegexOption.IGNORE_CASE), "").trim() }
             .map { p -> Lang.normalise(p).ifBlank { p } }
             .filter { it.isNotEmpty() }
             .flatMap { splitCommas(it) }
@@ -44,6 +47,14 @@ object Intents {
                 Regex("^(?:search|look|find)(?: for| up)? (.+)$", RegexOption.IGNORE_CASE).matchEntire(parts[i + 1])?.let {
                     parts[i] = "find ${it.groupValues[1]} on google maps"; parts.removeAt(i + 1)
                 }
+        }
+        // "message Karthik and tell them good night": the second part is what to say, not a new command.
+        for (i in parts.size - 1 downTo 1) {
+            if (Regex("^(?:tell|let|ask) (?:him|her|them)\\b|^(?:say|write)\\b(?! (?:on|in)\\b)", RegexOption.IGNORE_CASE).containsMatchIn(parts[i]) &&
+                Regex("^(?:message|text|whatsapp|sms|ping|msg|send|drop|write)\\b", RegexOption.IGNORE_CASE).containsMatchIn(parts[i - 1]) &&
+                !Regex("\\b(?:saying|that|says)\\b", RegexOption.IGNORE_CASE).containsMatchIn(parts[i - 1])) {
+                parts[i - 1] = parts[i - 1] + " and " + parts[i]; parts.removeAt(i)
+            }
         }
         // "tap on network and internet", "open terms and conditions": a short tail that isn't a new
         // action belongs to the name before it, not a second command.

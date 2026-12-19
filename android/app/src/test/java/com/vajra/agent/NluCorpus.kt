@@ -246,6 +246,17 @@ home | let mom know i'm on my way | message(name=mom, channel=whatsapp, what=i'm
 home | let me know the time | !message(
 home | whatsapp karo prajwal ko ki main late hoon | message(name=prajwal, channel=whatsapp, what=main late hoon
 home | prajwal ko whatsapp karo ki main late hoon | message(name=prajwal, channel=whatsapp, what=main late hoon
+home | Suresh ko message karo ki the meeting is moved to 4 | message(name=Suresh, channel=whatsapp, what=the meeting is moved to 4
+home | tell Mom the meeting is moved to 4 on whatsapp | message(name=Mom, channel=whatsapp, what=the meeting is moved to 4
+home | message Karthik and tell them good night | message(name=Karthik && what=good night && !model
+home | message Aisha saying lunch at 1? | what=lunch at 1?
+home | call Arjun now | call(who=Arjun, video=false
+home | brightness 40% now | brightness(pct=40
+home | pause now | media_key(key=pause
+home | please the wifi band karo now | setting(thing=wi && want=off
+home | dark theme chalu karo | setting(thing=dark && want=on
+home | google pe weather in delhi search karo | web_search(q=weather in delhi
+home | buy it now | !media_key
 home | whatsapp kholo aur prajwal ko hi bhejo | open(explicit_app=true, name=WhatsApp) && message(name=prajwal, channel=whatsapp, what=hi)
 home | message harshad prabhu | message(name=harshad && name2=harshad prabhu
 home | send my last photo to andy | share_photo(who=andy && !skill:message

@@ -102,7 +102,10 @@ object Rules {
         val c = command.trim().trimEnd('.', '!', '?')
         if (lensPattern.containsMatchIn(c)) return cmd("lens")
         if (diagramPattern.containsMatchIn(c)) return cmd("diagram")
-        return message(c)
+        val m = message(c) ?: return null
+        // A question you dictated keeps its question mark ("message Aisha saying lunch at 1?" sends "lunch at 1?").
+        val what = m["what"]
+        return if (command.trim().endsWith("?") && what.isNotBlank() && what != "say hi" && c.endsWith(what)) m.copy(args = m.args + ("what" to "$what?")) else m
     }
 
     fun message(c0: String): Cmd? {
@@ -147,7 +150,8 @@ object Rules {
             val n = it.groupValues[1]
             n.split(" ").size <= 4 && !re("\\s($JOINER)\\s").containsMatchIn(" $n ")
         }
-        val m2 = if (m1 == null) noChannel.matchEntire(c) else null
+        // "tell mom the meeting is moved to 4": "to" inside the message isn't the joiner (a 6-word name is not a name).
+        val m2 = if (m1 == null) noChannel.matchEntire(c)?.takeIf { it.groupValues[1].trim().split(" ").size <= 4 } else null
         val m3 = if (m1 == null && m2 == null) oneWordName.matchEntire(c) else null
         when {
             m1 != null -> {

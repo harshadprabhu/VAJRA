@@ -58,15 +58,19 @@ object Lang {
         "^(?:typed|types|tipe|taip) " to "type ",
         "\\bgo back (?:twice|two times|2 times)\\b" to "go back and go back",
         "^back back$" to "go back and go back",
+        // "search for weather in delhi on google" is a web search, not the app "delhi on google".
+        "^search (?:for )?(.+?) on google$" to "google $1",
     ).map { (p, r) -> Regex(p, RegexOption.IGNORE_CASE) to r }
 
+    private val NOW_BUTTON = Regex("(?:not|buy|order|book|pay|shop|apply|register|join|download|install|subscribe|sign|start|try|get|donate|watch|listen|read|learn|claim|upgrade|renew|checkout|enroll|reserve)", RegexOption.IGNORE_CASE)
+    private val NOW_MEDIA = Regex("(?:pause|stop|play|resume|next|previous|skip|mute|unmute)", RegexOption.IGNORE_CASE)
     private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay|yo|oye|arre|listen)[,]? )?(?:vajra|vajr|bajra|wajra|vadra|vajara)[,.!]?\\s*", RegexOption.IGNORE_CASE)
 
     /** Hinglish phrases rewritten to English. Order matters: longer phrases first. */
     private val hinglish = listOf(
         "(?:band karo|band kar do|bandh karo|close karo)" to "close this",
-        "(wi-?fi|bluetooth|mobile data|data|internet|hotspot|torch|flashlight|location|gps|dark mode|silent mode|dnd|do not disturb|nfc|airplane mode|flight mode) (?:on|chalu|start|shuru) (?:karo|kar do|kardo|kar)" to "turn on $1",
-        "(wi-?fi|bluetooth|mobile data|data|internet|hotspot|torch|flashlight|location|gps|dark mode|silent mode|dnd|do not disturb|nfc|airplane mode|flight mode) (?:off|band|bandh) (?:karo|kar do|kardo|kar)" to "turn off $1",
+        "(?:the )?(wi-?fi|bluetooth|mobile data|data|internet|hotspot|torch|flashlight|location|gps|dark mode|dark theme|light mode|silent mode|dnd|do not disturb|nfc|airplane mode|flight mode|power saving mode|power saving|battery saver|power saver|auto-? ?rotate|screen rotation|rotation|vibration|vibrate) (?:on|chalu|start|shuru) (?:karo|kar do|kardo|kar)" to "turn on $1",
+        "(?:the )?(wi-?fi|bluetooth|mobile data|data|internet|hotspot|torch|flashlight|location|gps|dark mode|dark theme|light mode|silent mode|dnd|do not disturb|nfc|airplane mode|flight mode|power saving mode|power saving|battery saver|power saver|auto-? ?rotate|screen rotation|rotation|vibration|vibrate) (?:off|band|bandh) (?:karo|kar do|kardo|kar)" to "turn off $1",
         "(?:gaana|gana|song|music|video|gaane) (?:band|rok|ruk|pause) (?:karo|kar do|kardo|do)" to "pause",
         "(?:gaana|gana|song|music|gaane) (?:bajao|chalao|lagao)" to "play music",
         "(?:awaaz|awaz|volume|sound) (?:badhao|tez karo|badha do|up karo|zyada karo)" to "volume up",
@@ -77,6 +81,7 @@ object Lang {
         "(?:brightness|roshni) (?:kam karo|ghatao|kam kar do|down karo)" to "brightness down",
         "(?:photo|pic|picture|foto) (?:khicho|khich lo|lo|le lo|lelo|click karo|nikalo)" to "take a photo",
         "selfie (?:lo|le lo|lelo|khicho|click karo)" to "take a selfie",
+        "google (?:pe|par|mein|me) (.+?) (?:search karo|search kar do|dhundo|dhoondo|khojo)" to "google $1",
         "(.+?) (?:pe|par|mein|me) (.+?) (?:search karo|dhundo|dhoondo|khojo)" to "search for $2 on $1",
         "(.+?) (?:pe|par|mein|me) (.+?) (?:bajao|chalao|lagao|play karo)" to "play $2 on $1",
         "(\\d{1,2}(?::\\d{2})?) baje (?:utha dena|uthana|jaga dena|jagana)" to "wake me up at $1",
@@ -84,6 +89,11 @@ object Lang {
         "(.+?) (?:likho|likh do|type karo|type kar do|type kar)" to "type $1",
         "(.+?) ko call karo" to "call $1",
         "(.+?) ko phone karo" to "call $1",
+        // "ki" starts the message: "Suresh ko message karo ki the meeting is moved" (the name ends at "ko").
+        "whatsapp (?:karo|kar do|bhejo) (.+?) ko (?:ki|ke) (.+)" to "whatsapp $1 saying $2",
+        "(.+?) ko whatsapp (?:karo|kar do|bhejo) (?:ki|ke) (.+)" to "whatsapp $1 saying $2",
+        "message (?:karo|kar do|bhejo) (.+?) ko (?:ki|ke) (.+)" to "message $1 saying $2",
+        "(.+?) ko message (?:karo|bhejo|kar do) ki (.+)" to "message $1 saying $2",
         "whatsapp (?:karo|kar do|bhejo) (.+?) ko(?: ki| ke)? (.+)" to "whatsapp $1 $2",
         "(.+?) ko whatsapp (?:karo|kar do|bhejo)(?: ki| ke)? (.+)" to "whatsapp $1 $2",
         "message (?:karo|kar do|bhejo) (.+?) ko(?: ki| ke)? (.+)" to "message $1 $2",
@@ -126,7 +136,10 @@ object Lang {
             // but not after someone's words, where it may be the message ("tell mom I'm leaving now").
             else c.replace(tail, "").let { t -> Regex("(?:[,.!]?\\s+(?:now|right away|immediately))+[,.!?]*$", RegexOption.IGNORE_CASE).find(t)
                 // ...only after a request of 3+ words: "not now" and "buy now" are buttons.
-                ?.takeIf { t.substring(0, it.range.first).trim().split(Regex("\\s+")).size >= 3 }?.let { t.substring(0, it.range.first) } ?: t }
+                // ...after 3+ words, after 2 that aren't a button ("call arjun now", "brightness 40% now"; not "buy it now"),
+                // or after a one-word media command ("pause now").
+                ?.takeIf { m -> t.substring(0, m.range.first).trim().split(Regex("\\s+")).let { w -> w.size >= 3 ||
+                    (w.size == 2 && !NOW_BUTTON.matches(w[0])) || (w.size == 1 && NOW_MEDIA.matches(w[0])) } }?.let { t.substring(0, it.range.first) } ?: t }
             c = c.trim().trim(',', '.', '!', ' ')
             c = c.replace(wantTo, "").trim()
         }
