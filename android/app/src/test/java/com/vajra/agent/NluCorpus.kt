@@ -775,6 +775,8 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         // the route shortcut
         val rt = Rules.everyday("directions from home to work", Ctx(onHome = true, app = ""))
         if (rt?.kind != "route" || rt["from"] != "home" || rt["place"] != "work") out.add("[route] directions from home to work -> $rt")
+        val gs = Rules.everyday("search google for weather in mumbai", Ctx(onHome = true, app = ""))
+        if (gs?.kind != "site_search" || gs["site"] != "google" || gs["q"] != "weather in mumbai") out.add("[search] search google for -> $gs")
         val rt2 = Rules.everyday("best route between home and office", Ctx(onHome = true, app = ""))
         if (rt2?.kind != "route" || rt2["from"] != "home") out.add("[route] best route between -> $rt2")
         fun ap(said: String, money: Boolean, want: Boolean?) { val got = Voice.answer(said, money); if (got != want) out.add("[approve] \"$said\" money=$money -> $got (expected $want)") }

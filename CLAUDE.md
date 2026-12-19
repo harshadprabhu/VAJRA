@@ -245,6 +245,13 @@ accessibility), not screenshots or video.
   (TEST_DUMP) and e2e/learn.py merges them + appends knowledge/runs.jsonl; the e2e workflow commits both. Planned: opt-in
   cloud sharing from phones with the same judgment. Scenarios: e2e category `long`; docs/scenarios-real-phone.md.
 
+- Emulator runs Dec 19 2026 (long|relay): run 1 4/8 (plan came after whole-command skills, SMS to a number failed, relay
+  test used an instant task and left Gemini "used up" for later tests); run 2 6/8, relay worked (Gemini marked used up ->
+  the other AI finished "screen timeout 2 minutes"). Found: strong Gemini Flash rarely gives a first line within 6 s on the
+  free key (the lighter model answers ~7.5 s); planning with it took 8-54 s -> planning now uses the lighter model;
+  read steps couldn't see Maps/web text -> readScreen adds on-device OCR and (if allowed) the screenshot; "search google
+  for X" parsed as a query "google for X" -> fixed. Contact creation (agent, 25 turns) still fails.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

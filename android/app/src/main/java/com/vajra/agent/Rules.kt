@@ -701,6 +701,11 @@ object Rules {
     }
 
     private fun searches(c: String): Cmd? {
+        // "search google for weather in mumbai", "search youtube for lofi": the site comes first.
+        re("^(?:search|look up|check) (google|the web|web|wikipedia) (?:for|about) (.+)$").matchEntire(c)?.let { m ->
+            val site = m.groupValues[1].lowercase().replace("google maps", "maps").replace(Regex("^(?:the web|web)$"), "google")
+            return cmd("site_search", "site" to site, "q" to m.groupValues[2].trim())
+        }
         re("^(?:search|look up|find|google|check|look for|show me)(?: for)? (.+?) (?:on|in|using) (?:the )?([\\p{L}\\d .]+?)(?: app)?$").matchEntire(c)?.let { m ->
             val site = m.groupValues[2].lowercase().trim()
             val q = m.groupValues[1]
