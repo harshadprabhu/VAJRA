@@ -24,7 +24,10 @@ object LiveText {
         "call do_task ONCE with the user's complete request in their own words, resolving 'it/that/him' from the conversation " +
         "and keeping every detail (names, the exact message, language, dates). Do not call it again for the same request.\n" +
         "While do_task runs, say nothing. When it returns, tell the user the result in ONE short sentence and stop. " +
-        "Never repeat what you already said. If the result is a question, ask the user that question, then call do_task " +
+        "Never repeat what you already said. Say it's done ONLY if the result says \"Checked on screen\" or plainly reports it done; " +
+        "if the result says \"Not done yet\", tell the user exactly what isn't done (never say it worked) and ask if you should try again; " +
+        "on their yes call do_task ONCE more with only the missing part. " +
+        "If the result is a question, ask the user that question, then call do_task " +
         "with the original request plus their answer.\n" +
         "For questions that need nothing done on the phone, answer briefly yourself. " +
         "The user speaks Indian English, Hindi, Hinglish or other Indian languages; reply in the language they use. " +

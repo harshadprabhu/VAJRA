@@ -501,3 +501,17 @@ accessibility), not screenshots or video.
   exact text (no regex re-reading of the sentence). Payments still need a spoken "approve".
 - No AI reachable / no plan in the reply -> the rules path below runs as before. Switch: Prefs.understandFirst (default on).
 - Tests: NluCorpus [understand].
+
+## Checked on screen (Dec 20 2026, Harshad: "it says the action is done, but it is still not done"; asked for a continuous screenshot/video to the acting model)
+
+- Not a video stream (each frame would be an AI call: slow, burns free limits, sends far more of the screen off the phone).
+  Instead: Agent.start wraps every request in Agent.checked(): if something was claimed done and the request changes
+  something (VerifyText.needsCheck: not a question, failure, read-only plan or a PIN/password request), the screen settles
+  (1.5 s), then a fresh screenshot (only if "Let your AI see the screen") + control list + app/title go to the CHECK AI
+  (a different one from the actor when there are two): VerifyText.PROMPT -> DONE / NOT DONE / CAN'T TELL.
+- NOT DONE -> the screen agent gets VerifyText.retryGoal (what's missing) once, then one more check; never for a message,
+  call, payment, email, delete, order (VerifyText.safeToRetry: no sending twice) - those are reported honestly.
+- What you and Gemini Live hear: VerifyText.report ("... Checked on screen: <proof>." or "Not done yet: <missing>."). LiveText
+  PROMPT: say done only when checked; on "Not done yet" say what's missing and offer to try again.
+- Never photographs a screen asking for a PIN/password/OTP/CVV/card number. Switch: Prefs.verifyOnScreen (default on).
+  Tests: NluCorpus [verify].

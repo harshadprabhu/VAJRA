@@ -107,7 +107,7 @@ class Agent private constructor(private val context: Context) {
         startedAt = t0
         Thread {
             val result = try {
-                run(service, command, goHome)
+                checked(service, command, run(service, command, goHome))
             } catch (e: Exception) {
                 if (stopped.get()) "Stopped by you." else "Error: ${e.message}"
             }
@@ -481,6 +481,51 @@ class Agent private constructor(private val context: Context) {
         }
         log("Plan finished in ${System.currentTimeMillis() - t0} ms")
         return MultiText.summary(results)
+    }
+
+    // ---------------- checked on screen ----------------
+
+    /**
+     * "Done" is only said once the screen shows it (Harshad, Dec 20 2026: "it says the action is done, but it is still not
+     * done"). After the request, the screen settles, a fresh picture + control list goes to a checking AI (a different one
+     * from the actor when you have two); NOT DONE -> the screen agent finishes what's missing (never a message, call or
+     * payment twice), then one more check. Gemini Live hears the checked result, so it can't say "done" when it isn't.
+     */
+    private fun checked(service: VajraService, command: String, result: String): String {
+        if (!prefs.verifyOnScreen || stopped.get() || !prefs.isConfigured || prefs.mode == Prefs.MODE_LOCAL_ONLY) return result
+        val task = Lang.normalise(RecipientText.splitExact(command).first)
+        val plan = try { Router.plan(task, Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())) } catch (_: Exception) { emptyList() }
+        if (!VerifyText.needsCheck(result, plan, sensitive)) return result
+        val first = verify(service, task, result) ?: return result
+        if (first.kind != VerifyText.Kind.NOT_DONE) return VerifyText.report(result, first)
+        if (stopped.get() || !VerifyText.safeToRetry(task, result, plan)) return VerifyText.report(result, first)
+        service.setStatus("Not done yet: finishing it...")
+        log("Second try by the screen agent: ${first.note}")
+        val again = AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, VerifyText.retryGoal(task, first), ArrayList())
+            ?: return VerifyText.report(result, first)
+        if (stopped.get()) return "Stopped by you."
+        if (!VerifyText.needsCheck(again, plan, sensitive)) return again
+        val second = verify(service, task, again) ?: return again
+        return VerifyText.report(again, second)
+    }
+
+    /** One look: settle, then the checking AI judges the screen (picture only if you let your AI see the screen). */
+    private fun verify(service: VajraService, request: String, claim: String): VerifyText.Verdict? {
+        val t0 = System.currentTimeMillis()
+        service.waitForSettle(1500, 300)
+        // Never photographed or sent: a screen asking for a PIN, password, OTP or card details.
+        if (Regex("\\b(?:upi pin|mpin|enter (?:your )?pin|passcode|password|otp|one[- ]time|cvv|card number)\\b", RegexOption.IGNORE_CASE).containsMatchIn(service.snapshot())) return null
+        val conductor = Conductor(context, prefs)
+        val order = conductor.order(ConductorText.Job.CHECK, service.currentPackage(), needVision = prefs.cloudCanSee)
+        val actor = conductor.order(ConductorText.Job.ACT, service.currentPackage()).firstOrNull()
+        val who = order.firstOrNull { it != actor } ?: order.firstOrNull() ?: return null
+        val shot = if (prefs.cloudCanSee && Providers.vision(who)) try { service.screenshotToFile("verify.jpg") } catch (_: Exception) { null } else null
+        val screen = "App in front: ${service.currentAppLabel()}\nTitle: ${service.topTexts().take(3).joinToString(" / ")}\n" + service.snapshot().take(3000)
+        return try {
+            val reply = LlmClient(prefs).chat(VerifyText.PROMPT, "Request: $request\nAssistant says: $claim\n\nScreen now:\n$screen",
+                imagePath = shot, provider = who, maxTokens = 60, fast = true)
+            VerifyText.parse(reply).also { log("Checked on screen (${Providers.info(who).name}, ${System.currentTimeMillis() - t0} ms, ${if (shot != null) "picture" else "text"}): ${it.kind} ${it.note}") }
+        } catch (e: Exception) { log("Check failed: ${e.message?.take(60)}"); null }
     }
 
     // ---------------- understand first ----------------

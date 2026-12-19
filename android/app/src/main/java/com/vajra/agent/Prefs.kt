@@ -156,6 +156,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voice_pin", true)
         set(v) = sp.edit().putBoolean("voice_pin", v).apply()
 
+    /** After every request that changes something, a second AI checks the screen before "done" is said. */
+    var verifyOnScreen: Boolean
+        get() = sp.getBoolean("verify_on_screen", true)
+        set(v) = sp.edit().putBoolean("verify_on_screen", v).apply()
+
     /** Understand first: your AI reads every request (except short reflexes) with the screen before anything is done. */
     var understandFirst: Boolean
         get() = sp.getBoolean("understand_first", true)

@@ -860,6 +860,25 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             if (q == null || q.steps.isNotEmpty() || q.question.isBlank()) out.add("[understand] unknown steps dropped, question kept: $q")
             if (!UnderstandText.context("WhatsApp", "Prajwal", listOf("You said: \"open whatsapp\"")).contains("Screen title (the open chat or page): Prajwal")) out.add("[understand] context")
         }
+        // Checked on screen (Dec 20 2026, Harshad: "it says the action is done, but it is still not done").
+        run {
+            if (VerifyText.parse("NOT DONE: Wi-Fi switch still shows off").kind != VerifyText.Kind.NOT_DONE) out.add("[verify] not done")
+            if (VerifyText.parse("**DONE:** chat shows the message sent").kind != VerifyText.Kind.DONE) out.add("[verify] done")
+            if (VerifyText.parse("CAN'T TELL: music plays in the background").kind != VerifyText.Kind.UNSURE) out.add("[verify] unsure")
+            if (VerifyText.parse("").kind != VerifyText.Kind.UNSURE) out.add("[verify] empty reply is unsure")
+            if (!VerifyText.needsCheck("Done.", listOf("everyday:setting(thing=wifi, want=on)"), false)) out.add("[verify] a switch is checked")
+            if (VerifyText.needsCheck("It's 10:30 pm.", listOf("everyday:time"), false)) out.add("[verify] a question isn't checked")
+            if (VerifyText.needsCheck("Question: What should I send?", emptyList(), false)) out.add("[verify] a question back isn't checked")
+            if (VerifyText.needsCheck("failed: no AI", emptyList(), false)) out.add("[verify] a failure isn't checked")
+            if (VerifyText.needsCheck("Done.", listOf("everyday:setting(thing=wifi, want=on)"), true)) out.add("[verify] never on a PIN/password request")
+            if (VerifyText.safeToRetry("message Prajwal saying hi", "Sent to Prajwal: \"hi\"", emptyList())) out.add("[verify] never send twice")
+            if (VerifyText.safeToRetry("call mom", "Calling Mom.", listOf("everyday:call(name=mom)"))) out.add("[verify] never call twice")
+            if (!VerifyText.safeToRetry("turn on wifi", "Done.", listOf("everyday:setting(thing=wifi, want=on)"))) out.add("[verify] a switch can be tried again")
+            val nd = VerifyText.report("Done.", VerifyText.Verdict(VerifyText.Kind.NOT_DONE, "Wi-Fi still off"))
+            if (!nd.startsWith("Not done yet: Wi-Fi still off") || VerifyText.needsCheck(nd, emptyList(), false)) out.add("[verify] honest report: $nd")
+            if (!VerifyText.report("Turned on Wi-Fi.", VerifyText.Verdict(VerifyText.Kind.DONE, "switch shows on")).contains("Checked on screen: switch shows on")) out.add("[verify] checked report")
+            if (!LiveText.PROMPT.contains("Not done yet")) out.add("[verify] Live is told about 'Not done yet'")
+        }
         // Phrasings found by the 1,000-scenario run.
         for ((c, want) in listOf(
             "show Dadar on the map" to "site_search(site=maps, q=Dadar)",
