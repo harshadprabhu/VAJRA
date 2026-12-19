@@ -39,11 +39,7 @@ object Speaker {
         }
     }
 
-    /** When Vajra last finished speaking (the mic ignores the moment right after, its own echo). */
-    @Volatile var lastSpokeAt = 0L
-
     private fun done() {
-        lastSpokeAt = System.currentTimeMillis()
         speaking = false
         lastSpokeAt = System.currentTimeMillis()
         onSpeakingChanged?.invoke(false)
