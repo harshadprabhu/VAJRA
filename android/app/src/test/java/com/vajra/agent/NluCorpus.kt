@@ -823,6 +823,11 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             if (r("set an alarm for 7 and then turn on dark mode and open youtube", 1) != listOf("turn on dark mode")) out.add("[reactive] continues after 1 done")
             if (ReactiveText.remaining("set an alarm for 7 and then turn on dark mode", 1) != "turn on dark mode") out.add("[reactive] remaining: ${ReactiveText.remaining("set an alarm for 7 and then turn on dark mode", 1)}")
             if (r("wifi chalu karo and then youtube kholo and set") != listOf("turn on wifi")) out.add("[reactive] hinglish: ${r("wifi chalu karo and then youtube kholo and set")}")
+            // Audit (Dec 20 2026): no media keys or volume early (a half-heard "play"/"volume" made sounds); one sentence at a time.
+            if (r("play the next song and then set an alarm for 7").isNotEmpty()) out.add("[reactive] no media key early")
+            if (r("turn the volume up and then turn on the torch").isNotEmpty()) out.add("[reactive] no volume early")
+            if (!ReactiveText.sameSentence("set an alarm for 7 and", "Set an alarm for 7 and then turn on dark mode")) out.add("[reactive] same sentence")
+            if (ReactiveText.sameSentence("set an alarm for 7 and then", "open youtube and play lofi")) out.add("[reactive] different sentence")
         }
         if (Router.plan("turn off acting while I talk").firstOrNull()?.contains("vajra_setting(name=reactive, on=false)") != true) out.add("[reactive] voice switch: ${Router.plan("turn off acting while I talk")}")
         // Phrasings found by the 1,000-scenario run.

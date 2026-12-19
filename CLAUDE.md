@@ -299,6 +299,15 @@ accessibility), not screenshots or video.
   Save and DND "Turn on now" wait for the button (tapWhenReady); calendar questions are answered "yes" by the test
   (TEST_ANSWER, never "approve").
 
+- Audit Dec 20 2026 (Harshad heard sounds after installing vajra-86): acting while you talk skipped the "was it said to
+  Vajra?" gate and could press media keys / change volume from background speech -> SAFE has no media keys or volume, never
+  while media plays; speech later ignored (background, question open, no wake word, task running) drops what ran early
+  (Reactive.drop) so the next request isn't cut; a sentence that doesn't start like the fed one starts fresh
+  (ReactiveText.sameSentence); finish() used to run on the MAIN thread waiting up to 30 s for steps that may need the main
+  thread (freeze) -> feedLater/dropLater/finishLater on Reactive's own thread, and the final words wait behind queued
+  partials (no part runs twice); Live waits for late transcription (<= 1 s) and falls back to the model's task when nothing
+  ran early; "stop" is heard even while Vajra talks.
+
 ## Everyday phrasing, hints, waits (Dec 19 2026, Harshad approved after the accuracy/speed review)
 
 - Messages: VERB lists the long forms first ("whatsapp message|text message|sms message" before "message"/"whatsapp"):

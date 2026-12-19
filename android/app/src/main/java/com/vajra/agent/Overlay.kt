@@ -557,7 +557,7 @@ class Overlay(private val service: VajraService) {
             } },
             // Acting while you talk with AI ears too (it used to need Live or the phone recogniser, so it never ran here):
             // each pause's transcript so far. Never while a video plays (its words aren't you) or a question waits.
-            onPartial = { t -> if (!mediaPlaying() && mode != Mode.CONFIRM && !Speaker.speaking) reactive.feed(t) },
+            onPartial = { t -> if (!mediaPlaying() && mode != Mode.CONFIRM && !Speaker.speaking) reactive.feedLater(t) },
             // Freefall: start as soon as the request is complete. Here "complete" = the instant rules fully understand
             // a short sentence; anything for the AI agent waits for the end of speech as before.
             isComplete = { t ->
@@ -621,8 +621,8 @@ class Overlay(private val service: VajraService) {
             override fun onEndOfSpeech() { paintBubble(); speechEndAt = System.currentTimeMillis() }
             override fun onPartialResults(partialResults: Bundle?) {
                 // Act while you talk (no wake word needed only when the wake word is off, as for any command).
-                if (mode == Mode.CONFIRM || Sessions.active != null || Prefs(service).wakeWord || Agent.get(service).running) return
-                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { reactive.feed(it) }
+                if (mode == Mode.CONFIRM || Sessions.active != null || Prefs(service).wakeWord || Agent.get(service).running || mediaPlaying()) return
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { reactive.feedLater(it) }
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onError(error: Int) {
@@ -697,7 +697,7 @@ class Overlay(private val service: VajraService) {
      * far-away or long speech is ignored.
      */
     private fun heard(raw: String, snrDb: Double = 99.0) {
-        if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 700) return
+        if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 700) { reactive.dropLater(); return }
         val media = mediaPlaying()
         if (!media) { heardDirected(raw); return }
         val t = raw.trim()
@@ -708,7 +708,7 @@ class Overlay(private val service: VajraService) {
             Router.plan(n, Ctx(onHome = service.isOnHome(), app = service.currentAppLabel())).let { p -> p.isNotEmpty() && p.none { it.startsWith("model") } }
         when (EarsText.directed(t, media, wake, known, snrDb)) {
             EarsText.Verdict.ACCEPT -> heardDirected(raw)
-            EarsText.Verdict.IGNORE -> LogBus.log("Ignored (sounded like the video, not you): ${t.take(60)}")
+            EarsText.Verdict.IGNORE -> { reactive.dropLater(); LogBus.log("Ignored (sounded like the video, not you): ${t.take(60)}") }
         }
     }
 
@@ -716,9 +716,10 @@ class Overlay(private val service: VajraService) {
         val agent = Agent.get(service)
         val lower = raw.lowercase().trim()
         // Hands-free answers to "Allow this?" / "Send?"
-        if (mode == Mode.CONFIRM) { answerByVoice(lower); return }
-        if (Regex("^(?:stop talking|shut up|quiet|be quiet|chup)").containsMatchIn(lower)) { Speaker.stop(); return }
+        if (mode == Mode.CONFIRM) { reactive.dropLater(); answerByVoice(lower); return }
+        if (Regex("^(?:stop talking|shut up|quiet|be quiet|chup)").containsMatchIn(lower)) { reactive.dropLater(); Speaker.stop(); return }
         if (agent.running) {
+            reactive.dropLater()
             if (Regex("\\b(stop|cancel|abort|wait|enough)\\b").containsMatchIn(lower)) agent.stop()
             return // ignore other speech while a command is running
         }
@@ -726,21 +727,28 @@ class Overlay(private val service: VajraService) {
         // While taking notes or drawing, everything you say is for that: no "Vajra" needed.
         if (Prefs(service).wakeWord && Sessions.active == null) {
             val m = Regex("^(?:hey |ok |okay )?(?:vajra|vajr|bajra|wajra|vadra)[,.!]?\\s*(.*)$",
-                RegexOption.IGNORE_CASE).matchEntire(raw.trim()) ?: return
+                RegexOption.IGNORE_CASE).matchEntire(raw.trim()) ?: run { reactive.dropLater(); return }
             command = m.groupValues[1]
-            if (command.isBlank()) return
+            if (command.isBlank()) { reactive.dropLater(); return }
         }
         LogBus.log("Heard: $command")
-        // Parts already done while you were talking: only the rest runs now.
-        if (reactive.busy) {
-            val (rest, doneNow) = reactive.finish(command)
-            if (rest.isBlank()) {
-                val msg = "Done: " + doneNow.joinToString("; ") + "."
-                LogBus.log("Result: $msg"); if (Prefs(service).speak) Speaker.speak(msg)
-                return
+        // Parts already done while you were talking: only the rest runs now. (Worked out off the main thread: it waits for
+        // the early steps, which may need the main thread themselves; doing it here froze the app.)
+        if (Prefs(service).actWhileTalking) {
+            val said = command
+            reactive.finishLater(said) { rest, doneNow, acted ->
+                bubble?.post {
+                    if (!acted) agent.start(said, goHome = false)
+                    else if (rest.isBlank()) {
+                        val msg = "Done: " + doneNow.joinToString("; ") + "."
+                        LogBus.log("Result: $msg"); if (Prefs(service).speak) Speaker.speak(msg)
+                    } else {
+                        if (doneNow.isNotEmpty()) LogBus.log("Done while you talked: ${doneNow.joinToString("; ")}")
+                        agent.start(rest, goHome = false)
+                    }
+                } ?: run { if (!acted) agent.start(said, goHome = false) else if (rest.isNotBlank()) agent.start(rest, goHome = false) }
             }
-            LogBus.log("Done while you talked: ${doneNow.joinToString("; ")}")
-            command = rest
+            return
         }
         agent.start(command, goHome = false)
     }

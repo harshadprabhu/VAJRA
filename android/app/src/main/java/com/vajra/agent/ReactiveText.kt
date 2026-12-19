@@ -12,7 +12,8 @@ package com.vajra.agent
  */
 object ReactiveText {
     private val SAFE = Regex(
-        "^(?:everyday:(?:alarm|timer|setting|brightness|volume\\w*|mute\\w*|torch|media_key|screen_timeout|font_size|time|date|battery|calc|" +
+        // (no media keys or volume: a play/pause or a volume beep from half-heard words is exactly the "sound" to avoid)
+        "^(?:everyday:(?:alarm|timer|setting|brightness|torch|screen_timeout|font_size|time|date|battery|calc|" +
             "list_add|site_search|web_search|route|navigate|nearby|where_am_i|settings_home|stopwatch|phone_info)|intent:(?:open|url|home|back))\\b"
     )
 
@@ -40,6 +41,15 @@ object ReactiveText {
             out.add(p)
         }
         return out
+    }
+
+    private fun words(s: String) = Lang.normalise(s).lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").split(Regex("\\s+")).filter { it.isNotBlank() }
+
+    /** Two transcripts of the same sentence (the later one may be longer or corrected at the end): the first 3 words match. */
+    fun sameSentence(a: String, b: String): Boolean {
+        val x = words(a); val y = words(b)
+        val n = minOf(3, x.size, y.size)
+        return n > 0 && x.take(n) == y.take(n)
     }
 
     /** What is left to do after the first [done] parts ran while you were talking ("" if nothing). */

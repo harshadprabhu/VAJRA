@@ -115,13 +115,14 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                 speech.put(Base64.decode(e.pcm24kB64, Base64.DEFAULT))
             }
             is LiveText.Event.Heard -> {
-                // Vajra's own voice reaching the mic is not you: don't take it as an answer or a request.
-                if (Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 400) continue
+                // Vajra's own voice reaching the mic is not you: don't take it as an answer or a request ("stop" still is).
+                if ((Speaker.speaking || System.currentTimeMillis() - Speaker.lastSpokeAt < 400) &&
+                    !Regex("^\\W*(?:stop|cancel|ruko|bas)\\b", RegexOption.IGNORE_CASE).containsMatchIn(e.text)) continue
                 if (heard.isEmpty()) turnStart = System.currentTimeMillis()
                 lastHeardAt = System.currentTimeMillis()
                 heard.append(e.text)
                 // Act while you talk: a finished, safe part of your sentence runs now, before you finish.
-                if (!taskRunning && !Agent.get(service).running) reactive.feed(heard.toString())
+                if (!taskRunning && !Agent.get(service).running) reactive.feedLater(heard.toString())
                 // "Stop" while the agent is working stops it at once (the voice model waits for the task's result).
                 if (Agent.get(service).running && Regex("^\\W*(?:stop|cancel|ruko|ruk ja|bas|wait|enough)\\b", RegexOption.IGNORE_CASE).containsMatchIn(heard)) {
                     Agent.get(service).stop(); LogBus.log("Live: you said stop")
@@ -139,7 +140,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
                     (if (firstToolAt > 0) "first action ${firstToolAt - lastHeardAt} ms, " else "") +
                     (if (firstAudioAt > 0) "first voice ${firstAudioAt - lastHeardAt} ms, " else "") + "turn done ${now - lastHeardAt} ms")
                 heard.setLength(0); said.setLength(0)
-                if (reactive.busy) Thread { reactive.finish("") }.start() // a turn that ended without a task: settle what ran
+                reactive.dropLater() // a turn that ended without a task: what ran early isn't carried into the next
                 lastHeardAt = 0; firstToolAt = 0; firstAudioAt = 0; toolsThisTurn = 0
             }
             is LiveText.Event.Tools -> tools.also {
@@ -172,9 +173,13 @@ class LiveSession(private val service: VajraService, private val onFail: (String
         LogBus.log("Live: task -> \"$task\"")
         // Your own words go along verbatim, so the task card copies the exact text to send, not the voice model's retelling.
         val words = heard.toString().trim()
-        // Parts already done while you were talking: only the rest goes to the agent.
-        if (reactive.busy) {
-            val (rest, doneNow) = reactive.finish(words)
+        // Parts already done while you were talking: only the rest goes to the agent. Your words can arrive a moment after
+        // the voice model's call: wait until they've stopped coming (at most 1 s), so the last part isn't cut short.
+        if (Prefs(service).actWhileTalking) {
+            val w0 = System.currentTimeMillis()
+            while (System.currentTimeMillis() - lastHeardAt < 500 && System.currentTimeMillis() - w0 < 1000) Thread.sleep(100)
+            val (rest, doneNow, acted) = reactive.finishInOrder(heard.toString().trim().ifBlank { words })
+            if (!acted) return runTask(task, words, t0)
             val doneText = doneNow.joinToString("; ")
             LogBus.log("Live: done while you talked: ${doneText.ifBlank { "nothing" }}; left: ${rest.ifBlank { "nothing" }}")
             if (rest.isBlank()) return "Task finished. Result: Done: $doneText."
@@ -183,6 +188,11 @@ class LiveSession(private val service: VajraService, private val onFail: (String
             LogBus.log("Live: task done in ${System.currentTimeMillis() - t0} ms: ${r2.take(80)}")
             return "Task finished. Result: " + (if (doneText.isNotBlank()) "Done: $doneText. Then: " else "") + r2
         }
+        return runTask(task, words, t0)
+    }
+
+    /** The normal way: the voice model's task plus your exact words go to the agent. */
+    private fun runTask(task: String, words: String, t0: Long): String {
         val full = if (words.length > 3 && !task.contains(words, ignoreCase = true)) "$task\n(Your exact words: \"$words\")" else task
         taskRunning = true; mutedNoted = false
         val r = try { Agent.get(service).runAndWait(full) ?: "Another task is still running; say stop first." } finally { taskRunning = false; speech.clear() }
