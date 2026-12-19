@@ -48,8 +48,14 @@ if [ "${AI:-gemini}" = "openrouter" ] && [ -n "${OPENROUTER_KEY:-}" ]; then
   adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider openrouter --es key "$OPENROUTER_KEY" --es mode server_only --es members openrouter >/dev/null
   echo "AI under test: OpenRouter"
 elif [ -n "${GEMINI_KEY:-}" ]; then
+  members=gemini,custom
+  # With the OpenRouter test key too, it is switched on as the relay's backup: when Gemini's free allowance runs out, it takes over.
+  if [ -n "${OPENROUTER_KEY:-}" ]; then
+    adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider openrouter --es key "$OPENROUTER_KEY" >/dev/null
+    members=gemini,custom,openrouter; echo "OpenRouter switched on as the backup"
+  fi
   adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider custom --es baseurl https://generativelanguage.googleapis.com/v1beta/openai --es key "$GEMINI_KEY" --es model gemini-flash-lite-latest >/dev/null
-  adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider gemini --es key "$GEMINI_KEY" --es mode server_only --es members gemini,custom >/dev/null
+  adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider gemini --es key "$GEMINI_KEY" --es mode server_only --es members $members >/dev/null
 fi
 sleep 1
 adb shell input keyevent KEYCODE_HOME; sleep 1
