@@ -26,9 +26,13 @@ object InApp {
             "login" -> service.tapAnyLabel(Rules.SYNONYMS.getValue("login"))?.let { "Tapped \"$it\"." }
                 ?: "I don't see a login button here."
             // You asked to tap something: look for it like a person would, words on the screen included.
-            "tap" -> (service.tapAnyLabel(cmd["names"].split("|")) ?: service.scrollAndTap(cmd["names"].split("|"))
+            // A screen still opening gets one short wait before scrolling; with a cloud AI connected, picture-only buttons
+            // are left to the screen agent (it sees the screenshot) instead of a separate icon-naming AI call first.
+            "tap" -> (service.tapAnyLabel(cmd["names"].split("|"))
+                ?: run { service.waitForSettle(1200, 200); service.tapAnyLabel(cmd["names"].split("|"), ocrFallback = false) }
+                ?: service.scrollAndTap(cmd["names"].split("|"))
                 ?: service.tapSeenText(cmd["names"].split("|"))
-                ?: IconReader.tap(service, cmd["names"].split("|")))?.let { l -> "Tapped \"$l\"." }
+                ?: (if (Prefs(service).isConfigured && cmd["strict"] == "true") null else IconReader.tap(service, cmd["names"].split("|"))))?.let { l -> "Tapped \"$l\"." }
                 ?: if (cmd["strict"] == "true") null else "I don't see \"${cmd["what"]}\" on this screen."
             // e.g. "next" with no Next button: media "next song" can handle it
             "button" -> service.tapAnyLabel(cmd["names"].split("|"))?.let { "Tapped \"$it\"." }

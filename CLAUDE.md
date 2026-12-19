@@ -383,6 +383,12 @@ accessibility), not screenshots or video.
 - Acting while you talk now also runs with AI ears (each pause's early transcript), never while media plays or a
   question waits; it still never sends, calls or picks a contact.
 
+- Timed emulator run Dec 19 2026 (run 50533369945, category `timed`): 5/5 instant commands right (median 3.6 s incl. opening
+  the app); all 5 agent commands stopped on "Gemini's free limit is used up" (test key spent; OpenRouter test key 402 no
+  credits). Found: a missed in-app tap spent 22-33 s scrolling 15 times, OCR and an icon-naming AI call before the agent
+  got it -> now one 1.2 s wait for a loading screen, scroll down only (up only if already scrolled down), 6 s cap, and no
+  icon AI call for a plain "tap X" when a cloud AI is connected. AI=claude needs repo secret VAJRA_TEST_CLAUDE_KEY.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

@@ -777,14 +777,17 @@ class VajraService : AccessibilityService() {
     }
 
     /** Like a person: if it isn't on screen, scroll down a few times looking for it, then tap it. */
-    fun scrollAndTap(names: List<String>, maxScrolls: Int = 5): String? {
+    fun scrollAndTap(names: List<String>, maxScrolls: Int = 5, budgetMs: Long = 6000): String? {
         val scrollables = visibleNodes().filter { it.isScrollable }
         if (scrollables.isEmpty()) return null // nothing to scroll here
         // Already scrolled down (e.g. after going back to a list)? Look above first, like a person would.
+        // At the top already: only down (going back up over what was just seen cost up to 10 more scrolls, Dec 19 2026:
+        // a missed tap took 20-30 s before the agent got it). The whole search stops after [budgetMs].
         val scrolledDown = scrollables.any { n -> n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD } }
-        for (dir in if (scrolledDown) listOf("up", "down") else listOf("down", "up")) {
+        val t0 = System.currentTimeMillis()
+        for (dir in if (scrolledDown) listOf("up", "down") else listOf("down")) {
             for (i in 0 until if (dir == "down") maxScrolls else maxScrolls * 2) {
-                if (Agent.halting) return null
+                if (Agent.halting || System.currentTimeMillis() - t0 > budgetMs) return null
                 val before = screenSignature()
                 scroll(null, dir)
                 waitForSettle(500)
