@@ -879,6 +879,15 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             if (!VerifyText.report("Turned on Wi-Fi.", VerifyText.Verdict(VerifyText.Kind.DONE, "switch shows on")).contains("Checked on screen: switch shows on")) out.add("[verify] checked report")
             if (!LiveText.PROMPT.contains("Not done yet")) out.add("[verify] Live is told about 'Not done yet'")
         }
+        // Long tasks (Dec 20 2026, Harshad: "play 2048" played a YouTube video; drawing/editing stopped after 15 turns).
+        for (c in listOf("play 2048", "play 2048 for me", "play sudoku", "play chess", "play the snake game"))
+            if (Router.plan(c).any { it.contains("play_media") }) out.add("[long] a game isn't a video: $c -> ${Router.plan(c)}")
+        for (c in listOf("play 2048 until the game is over", "draw a cat in excalidraw", "edit this photo and make it brighter", "solve this sudoku",
+                "colour the petals red", "crop this picture and save it"))
+            if (!AgentText.longTask(c)) out.add("[long] long task: $c")
+        for (c in listOf("play shape of you on spotify", "play the next song", "open settings", "send hi to Riya", "play a video on youtube"))
+            if (AgentText.longTask(c)) out.add("[long] not a long task: $c")
+        if (Router.plan("play shape of you").none { it.contains("play_media") }) out.add("[long] songs still play: ${Router.plan("play shape of you")}")
         // Phrasings found by the 1,000-scenario run.
         for ((c, want) in listOf(
             "show Dadar on the map" to "site_search(site=maps, q=Dadar)",

@@ -47,7 +47,7 @@ class Agent private constructor(private val context: Context) {
     @Volatile private var onDone: ((String) -> Unit)? = null
 
     /** Runs a command and waits for its result (for Vajra Live's do_task). Null if another task is running. */
-    fun runAndWait(command: String, timeoutMs: Long = 240_000): String? {
+    fun runAndWait(command: String, timeoutMs: Long = if (AgentText.longTask(command)) 21 * 60_000L else 240_000L): String? {
         if (running) return null
         val latch = java.util.concurrent.CountDownLatch(1)
         var out = "No result."
@@ -498,7 +498,8 @@ class Agent private constructor(private val context: Context) {
         if (!VerifyText.needsCheck(result, plan, sensitive)) return result
         val first = verify(service, task, result) ?: return result
         if (first.kind != VerifyText.Kind.NOT_DONE) return VerifyText.report(result, first)
-        if (stopped.get() || !VerifyText.safeToRetry(task, result, plan)) return VerifyText.report(result, first)
+        // A finished game or drawing isn't redone because it didn't come out as hoped.
+        if (stopped.get() || AgentText.longTask(task) || !VerifyText.safeToRetry(task, result, plan)) return VerifyText.report(result, first)
         service.setStatus("Not done yet: finishing it...")
         log("Second try by the screen agent: ${first.note}")
         val again = AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, VerifyText.retryGoal(task, first), ArrayList())

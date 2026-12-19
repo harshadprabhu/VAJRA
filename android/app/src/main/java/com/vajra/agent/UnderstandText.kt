@@ -34,6 +34,7 @@ Each step is one of:
 {"do":"call","person":"Mom"}
 {"do":"command","text":"set an alarm for 6:30 am tomorrow"}   (phone things: alarms, timers, reminders, settings switches, brightness, volume, music, maps/directions, web or YouTube searches, notes, lists, photos, screenshots)
 {"do":"screen","app":"Settings","text":"change the screen timeout to 2 minutes"}   (anything done by tapping inside an app)
+{"do":"screen","app":"2048","text":"play 2048 until the game is over"}   (games, drawing, painting, photo/video editing, puzzles: ONE screen step with the whole goal; never "command")
 {"do":"read","text":"what travel time does Maps show","out":"eta"}   (look at the screen and note one fact; later steps may use {eta})
 {"do":"answer","text":"..."}   (a question you can answer yourself, no phone action)
 {"do":"pay","person":"Madhura","amount":"5000","app":"GPay"}

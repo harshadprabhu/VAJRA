@@ -2,6 +2,24 @@ package com.vajra.agent
 
 /** The Vajra Agent's command language: what the AI writes, parsed exactly (pure, unit-tested). */
 object AgentText {
+    /**
+     * A long task (Harshad, Dec 20 2026: "play 2048", "draw", "edit" did nothing): playing a game, drawing, painting, editing
+     * a photo/video/document, solving a puzzle. The agent keeps going (up to LONG_TURNS turns or 20 min), looks at the
+     * picture every turn, writes several moves per reply, and isn't "stuck" just because the controls look the same.
+     */
+    fun longTask(goal: String): Boolean = Regex(
+        "\\b(?:play(?:ing)?|solve|win|beat|finish the level|draw|drawing|sketch|paint|colou?r(?: in)?|doodle|edit|retouch|crop|trim|enhance|" +
+            "filters?|collage|design|animate|decorate|game|puzzle|sudoku|2048|chess|wordle|crossword|level)\\b", RegexOption.IGNORE_CASE)
+        .containsMatchIn(goal) && !Regex("\\b(?:play|playing)\\b.*\\b(?:song|songs|music|video|videos|podcast|movie|episode|track)\\b|\\b(?:on|in) (?:youtube|spotify|jiosaavn|gaana)\\b",
+            RegexOption.IGNORE_CASE).containsMatchIn(goal)
+
+    const val LONG_TURNS = 150
+    const val LONG_NOTE = "This is a LONG task (a game, a drawing or an edit): keep working turn after turn until it's really finished; " +
+        "don't stop early and don't ask. Each turn, look at the picture and write several moves (e.g. up to 6 swipes in a game, " +
+        "several strokes in a drawing) that make sense together. Games: read the board from the picture, think about which move is best, " +
+        "keep playing until you win or the game is over (then say done with the score). Drawing: build it up part by part. Editing: use " +
+        "the app's tools, then save. Say done only when it's complete.\n"
+
     const val PROMPT = """You are Vajra, operating an Android phone for the user, fast and carefully like a skilled person.
 You get the goal, what was done so far, and the current screen as numbered elements [N] with their kind, label, flags and position @x,y (0-1000). Sometimes also a screenshot with the same numbers drawn on it.
 Reply ONLY with commands, one per line:

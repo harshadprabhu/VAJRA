@@ -515,3 +515,15 @@ accessibility), not screenshots or video.
   PROMPT: say done only when checked; on "Not done yet" say what's missing and offer to try again.
 - Never photographs a screen asking for a PIN/password/OTP/CVV/card number. Switch: Prefs.verifyOnScreen (default on).
   Tests: NluCorpus [verify].
+
+## Long tasks: games, drawing, editing (Dec 20 2026, Harshad: "play 2048 doesn't do anything... I can ask it to draw, to edit")
+
+- Causes: "play 2048" was Rules.media -> YouTube video "2048"; the screen agent stopped after MAX_TURNS=15 turns, gave up after
+  4 turns without control changes and only sometimes sent a picture; Live's do_task waited at most 4 min.
+- Now: AgentText.longTask(goal) (play/solve/win/draw/sketch/paint/colour/edit/crop/filter/design/game/puzzle..., not songs/
+  videos) -> up to LONG_TURNS=150 turns or 20 min, a picture EVERY turn, LONG_NOTE in the prompt (keep going, several moves per
+  reply, read the board, say done only when complete), stuck limits 6/8 instead of 3/4. runAndWait waits 21 min for long
+  tasks. Rules.media's game guard lists 2048/sudoku/chess/wordle/... and "for me"/"and win". UnderstandText.PROMPT sends games/
+  drawing/editing as ONE screen step. Checked-on-screen never redoes a long task. Tests: NluCorpus [long].
+- Idea not built yet: a 2048 solver in code (AI finds the board once, on-phone OCR reads tiles, expectimax picks moves, no AI
+  call per move) - much faster and stronger than an AI call per move.

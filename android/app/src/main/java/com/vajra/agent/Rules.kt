@@ -520,7 +520,7 @@ object Rules {
         }
         re("^play (.+?)(?: (?:on|in) (youtube|spotify|youtube music|yt music|jiosaavn|saavn|gaana|wynk))?$").matchEntire(c)?.let {
             val named = it.groupValues[2].isNotEmpty()
-            if (!named && re("\\b(?:game|games|chess|ludo|puzzle|online|chrome|browser|website|level)\\b|\\b(?:on|in) (?!youtube|spotify|yt|jio|saavn|gaana|wynk)\\w+$")
+            if (!named && re("\\b(?:game|games|chess|ludo|puzzle|online|chrome|browser|website|level|2048|sudoku|tetris|snake|wordle|solitaire|minesweeper|crossword|tic ?tac ?toe|candy crush|subway surfers?|temple run|pubg|bgmi|free ?fire|carrom|uno|for me|and win|and solve|it for me)\\b|\\b(?:on|in) (?!youtube|spotify|yt|jio|saavn|gaana|wynk)\\w+$")
                     .containsMatchIn(it.groupValues[1] + " " + it.groupValues[0].substringAfter(it.groupValues[1])))
                 return null
             val what = (if (it.groupValues[2].equals("youtube", true)) it.groupValues[1] else it.groupValues[1].replace(re("\\b(?:song|songs|music|gaane|gana)$"), ""))

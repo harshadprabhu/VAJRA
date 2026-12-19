@@ -101,8 +101,12 @@ class AgentLoop(
         // The app map: if the request is about a screen the map knows, drive there by name (no AI), then the AI finishes.
         try { AppMap.go(service, goal) { log(it) }?.let { history.add("${history.size + 1}. (Vajra's app map) went to the \"$it\" screen") } } catch (_: Exception) {}
         var mapFrom: String? = null; var mapTap: String? = null
-        for (turn in 1..MAX_TURNS) {
+        val long = AgentText.longTask(goal)
+        val maxTurns = if (long) AgentText.LONG_TURNS else MAX_TURNS
+        if (long) log("Long task: up to ${AgentText.LONG_TURNS} turns, the picture every turn")
+        for (turn in 1..maxTurns) {
             if (stopped()) return "Stopped by you."
+            if (long && System.currentTimeMillis() - t0 > 20 * 60_000L) return "I worked on \"$goal\" for 20 minutes and stopped. Say \"carry on\" to keep going."
             // --- LOOK ---
             val tl = System.currentTimeMillis()
             val elements = service.snapshot()
@@ -127,13 +131,14 @@ class AgentLoop(
             val zoom = zoomBox; zoomBox = null
             val unlabeled = Regex("\\(no label\\)").findAll(elements).count()
             // A picture costs about a second; send it when words aren't enough.
-            val needPicture = prefs.cloudCanSee && (wantsLook || lastFailed || stuck > 0 || ids.size < 8 || service.needsEyes() ||
+            val needPicture = prefs.cloudCanSee && (long || wantsLook || lastFailed || stuck > 0 || ids.size < 8 || service.needsEyes() ||
                 unlabeled * 3 > ids.size)
             val ts = System.currentTimeMillis()
             val shot = if (zoom != null && prefs.cloudCanSee) markedScreenshot(service, ids, zoom) else if (needPicture) markedScreenshot(service, ids) else null
             val sigBefore = service.screenSignature()
             val user = buildString {
                 append("Goal: ").append(goal).append("\n")
+                if (long) append(AgentText.LONG_NOTE).append("(Turn $turn of up to $maxTurns.)\n")
                 asked?.let { append("The request, read by its grammar: ").append(it.describe())
                     .append(if (it.gesture) ". This is a hand action on the screen (see Which gesture); don't type anything.\n" else ".\n") }
                 if (card != null) append("Task card (fixed; type ONLY these exact texts):\n").append(card.describe()).append("\n")
@@ -297,18 +302,18 @@ class AgentLoop(
             if (aiFailed) continue
             if (acted == 0 && !wantsLook && !lastFailed) {
                 stuck++
-                if (stuck >= 3) return "I couldn't work out the next step for \"$goal\". Can you tell me a bit more?"
+                if (stuck >= (if (long) 6 else 3)) return "I couldn't work out the next step for \"$goal\". Can you tell me a bit more?"
                 continue
             }
             if (!changed) service.waitForSettle(500)
             // Drawing changes the picture, not the screen's elements: it isn't being stuck.
             stuck = if (acted > drew && service.screenSignature() == sigBefore && !lastFailed) stuck + 1 else 0
-            if (stuck >= 4) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
+            if (stuck >= (if (long) 8 else 4)) return "I'm stuck on this screen (my steps aren't changing anything). Tell me what to tap, or try another way."
             // Stuck twice: the fast judge says whether the approach itself is wrong, and what to do instead.
             if (stuck >= 2 && staleAsked < 2) { staleAsked++; stale(service, goal, history, provider, app)?.let { history.add("${history.size + 1}. judge: $it") } }
         }
         conductor.order(ConductorText.Job.ACT, service.currentPackage()).firstOrNull()?.let { conductor.record(it, service.currentPackage(), false, System.currentTimeMillis() - t0) }
-        return "I stopped after $MAX_TURNS steps without finishing \"$goal\"."
+        return "I stopped after $maxTurns steps without finishing \"$goal\"."
     }
 
     /**
