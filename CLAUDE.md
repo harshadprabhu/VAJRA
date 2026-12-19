@@ -315,6 +315,14 @@ accessibility), not screenshots or video.
   recogniser only when speech begins (the first ~0.3 s may be clipped in this fallback). Vajra also says once per 30 min
   why it's on the fallback (Overlay.tellFallback, reason from Live/AI-ears failures in the log).
 
+- Settings, "Which AI does what" (Harshad, Dec 20 2026: Gemini, AI ears and other AIs had vanished and hearing sat on the
+  phone recogniser): the phone had lost its Gemini/Groq keys, and the chips + hearing list showed only AIs with a key, and
+  choosing "phone's own recogniser" set liveMode=aiEars=false for good. Now every AI is a chip (no key: faint "+ Name", tap
+  opens its key form, MainActivity.openKeyForm); hearing always offers Live / AI ears / phone (each says the key it needs,
+  picking one without its key opens that form; switching restarts listening at once); a saved key (Save or clipboard)
+  adds the AI to swarmMembers (a saved members list used to leave a new key switched off) and moves hearing off the phone
+  recogniser (MainActivity.keyAdded).
+
 ## Everyday phrasing, hints, waits (Dec 19 2026, Harshad approved after the accuracy/speed review)
 
 - Messages: VERB lists the long forms first ("whatsapp message|text message|sms message" before "message"/"whatsapp"):

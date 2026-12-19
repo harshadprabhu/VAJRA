@@ -47,10 +47,12 @@ class MainActivity : Activity() {
     private fun jobChoices(job: String): List<Pair<String, String>> {
         val on = Providers.ALL.filter { prefs.usable(it) }
         return when (job) {
-            "hearing" -> listOfNotNull(
-                ("live" to "Vajra Live (Gemini's voice)").takeIf { prefs.usable(Providers.GEMINI) },
-                ("ears" to "AI ears (an AI writes down your words)").takeIf { Stt.providers(prefs).isNotEmpty() },
-                "phone" to "The phone's own recogniser")
+            // All three are always offered (Dec 20 2026: with the keys gone, Live and AI ears vanished from this list and
+            // hearing sat on the beeping phone recogniser); one that needs a key says so and opens its key form.
+            "hearing" -> listOf(
+                "live" to "Vajra Live (Gemini's voice)" + if (prefs.usable(Providers.GEMINI)) "" else " · add a Gemini key",
+                "ears" to "AI ears (an AI writes down your words)" + if (Stt.providers(prefs).isNotEmpty()) "" else " · add a Groq key",
+                "phone" to "The phone's own recogniser (plays a tone)")
             "stt" -> listOf("auto" to "Automatic (fastest first)") +
                 listOf(Providers.GROQ, Providers.MISTRAL, Providers.GEMINI).filter { prefs.usable(it) }.map { it to name(it) }
             "web" -> listOf("auto" to "Automatic (Perplexity if on)", "off" to "Off") + on.map { it to name(it) }
@@ -63,8 +65,48 @@ class MainActivity : Activity() {
         else -> prefs.roleFor(job)
     }
 
+    /** What the hearing row shows: the choice in use, and why, when Live or AI ears was chosen but has no key. */
+    private fun hearingLabel(): String {
+        val cur = jobValue("hearing")
+        return when {
+            cur != "phone" -> jobChoices("hearing").first { it.first == cur }.second
+            prefs.liveMode || prefs.aiEars -> "The phone's own recogniser (no Gemini or Groq key on this phone yet)"
+            else -> "The phone's own recogniser (plays a tone)"
+        }
+    }
+
+    /** A key was saved: that AI is switched on, and hearing moves off the phone recogniser if it can. */
+    private fun keyAdded(p: String) {
+        if (!prefs.readyFor(p)) return
+        prefs.swarmMembers = prefs.swarmMembers + p
+        if (p == Providers.GEMINI && !prefs.liveMode && !prefs.aiEars) { prefs.liveMode = true; prefs.aiEars = true }
+        if (p == Providers.GEMINI || p == Providers.GROQ || p == Providers.MISTRAL) {
+            if (!prefs.aiEars && !prefs.liveMode) prefs.aiEars = true
+            VajraService.instance?.let { s -> s.overlayOrNull()?.let { o -> if (o.listening) { o.setListening(false); o.setListening(true) } } }
+        }
+    }
+
+    /** Open the key form of [p] in "Your AI" and scroll to it. */
+    private fun openKeyForm(p: String) {
+        if (!::aiDetails.isInitialized) return
+        showDetails(p)
+        scroller.post { scroller.smoothScrollTo(0, aiCard.top) }
+        toast("Add your ${Providers.label(p).substringBefore(" (")} key here")
+    }
+
     private fun setJob(job: String, v: String) {
-        if (job == "hearing") { prefs.liveMode = v == "live"; prefs.aiEars = v != "phone"; toast("Mute and unmute the bubble to switch") }
+        if (job == "hearing") {
+            prefs.liveMode = v == "live"; prefs.aiEars = v != "phone"
+            when {
+                v == "live" && !prefs.usable(Providers.GEMINI) -> openKeyForm(Providers.GEMINI)
+                v == "ears" && Stt.providers(prefs).isEmpty() -> openKeyForm(Providers.GROQ)
+                else -> {
+                    // Switch now (it used to wait for a mute and unmute of the bubble).
+                    VajraService.instance?.overlayOrNull()?.let { o -> if (o.listening) { o.setListening(false); o.setListening(true) } }
+                    toast("Hearing switched")
+                }
+            }
+        }
         else prefs.setRole(job, v)
         refreshSwarm(); refreshHero()
     }
@@ -83,7 +125,8 @@ class MainActivity : Activity() {
         for ((job, title) in JOBS) {
             val choices = jobChoices(job)
             val cur = jobValue(job)
-            val label = choices.firstOrNull { it.first == cur }?.second ?: (if (cur == "auto") "Automatic" else "${name(cur)} (switched off)")
+            val label = if (job == "hearing") hearingLabel()
+                else choices.firstOrNull { it.first == cur }?.second ?: (if (cur == "auto") "Automatic" else "${name(cur)} (switched off)")
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(0, ui.px(10), 0, ui.px(10)); isClickable = true
                 addView(ui.text(title, 14.5f, Ui.TEXT, ui.medium))
@@ -633,6 +676,7 @@ class MainActivity : Activity() {
                     url?.let { prefs.baseUrl = it.text.toString() }
                     prefs.setKeyFor(p, key.text.toString())
                     prefs.setModelFor(p, model.text.toString())
+                    keyAdded(p)
                     refreshAi(); refreshHero(); refreshSwarm()
                     toast("Saved")
                     // Ask the provider which models it has and pick a strong and a fast one automatically.
@@ -660,6 +704,7 @@ class MainActivity : Activity() {
         if (key == prefs.keyFor(p)) return
         prefs.setKeyFor(p, key)
         prefs.provider = p
+        keyAdded(p)
         refreshAll()
         val name = Providers.label(p).substringBefore(" (")
         toast("$name key added. You're ready.")
@@ -672,11 +717,15 @@ class MainActivity : Activity() {
         if (!::swarmChips.isInitialized) return
         swarmChips.removeAllViews()
         refreshJobs()
-        for (m in Providers.ALL.filter { prefs.readyFor(it) } + Swarm.PHONE) {
+        // Every AI is listed (Dec 20 2026: only the ones with a key were, so Gemini, Groq... vanished when their keys did).
+        // Set up first; the rest faint with "+": tapping one opens its key form.
+        val all = Providers.ALL.filter { prefs.readyFor(it) } +
+            Providers.ALL.filter { !prefs.readyFor(it) && it != Providers.FREE && it != Providers.CUSTOM } + Swarm.PHONE
+        for (m in all) {
             val ready = if (m == Swarm.PHONE) LocalModel.isDownloaded(this) else prefs.readyFor(m)
             val picked = m in prefs.swarmMembers
             val label = if (m == Swarm.PHONE) "On-phone" else Providers.label(m).substringBefore(" (")
-            swarmChips.addView(ui.text(if (picked && ready) "✓  $label" else label, 13.5f,
+            swarmChips.addView(ui.text(if (picked && ready) "✓  $label" else if (!ready && m != Swarm.PHONE) "+  $label" else label, 13.5f,
                 when { !ready -> Ui.FAINT; picked -> Ui.TEXT; else -> Ui.SUB }, ui.medium).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = ui.pxf(100f)
@@ -686,7 +735,7 @@ class MainActivity : Activity() {
                 setPadding(ui.px(14), ui.px(8), ui.px(14), ui.px(8))
                 isClickable = true
                 setOnClickListener {
-                    if (!ready) { toast(if (m == Swarm.PHONE) "Download the on-phone model first" else "Set up $label in Your AI first"); return@setOnClickListener }
+                    if (!ready) { if (m == Swarm.PHONE) toast("Download the on-phone model first") else openKeyForm(m); return@setOnClickListener }
                     prefs.swarmMembers = if (picked) prefs.swarmMembers - m else prefs.swarmMembers + m
                     it.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
                     refreshSwarm(); refreshHero()
