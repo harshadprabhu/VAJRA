@@ -20,7 +20,9 @@ class Prefs(context: Context) {
 
     /** "local_first" (default), "local_only" or "server_only". */
     var mode: String
-        get() = sp.getString("mode", MODE_LOCAL_FIRST) ?: MODE_LOCAL_FIRST
+        // Not chosen yet: with a cloud AI connected the AI does the thinking (the phone model was slower and weaker);
+        // phone first only when there's no cloud AI. A choice you made stays.
+        get() = sp.getString("mode", null) ?: if (isConfigured) MODE_SERVER_ONLY else MODE_LOCAL_FIRST
         set(v) = sp.edit().putString("mode", v).apply()
 
     /** Show the floating Vajra bubble over other apps. */

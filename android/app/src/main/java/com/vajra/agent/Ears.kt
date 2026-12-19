@@ -21,6 +21,8 @@ class Ears(
     private val onFail: (String) -> Unit,
     /** Is this already a whole command the instant rules understand? Then Vajra acts in the pause, not after it. */
     private val isComplete: (String) -> Boolean = { false },
+    /** What you've said so far (each pause's early transcript), for acting while you talk. */
+    private val onPartial: (String) -> Unit = {},
 ) {
     @Volatile var running = false
         private set
@@ -52,6 +54,7 @@ class Ears(
             earlyBusy = false
             if (id != utterance || text.isNullOrBlank()) return@execute
             earlyText = text
+            if (!deliveredEarly) try { onPartial(text) } catch (_: Exception) {}
             // Still quiet, and it's a complete instant command: act now instead of after the end-of-speech wait.
             if (earlyValid && !deliveredEarly && isComplete(text)) {
                 deliveredEarly = true

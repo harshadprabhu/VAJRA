@@ -17,16 +17,21 @@ import java.net.URLEncoder
  */
 class Skills(private val context: Context, private val log: (String) -> Unit) {
 
-    fun tryRun(service: VajraService, command: String): String? {
+    /** [yours] = your own words when the voice model retold the request (Vajra Live): their names and text win. */
+    fun tryRun(service: VajraService, command: String, yours: String = ""): String? {
         val cmd = Rules.skill(command) ?: return null
         return when (cmd.kind) {
             "lens" -> lens(service)
             "diagram" -> diagram(service)
             "message" -> {
+                val own = yours.takeIf { it.isNotBlank() }?.let { Rules.skill(Lang.normalise(it)) }?.takeIf { it.kind == "message" }
+                val c = own ?: cmd
+                // Names heard both ways are tried; the one that fits a saved contact best is used.
+                val alts = listOfNotNull(cmd["name"].takeIf { own != null && it.isNotBlank() })
                 // Two-word names: "message harshad prabhu" -> the contact "Harshad Prabhu", not "Harshad" + text.
-                val two = cmd["name2"].takeIf { it.isNotBlank() }?.let { n -> findContact(n)?.takeIf { it.first.lowercase().contains(n.lowercase()) } }
-                if (two != null) message(service, cmd["name2"], cmd["channel"], cmd["what2"])
-                else message(service, cmd["name"], cmd["channel"], cmd["what"])
+                val two = c["name2"].takeIf { it.isNotBlank() }?.let { n -> findContact(n)?.takeIf { RecipientText.exact(n, it.first) } }
+                if (two != null) message(service, c["name2"], c["channel"], c["what2"], alts)
+                else message(service, c["name"], c["channel"], c["what"], alts)
             }
             else -> null
         }
@@ -89,7 +94,7 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     // ---------------- Messages (WhatsApp / SMS) ----------------
 
-    private fun message(service: VajraService, name: String, channel: String, what: String): String {
+    private fun message(service: VajraService, name: String, channel: String, what: String, alts: List<String> = emptyList()): String {
         log("Skill: message \"$name\" on $channel about: $what")
 
         // A number said as the recipient ("send sms to 98765 43210") needs no contact.
@@ -98,7 +103,18 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
         if (!byNumber && context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             return "Allow Contacts access in the Vajra app so I can find $name."
         }
-        val contact = if (byNumber) digitsOnly to digitsOnly else findContact(name) ?: return "I couldn't find \"$name\" in your contacts."
+        val channelName = if (channel == "whatsapp") "WhatsApp" else "SMS"
+        val contact = if (byNumber) digitsOnly to digitsOnly else {
+            // Never a silent guess: a name that isn't exactly one saved person is said back and needs your yes.
+            val book = allContacts()
+            val picks = (listOf(name) + alts).distinct().mapNotNull { n -> RecipientText.pick(n, book.map { it.second })?.let { n to it } }
+            val (heardAs, p) = picks.firstOrNull { it.second.sure } ?: picks.maxByOrNull { RecipientText.score(it.first, it.second.best) }
+                ?: return "I couldn't find \"$name\" in your contacts. Say the name as it's saved."
+            log("Recipient: \"$heardAs\" -> ${p.best}" + (if (p.sure) "" else " (not sure" + (if (p.others.isNotEmpty()) "; also ${p.others.joinToString()}" else "") + ")"))
+            if (!p.sure && !service.askConfirm(RecipientText.question(p, channelName))) return "Not sent. Say the person's name as it's saved in your contacts."
+            val number = book.firstOrNull { it.second.name.trim() == p.best }?.first ?: return "I couldn't find a number for ${p.best}."
+            p.best to number
+        }
         // Words you said are sent as you said them; only instructions ("ask if he's free",
         // "about the meeting", "say hi") are written into a message.
         val literal = !Regex("^(?:if|whether|about|regarding|re|asking|to ask|ask|tell|say|saying|that (?:he|she|they|we)|to (?:say|tell|ask|bring|come|call|check|send|get|buy|meet))\\b",
@@ -140,8 +156,31 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
             service.tapAnyLabel(listOf("cancel", "ok"), ocrFallback = false)
             return "Couldn't send: ${contact.first}'s number ${contact.second} isn't on WhatsApp."
         }
+        // The chat that opened must be this person's before Send is pressed (a wrong number or a stale chat is never sent to).
+        if (!byNumber && RecipientText.titleMatches(service.topTexts(), contact.first, contact.second) == false) {
+            log("Not sent: the chat on screen (${service.topTexts().take(3).joinToString(" / ")}) isn't ${contact.first}")
+            return "I didn't send it: the chat that opened isn't ${contact.first}. The message is typed there, not sent."
+        }
         if (service.pressSend(8000L)) return "Sent to ${contact.first}: \"$text\""
         return "Opened the chat with the message ready, but I couldn't press Send."
+    }
+
+    /** Every saved phone number with its contact's name: (number, person). */
+    private fun allContacts(): List<Pair<String, RecipientText.Person>> {
+        val out = ArrayList<Pair<String, RecipientText.Person>>()
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.STARRED, ContactsContract.CommonDataKinds.Phone.TIMES_CONTACTED),
+            null, null, ContactsContract.CommonDataKinds.Phone.STARRED + " DESC"
+        )?.use { cur ->
+            while (cur.moveToNext() && out.size < 5000) {
+                val display = cur.getString(0) ?: continue
+                val number = cur.getString(1) ?: continue
+                out.add(number to RecipientText.Person(display, cur.getInt(2) == 1, cur.getInt(3)))
+            }
+        }
+        return out
     }
 
     /** Best contact match for a spoken name: (display name, phone number). */
@@ -200,6 +239,19 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
 
     private fun draft(service: VajraService, contactName: String, request: String): String {
         val first = contactName.split(" ").first()
+        // With a cloud AI connected, the fastest one writes it (seconds); the on-phone model (loading 2.6 GB first) is
+        // only for when there's no internet AI (Harshad, Dec 19 2026: the phone model was slowing things down).
+        val prefs = Prefs(context)
+        if (prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) {
+            try {
+                val c = Conductor(context, prefs)
+                val order = c.order(ConductorText.Job.QUICK, service.currentPackage())
+                val reply = c.withFallback(order, service.currentPackage(), log) { p ->
+                    LlmClient(prefs).chat(DRAFT_PROMPT, "Recipient's first name: $first\nWhat the owner wants: $request\nMessage:", provider = p, maxTokens = 120, fast = true)
+                }.trim().trim('"').lines().firstOrNull { it.isNotBlank() }?.trim()?.trim('"') ?: ""
+                if (reply.split(Regex("\\W+")).count { it.isNotBlank() } >= 3 && reply.length <= 400) return reply
+            } catch (_: Exception) {}
+        }
         if (LocalModel.isDownloaded(context)) {
             try {
                 ensureLoaded(service)

@@ -361,6 +361,25 @@ accessibility), not screenshots or video.
 - isQuestion no longer reads Hinglish "is photo ko select karo" as a yes/no question; "select this X" goes to the agent
   (long press), not a tap on a label "this X". e2e gesture scenarios (32 sayings, English + Hinglish) in phrasings.tsv.
 
+## Right person, every time (Dec 19 2026, Harshad: "asked it to message Rajwal, it sent it to someone random")
+
+- Causes found: Vajra Live sent "task\n(Your exact words: ...)" and the rules read the note as part of the message; Live's
+  transcription has no name hints (heard "Rajwal" for a saved "Prajwal"); contacts were matched by LIKE '%name%' and the
+  top score won silently; the screen resolver took "raj" as the start of "rajan" (any prefix or substring).
+- Now: RecipientText (pure, tested [recipient]) scores every saved name word by word; a near spelling or two people with
+  the same name is never "sure" and Vajra says the name back and waits for a yes (even with "ask before sending" off);
+  before Send the chat's title (VajraService.topTexts) must show that person or number, else not sent. Agent.run splits
+  Live's note off (RecipientText.splitExact); the message skill uses your own words. Live gets the saved contact/app
+  names in its instructions. AgentLoop asks before tapping Send in a chat whose title isn't the card's person.
+  Resolver matches whole words only (mid-word = no match).
+- Screen list: loose texts a tappable row already carries are not listed again (a chat row was 3-4 elements and ate the
+  90 places); rows carry 3 inner texts; the popup flag/dialog words now reach a pop-up's children (dialog safety read
+  nothing before).
+- Drafts and screen summaries use the connected cloud AI; the phone model only offline. Mode default (unset) = AI only
+  when a cloud AI is connected.
+- Acting while you talk now also runs with AI ears (each pause's early transcript), never while media plays or a
+  question waits; it still never sends, calls or picks a contact.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

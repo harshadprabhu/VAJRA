@@ -134,7 +134,11 @@ class Agent private constructor(private val context: Context) {
 
     private fun run(service: VajraService, rawCommand: String, goHome: Boolean): String {
         // Understand lazy / Hinglish phrasing first: "umm whatsapp kholo" -> "open WhatsApp".
-        var fullCommand = Lang.normalise(rawCommand)
+        // Vajra Live sends "task\n(Your exact words: ...)": the rules read the task alone (the note used to land inside the
+        // message), your own words go to the message skill and the screen agent.
+        val (taskPart, yours) = RecipientText.splitExact(rawCommand)
+        var fullCommand = Lang.normalise(taskPart)
+        fun withYours(c: String) = if (yours.isNotBlank()) "$c\n(Your exact words: \"$yours\")" else c
         if (Regex("^(?:again|do (?:it|that) again|repeat(?: that| the last(?: command)?| it)?|same again|one more time)$",
                 RegexOption.IGNORE_CASE).matches(fullCommand)) {
             fullCommand = lastCommand ?: return "There's nothing to repeat yet."
@@ -170,9 +174,9 @@ class Agent private constructor(private val context: Context) {
         val allInstant = Router.allInstant(fullCommand, ctxNow)
         if (allInstant) log("All ${Intents.clauses(Lang.normalise(fullCommand)).size} parts are instant: no planning call")
         if (!allInstant && MultiText.worth(fullCommand) && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY)
-            runPlan(service, fullCommand)?.let { return it }
+            runPlan(service, withYours(fullCommand))?.let { return it }
         if (!Rules.splitIsBetter(fullCommand, ctxNow)) {
-            timed("skills") { skills.tryRun(service, fullCommand) }?.let { return it }
+            timed("skills") { skills.tryRun(service, fullCommand, yours) }?.let { return it }
             // Inside an app, "play any video" / "search for X" / "tap continue" act IN that app.
             timed("in-app") { InApp.tryRun(service, fullCommand) }?.let { return it }
             timed("everyday") { everyday.tryRun(service, fullCommand) }?.let { return it }
@@ -268,7 +272,7 @@ class Agent private constructor(private val context: Context) {
         // New tasks: the Vajra Agent looks at the screen, the AI writes exact steps (tap #N, type...),
         // each runs the moment it is written, and Vajra looks again after every screen change.
         // The agent gets your whole request (not just the leftover part), plus what's already done.
-        AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, fullCommand, history)?.let { return it }
+        AgentLoop(context, prefs, { stopped.get() }, ::log).run(service, withYours(fullCommand), history)?.let { return it }
         // No cloud AI set up: the phone's own model plans instead.
         planAndRun(service, command, history)?.let { return it }
         val trainingPairs = ArrayList<Pair<String, String>>()

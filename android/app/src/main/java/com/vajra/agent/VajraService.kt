@@ -137,18 +137,24 @@ class VajraService : AccessibilityService() {
 
     /** The words inside an element that has none of its own (a list row, a card): what a person reads on it. */
     private fun innerText(n: AccessibilityNodeInfo, depth: Int = 0, acc: MutableList<String> = ArrayList()): List<String> {
-        if (depth > 2 || acc.size >= 2) return acc
+        if (depth > 2 || acc.size >= 3) return acc
         for (i in 0 until n.childCount) {
             val c = n.getChild(i) ?: continue
             val t = (c.text ?: c.contentDescription)?.toString()?.trim().orEmpty()
-            if (t.isNotEmpty() && acc.size < 2) acc.add(t.take(30))
+            if (t.isNotEmpty() && acc.size < 3) acc.add(t.take(40))
             innerText(c, depth + 1, acc)
         }
         return acc
     }
 
-    private fun walk(node: AccessibilityNodeInfo?, out: MutableList<String>, popup: Boolean = false) {
+    /**
+     * [covered] = words a tappable row above already carries (its name, last message, time). Listing them again as loose
+     * text split one chat row into 3-4 elements: a chat list of 10 rows used 40 of the 90 places, the rest of the screen
+     * went unseen, and the AI picked a name's text instead of its row.
+     */
+    private fun walk(node: AccessibilityNodeInfo?, out: MutableList<String>, popup: Boolean = false, covered: Set<String> = emptySet()) {
         if (node == null || nodes.size >= MAX_CONTROLS) return
+        var under = covered
         if (node.isVisibleToUser) {
             var text = node.text?.toString()?.trim().orEmpty()
             if (popup && text.isNotEmpty() && popupWords.length < 400) popupWords.append(text.take(120)).append(' ')
@@ -157,10 +163,14 @@ class VajraService : AccessibilityService() {
                 if (h.isNotEmpty() && (text.isEmpty() || text == h)) text = h
             }
             var desc = node.contentDescription?.toString()?.trim().orEmpty()
-            if (text.isEmpty() && desc.isEmpty() && node.isClickable && innerBudget-- > 0) desc = innerText(node).joinToString(" · ")
+            var inner: List<String> = emptyList()
+            if (text.isEmpty() && desc.isEmpty() && node.isClickable && innerBudget-- > 0) { inner = innerText(node); desc = inner.joinToString(" · ") }
+            if (inner.isNotEmpty()) under = inner.map { it.take(40) }.toSet()
             val viewId = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
-            val useful = node.isClickable || node.isEditable || node.isScrollable ||
-                node.isCheckable || text.isNotEmpty() || desc.isNotEmpty()
+            val loose = !node.isClickable && !node.isEditable && !node.isScrollable && !node.isCheckable
+            val repeat = loose && covered.isNotEmpty() && listOf(text, desc).filter { it.isNotEmpty() }.let { l -> l.isNotEmpty() && l.all { it.take(40) in covered } }
+            val useful = !repeat && (node.isClickable || node.isEditable || node.isScrollable ||
+                node.isCheckable || text.isNotEmpty() || desc.isNotEmpty())
             if (useful) {
                 val id = nodes.size + 1
                 nodes[id] = node
@@ -182,7 +192,7 @@ class VajraService : AccessibilityService() {
                 out.add("[$id] $kind: ${label.take(50)}" + (if (flags.isNotEmpty()) " ($flags)" else "") + " $at")
             }
         }
-        for (i in 0 until node.childCount) walk(node.getChild(i), out)
+        for (i in 0 until node.childCount) walk(node.getChild(i), out, popup, under)
     }
 
     fun hasControl(id: Int) = nodes.containsKey(id)
@@ -704,6 +714,16 @@ class VajraService : AccessibilityService() {
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
         return out
+    }
+
+    /** The words in the app's title bar (top 16% of the screen): a chat's title, a page's name. */
+    fun topTexts(): List<String> {
+        val h = resources.displayMetrics.heightPixels
+        return visibleNodes().mapNotNull { n ->
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            if (r.top > h * 16 / 100 || r.height() <= 0) return@mapNotNull null
+            (n.text ?: n.contentDescription)?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 60 }
+        }.distinct().take(12)
     }
 
     private fun labelOfNode(n: AccessibilityNodeInfo): String {

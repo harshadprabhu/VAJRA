@@ -555,6 +555,9 @@ class Overlay(private val service: VajraService) {
                     ears?.stop(); ears = null; scheduleRestart(300)
                 }
             } },
+            // Acting while you talk with AI ears too (it used to need Live or the phone recogniser, so it never ran here):
+            // each pause's transcript so far. Never while a video plays (its words aren't you) or a question waits.
+            onPartial = { t -> if (!mediaPlaying() && mode != Mode.CONFIRM && !Speaker.speaking) reactive.feed(t) },
             // Freefall: start as soon as the request is complete. Here "complete" = the instant rules fully understand
             // a short sentence; anything for the AI agent waits for the end of speech as before.
             isComplete = { t ->

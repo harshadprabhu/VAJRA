@@ -74,7 +74,7 @@ class LiveSession(private val service: VajraService, private val onFail: (String
             val w = Ws(LiveText.URL + "?key=" + prefs.keyFor(Providers.GEMINI), ::onMessage, ::onClosed)
             ws = w
             w.connect()
-            w.send(LiveText.setup(model(), handle))
+            w.send(LiveText.setup(model(), handle, try { VoiceIn.names(service, service.apps) } catch (_: Exception) { emptyList() }))
         } catch (e: Exception) {
             fail("couldn't connect (${e.message?.take(80)})")
         }

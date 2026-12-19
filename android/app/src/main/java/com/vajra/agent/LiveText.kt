@@ -37,14 +37,26 @@ object LiveText {
                 .put("required", JSONArray(required)))
         }
 
+    fun namesNote(names: List<String>): String {
+        val n = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(300)
+        if (n.isEmpty()) return ""
+        return "\n\nNames saved on this phone (people and apps). When the user says a name that sounds like one of these, write it " +
+            "in the task exactly as saved here: " + n.joinToString(", ")
+    }
+
     fun tools(): JSONArray = JSONArray().put(JSONObject().put("functionDeclarations", JSONArray()
         .put(fn("do_task", "Do something on the user's phone (any app or web page). Returns what happened, or a question for the user.",
             Triple("task", "STRING", "the user's complete request in their words, with every detail"), required = listOf("task")))))
 
-    fun setup(model: String, handle: String?): String = JSONObject().put("setup", JSONObject()
+    /**
+     * [names] = the user's contact and app names (favourites first). Live's own transcription has no word hints, so it
+     * heard "Rajwal" for a saved "Prajwal" and the task named nobody; with the names in its instructions it writes the
+     * person as saved.
+     */
+    fun setup(model: String, handle: String?, names: List<String> = emptyList()): String = JSONObject().put("setup", JSONObject()
         .put("model", "models/$model")
         .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")))
-        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", PROMPT))))
+        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", PROMPT + namesNote(names)))))
         .put("tools", tools())
         .put("inputAudioTranscription", JSONObject())
         .put("outputAudioTranscription", JSONObject())

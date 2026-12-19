@@ -482,9 +482,20 @@ class AgentLoop(
             if (Regex("^\\s*send\\b", RegexOption.IGNORE_CASE).containsMatchIn(label) && !prefs.confirmSend) return false
             return true
         }
+        // Send in a chat that isn't the person on the task card (a wrong search result, an old chat) is asked first.
+        fun wrongChat(id: Int): Pair<String, String>? {
+            if (!Regex("^\\s*send\\b", RegexOption.IGNORE_CASE).containsMatchIn(labelsNow[id].orEmpty())) return null
+            val who = activeCard?.steps?.firstOrNull { MESSAGE_STEP.containsMatchIn(it.action) && it.target.isNotBlank() }?.target ?: return null
+            val titles = service.topTexts()
+            return if (RecipientText.titleMatches(titles, who, who) == false) who to titles.firstOrNull().orEmpty() else null
+        }
         return when (cmd) {
             is AgentText.Cmd.Tap -> {
                 check(cmd.id)?.let { return it }
+                wrongChat(cmd.id)?.let { (who, title) ->
+                    if (!service.askConfirm("This chat is \"$title\", not $who. Send it here anyway?"))
+                        return "refused: the open chat is \"$title\", not $who. Open $who's own chat (search the name, pick the row that shows that name) before sending"
+                }
                 if (risky(cmd.id)) {
                     val label = labelsNow[cmd.id].orEmpty()
                     val money = MultiText.moneyWords(label) || activeCard?.steps?.any { MultiText.moneyWords(it.action) } == true
@@ -628,6 +639,7 @@ class AgentLoop(
 
     companion object {
         const val MAX_TURNS = 15
+        private val MESSAGE_STEP = Regex("\\b(?:send|message|text|reply|whatsapp|sms|chat|tell|write)\\b", RegexOption.IGNORE_CASE)
         private val RISKY = Regex("\\b(?:pay|payment|purchase|buy|checkout|place order|order now|delete|remove|uninstall|transfer|upi|post|publish|submit|confirm|sign out|log ?out|unsubscribe|send)\\b", RegexOption.IGNORE_CASE)
         private val DIALOG_RISK = Regex("\\b(?:delete|remove|erase|pay|payment|purchase|uninstall|transfer|unsubscribe|sign out|log ?out|post|publish|discard)\\b", RegexOption.IGNORE_CASE)
         private val BACKS_OUT = Regex("^(?:cancel|no|not now|don'?t.*|keep.*|close|back|dismiss|never mind|later|रद्द करें|नहीं)$", RegexOption.IGNORE_CASE)

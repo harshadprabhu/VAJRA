@@ -967,6 +967,42 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     }
 
     /** Vajra Live: the session setup and reading what Gemini's Live API sends. */
+    fun recipientChecks(): List<String> {
+        val out = ArrayList<String>()
+        val book = listOf(RecipientText.Person("NJL Prajwal Bakshi"), RecipientText.Person("Prajwal Shetty"), RecipientText.Person("Rajan Mehta"),
+            RecipientText.Person("Raj"), RecipientText.Person("Madhura Prabhu", starred = true), RecipientText.Person("Madhura Prabhu"),
+            RecipientText.Person("Amit Kumar"), RecipientText.Person("Sumit Kumar"))
+        fun pick(s: String) = RecipientText.pick(s, book)
+        // A misheard name is matched but always asked about ("Rajwal" for Prajwal), never sent blind.
+        pick("rajwal").let { if (it == null || it.sure || !it.best.contains("Prajwal")) out.add("[recipient] rajwal -> $it") }
+        // Two people with the same first name: never a silent guess.
+        pick("prajwal").let { if (it == null || it.sure || it.others.isEmpty()) out.add("[recipient] prajwal must ask: $it") }
+        // The whole name said: sure.
+        pick("prajwal shetty").let { if (it?.best != "Prajwal Shetty" || !it.sure) out.add("[recipient] prajwal shetty -> $it") }
+        // One person, one name (several numbers count once): sure.
+        pick("madhura").let { if (it?.best != "Madhura Prabhu" || !it.sure) out.add("[recipient] madhura -> $it") }
+        // "raj" is Raj, not Rajan; nobody close -> null.
+        pick("raj").let { if (it?.best != "Raj" || !it.sure) out.add("[recipient] raj -> $it") }
+        if (pick("zubin") != null) out.add("[recipient] zubin matched someone")
+        // Amit vs Sumit Kumar: "kumar" alone must ask.
+        pick("kumar").let { if (it == null || it.sure) out.add("[recipient] kumar must ask: $it") }
+        // The chat that opened must be that person's.
+        if (RecipientText.titleMatches(listOf("NJL Prajwal Bakshi", "online"), "NJL Prajwal Bakshi", "+91 98200 11223") != true) out.add("[recipient] title same person")
+        if (RecipientText.titleMatches(listOf("Rajan Mehta", "last seen today"), "NJL Prajwal Bakshi", "+91 98200 11223") != false) out.add("[recipient] title other person")
+        if (RecipientText.titleMatches(listOf("+91 98200 11223"), "NJL Prajwal Bakshi", "098200 11223") != true) out.add("[recipient] title by number")
+        if (RecipientText.titleMatches(emptyList(), "X", null) != null) out.add("[recipient] no title = unknown")
+        // Live's note never ends up inside the message, and your own words are kept.
+        val (task, words) = RecipientText.splitExact("Send a message to Rajwal saying hi\n(Your exact words: \"send a message to prajwal saying hi\")")
+        if (task != "Send a message to Rajwal saying hi" || words != "send a message to prajwal saying hi") out.add("[recipient] splitExact: $task / $words")
+        // Live is told the saved names, so it writes the person as saved.
+        if (!LiveText.setup("m", null, listOf("NJL Prajwal Bakshi")).contains("NJL Prajwal Bakshi")) out.add("[recipient] live setup lacks names")
+        // Acting while you talk never sends, calls or picks a person before you've finished.
+        for (said in listOf("send a message to prajwal saying hi and then open youtube and play", "call prajwal and then turn on dark mode now",
+                "message madhura that i am late and set an alarm for 7 and"))
+            if (ReactiveText.runnable(said, 0).isNotEmpty()) out.add("[recipient] acted early on: $said -> ${ReactiveText.runnable(said, 0)}")
+        return out
+    }
+
     fun liveChecks(): List<String> {
         val out = ArrayList<String>()
         val setup = LiveText.setup("gemini-4-live", null)
@@ -1134,7 +1170,7 @@ Settings | tap wi-fi | inapp:tap && wi-fi
     fun failures(): List<String> = CHAINS.mapNotNull { (said, want) ->
         val got = Rules.diagramChain(said)
         if (got == want) null else "[diagram] \"$said\"\n      expected: $want\n      got:      $got"
-    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + toolChecks() + conductorChecks() + earsChecks() + liveChecks() + settingsChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
+    } + planTextChecks() + swarmChecks() + recentChecks() + agentChecks() + toolChecks() + conductorChecks() + earsChecks() + liveChecks() + settingsChecks() + recipientChecks() + (if (Rules.diagramChain("an online shopping system") == null) emptyList() else listOf("[diagram] a description must not be read as boxes")) +
         cases.mapNotNull { c ->
         val ctx = if (c.where == "home") Ctx(onHome = true, hour = 10) else Ctx(onHome = false, app = c.where, hour = 10)
         val plan = Router.plan(c.said, ctx).joinToString("  ||  ")

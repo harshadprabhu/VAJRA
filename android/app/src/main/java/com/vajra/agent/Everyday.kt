@@ -542,7 +542,8 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         if (text.isBlank()) return "I can't read any text on this screen."
         if (cmd["mode"] == "read") return text.take(600)
         // With swarm mode on, or no on-device model, the chosen AI(s) do it.
-        if (prefs.swarm || (!LocalModel.isDownloaded(context) && prefs.isConfigured)) {
+        // A connected cloud AI does it (fast); the on-phone model only when there is none.
+        if (prefs.swarm || (prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY) || (!LocalModel.isDownloaded(context) && prefs.isConfigured)) {
             val q = if (cmd["mode"] == "translate") "Translate this into ${cmd["lang"]}; output only the translation"
                 else "Summarise this screen in 2-3 short sentences for someone listening"
             return Swarm.read(context, prefs, q, text) { s.setStatus(it) }

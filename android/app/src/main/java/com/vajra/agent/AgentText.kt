@@ -285,8 +285,12 @@ tap #7"""
             val score = when {
                 l == want -> 100
                 squashed -> 95
-                l.startsWith(want) || want.startsWith(l) && l.length >= 3 -> 80
-                l.contains(want) -> 65
+                // Whole words only: "raj" is not the start of "rajan", and "rajwal" doesn't start with a label "raj".
+                l.startsWith("$want ") || (want.startsWith("$l ") && l.length >= 3) -> 80
+                " $l ".contains(" $want ") -> 70
+                l.startsWith(want) && want.length >= 4 -> 60
+                " $l".contains(" $want") && want.length >= 4 -> 55
+                l.contains(want) -> 40
                 else -> {
                     val a = want.split(' ').toSet(); val b = l.split(' ').toSet()
                     val common = a.intersect(b).count { it.length > 1 }
