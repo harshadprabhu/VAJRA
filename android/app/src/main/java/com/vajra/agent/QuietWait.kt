@@ -47,7 +47,7 @@ class QuietWait(private val mediaPlaying: () -> Boolean = { false }, private val
                     for (i in 0 until n) sum += buf[i].toDouble() * buf[i]
                     // Vajra's own voice isn't you.
                     if (Speaker.speaking) continue
-                    if (vad.feed(sqrt(sum / n)) == EarsText.Vad.Event.START) { heard = true; break }
+                    if (vad.feed(sqrt(sum / n)) == EarsText.Event.START) { heard = true; break }
                 }
             } catch (_: Exception) {
             } finally {
