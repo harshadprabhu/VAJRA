@@ -73,6 +73,10 @@ class Prefs(context: Context) {
     }
 
     /** The quick model for a provider (answers, yes/no checks), or the provider's default. Blank: same as [modelFor]. */
+    /** Until when an AI's free allowance for today is used up (0 = not). Kept across restarts. */
+    fun outUntil(p: String): Long = sp.getLong("out_until_$p", 0L)
+    fun setOutUntil(p: String, t: Long) = sp.edit().putLong("out_until_$p", t).apply()
+
     fun fastModelFor(p: String): String = sp.getString("fastmodel_$p", null)?.takeIf { it.isNotBlank() && it !in Providers.RETIRED }
         ?: Providers.defaultFastModel(p).ifBlank { modelFor(p) }
     fun setFastModelFor(p: String, v: String) = sp.edit().putString("fastmodel_$p", v.trim()).apply()

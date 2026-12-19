@@ -97,6 +97,32 @@ object ConductorText {
     /** The roles for one task: who works, who double-checks, who answers quick things. */
     data class Roles(val actor: String?, val checker: String?, val quick: String?)
 
+    /**
+     * Does this refusal mean "you've used today's free allowance" (not just "slow down for a minute")?
+     * OpenRouter: free-models-per-day; Gemini: ...PerDay quota; Groq: requests per day (RPD); generic "daily".
+     */
+    fun dailyLimit(message: String?): Boolean =
+        Regex("per[ _-]?day|PerDay|daily|\\bRPD\\b|free-models-per-day|quota.*(exhaust|exceed)|exceeded your current quota",
+            RegexOption.IGNORE_CASE).containsMatchIn(message.orEmpty())
+
+    /** When a used-up daily allowance comes back: the next midnight UTC (Gemini's Pacific midnight is ~8 h later: +9 h covers both). */
+    fun allowanceBack(now: Long, provider: String): Long {
+        val day = 86_400_000L
+        val nextUtc = (now / day + 1) * day
+        return if (provider == "gemini") nextUtc + 9 * 3_600_000L else nextUtc + 60_000L
+    }
+
+    /**
+     * The relay of free AIs: who does a job when team mode is off. Your chosen AI while it has allowance; when it is
+     * used up for today (or busy this minute), the next switched-on AI takes over, best first. Pure.
+     */
+    fun relay(first: String?, rankedAllOn: List<String>, outToday: Set<String>, busyNow: Set<String>): List<String> {
+        val usable = rankedAllOn.filter { it !in outToday }
+        if (first != null && first in usable && first !in busyNow) return listOf(first)
+        val fresh = usable.filter { it !in busyNow }
+        return (fresh + usable.filter { it in busyNow }).distinct().ifEmpty { listOfNotNull(first) }
+    }
+
     fun roles(cands: List<Candidate>, needVision: Boolean): Roles {
         val act = rank(cands, Job.ACT, needVision)
         val actor = act.firstOrNull()

@@ -274,6 +274,12 @@ accessibility), not screenshots or video.
   quick (answers/planning), web (live info), stt (AI ears); plus "hearing" = Live / AI ears / phone recogniser
   (liveMode/aiEars). Conductor.order puts the chosen AI first; "Use the recommended setup" = act ChatGPT>Claude>Gemini,
   quick Groq>Cerebras>Gemini, web Perplexity, stt Groq, hearing Live. "Back each other up" = team mode.
+- Relay of free AIs (Dec 19 2026, Harshad wants Vajra free): with team mode off the screen job (ACT) still uses one AI at a
+  time, but ConductorText.relay(): your chosen AI while it has allowance; if it is busy this minute or has used TODAY's free
+  allowance (ConductorText.dailyLimit() on a 429/402/403 message -> Prefs.outUntil = ConductorText.allowanceBack: next
+  midnight UTC, Gemini +9 h), the next SWITCHED-ON AI (any usable one, not only the roles) takes over, best first. Used-up
+  AIs are skipped for every job until then, unless nothing else is on. Test hook: TEST_CONFIG --es out <provider>;
+  scenario category `relay` (`@out gemini`).
 - Team mode (`team_mode_v2`, default OFF since Dec 17 2026) uses every connected AI ticked in the Team card; off = main AI only.
 - OpenRouter fix (Dec 19 2026, Harshad: "OpenRouter didn't work"): its defaults were google/gemini-flash-latest (not on
   OpenRouter) and qwen/qwen3-30b-a3b:free (no servers), so every request failed. Now strong = thinkingmachines/inkling-2-mini

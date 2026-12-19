@@ -750,6 +750,16 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         v("<action>Wait()</action>", AgentText.Cmd.Wait)
         if (VenusText.toCmd("GetScreenshot()") !is AgentText.Cmd.Unknown) out.add("[venus] saving screenshots is not allowed")
         if (!VenusText.system("send hi", pc).contains("exact text to type: \"see you at 5\"")) out.add("[venus] the prompt carries the card's exact text")
+        // Relay of free AIs
+        if (!ConductorText.dailyLimit("Rate limit exceeded: free-models-per-day. Add 10 credits")) out.add("[relay] OpenRouter daily cap")
+        if (!ConductorText.dailyLimit("Quota exceeded for metric: generate_content_free_tier_requests, limit: 250, GenerateRequestsPerDayPerProjectPerModel")) out.add("[relay] Gemini daily quota")
+        if (ConductorText.dailyLimit("Rate limit reached for requests per minute")) out.add("[relay] per-minute is not daily")
+        if (ConductorText.relay("gemini", listOf("gemini", "openrouter", "groq"), emptySet(), emptySet()) != listOf("gemini")) out.add("[relay] yours first while it has allowance")
+        if (ConductorText.relay("gemini", listOf("gemini", "openrouter", "groq"), setOf("gemini"), emptySet()) != listOf("openrouter", "groq")) out.add("[relay] used up -> next ones")
+        if (ConductorText.relay("gemini", listOf("gemini", "openrouter"), emptySet(), setOf("gemini")) != listOf("openrouter", "gemini")) out.add("[relay] busy this minute -> next first, yours after")
+        if (ConductorText.relay("gemini", listOf("gemini"), setOf("gemini"), emptySet()) != listOf("gemini")) out.add("[relay] the only AI stays even when used up")
+        val back = ConductorText.allowanceBack(86_400_000L * 10 + 5_000L, "openrouter")
+        if (back != 86_400_000L * 11 + 60_000L) out.add("[relay] OpenRouter's allowance returns at midnight UTC")
         val g = ToolAtlas.guide()
         if (!g.contains("Eraser") || !g.contains("rub") || !g.contains("Never use Clear")) out.add("[atlas] guide missing how-to")
         return out

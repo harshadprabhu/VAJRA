@@ -80,6 +80,10 @@ n=0; pass=0; fail=0
 while IFS= read -r line <&3; do
   [[ -z "$line" || "$line" == \#* ]] && continue
   if [[ "$line" == "@home" ]]; then adb shell input keyevent KEYCODE_HOME; sleep 1.5; continue; fi
+  if [[ "$line" == @out* ]]; then
+    echo "relay" | grep -Eq "^(${ONLY})$" || continue
+    adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es out "${line#@out }" >/dev/null; echo "(${line#@out } marked as used up for today)"; continue
+  fi
   if [[ "$line" == @stoptest* ]]; then
     echo "stop" | grep -Eq "^(${ONLY})$" || continue
     # Start a long task, press Stop after 6 s: Vajra must stop within 5 s.

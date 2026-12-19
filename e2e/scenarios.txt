@@ -115,3 +115,7 @@ new ;; open messages and send hi from vajra to 5556 ;; messaging ;; ^(?!I stoppe
 new ;; open messages and send see you soon to 5556 ;; messaging ;; ^(?!I stopped|I couldn't|I'm stuck) ;; see you soon
 @home
 new ;; open chrome, go to wikipedia.org and zoom in on the page ;; com.android.chrome ;; ^(?!I stopped|I couldn't|I'm stuck) ;; -
+# Dec 19 2026: the relay of free AIs: Gemini "used up for today" -> the other switched-on AI must do the task
+@home
+@out gemini
+relay ;; find the android version in settings ;; com.android.settings ;; ^(?!I stopped|I couldn't|I'm stuck|Your|No AI) ;; -

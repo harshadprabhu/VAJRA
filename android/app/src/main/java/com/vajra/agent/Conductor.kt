@@ -33,9 +33,13 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
     private fun pinned(job: ConductorText.Job): String? =
         prefs.roleFor(if (job == ConductorText.Job.QUICK) "quick" else "act").takeIf { it != "auto" && it != "off" && prefs.usable(it) }
 
-    private fun candidates(app: String): List<ConductorText.Candidate> {
+    /** AIs whose free allowance for today is used up. */
+    fun outToday(now: Long = System.currentTimeMillis()): Set<String> = Providers.ALL.filter { prefs.outUntil(it) > now }.toSet()
+
+    private fun candidates(app: String, all: Boolean = false): List<ConductorText.Candidate> {
         val board = synchronized(LOCK) { ConductorText.decode(prefs.scoreboard) }
-        return connected().map { p ->
+        val pool = if (all && prefs.mode != Prefs.MODE_LOCAL_ONLY) Providers.ALL.filter { prefs.usable(it) } else connected()
+        return pool.map { p ->
             val i = Providers.info(p)
             ConductorText.Candidate(p, i.quality, i.vision || p == Providers.CUSTOM,
                 board[p] ?: ConductorText.Record(), board["$p@$app"], i.priorMs, main = p == prefs.provider)
@@ -47,15 +51,25 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
         val ranked = ConductorText.rank(candidates(app), job, needVision)
         // The AI you chose for this job goes first; without a choice, team off means your main AI.
         val first = pinned(job) ?: if (prefs.swarm) null else prefs.provider.takeIf { it in ranked }
+        val now = System.currentTimeMillis()
+        val out = outToday(now)
         val list = when {
             first == null -> ranked
             prefs.swarm -> listOf(first) + (ranked - first)
-            else -> listOf(first) + ranked.filter { it != first && it in connected() && job != ConductorText.Job.ACT }
-        }.filter { it in ranked || it == first }
+            job == ConductorText.Job.ACT -> {
+                // Team off: one AI at a time, but a relay. When yours has used today's free allowance (or is busy this
+                // minute), the next AI you switched on takes over, so free keys add up instead of stopping you.
+                val allOn = ConductorText.rank(candidates(app, all = true), job, needVision)
+                ConductorText.relay(first, allOn, out, allOn.filter { !budget(it).canUse(now) }.toSet())
+            }
+            else -> listOf(first) + ranked.filter { it != first && it in connected() }
+        }.filter { it in ranked || it == first || job == ConductorText.Job.ACT }.filter { it !in out || list1(out, it) }
         // An AI that's out of its per-minute budget goes last (it would only answer "busy").
-        val now = System.currentTimeMillis()
         return list.sortedBy { if (budget(it).canUse(now)) 0 else 1 }
     }
+
+    /** Keep a used-up AI only when it is the sole one left (better a polite refusal than no AI at all). */
+    private fun list1(out: Set<String>, p: String) = Providers.ALL.count { prefs.usable(it) && it !in out } == 0
 
     /**
      * For background jobs (getting ready while you talk, checks): an AI with spare budget that ISN'T the
@@ -107,6 +121,12 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
                     if (!c.cancelled) {
                         errors[p] = e
                         if (e.code == 429) budget(prov).tooMany(System.currentTimeMillis())
+                        // Today's free allowance is gone: rest this AI until it comes back; the relay moves on.
+                        if ((e.code == 429 || e.code == 403 || e.code == 402) && ConductorText.dailyLimit(e.message)) {
+                            val back = ConductorText.allowanceBack(System.currentTimeMillis(), prov)
+                            prefs.setOutUntil(prov, back)
+                            log("Conductor: ${Providers.info(prov).name} has used today's free allowance; the next AI takes over")
+                        }
                         record(prov, app, false, System.currentTimeMillis() - t0)
                     }
                 } catch (e: Exception) {
