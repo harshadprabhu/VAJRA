@@ -158,7 +158,7 @@ one ;; find the best route from Pune to Kurla ;; maps ;; - ;; - ;; - ;; -
 one ;; make the screen 25 percent bright ;; - ;; 25|bright ;; - ;; - ;; -
 one ;; make the screen 60 percent bright ;; - ;; 60|bright ;; - ;; - ;; -
 one ;; add London to the world clock ;; deskclock ;; - ;; London ;; - ;; -
-one ;; what is 56 times 29 ;; - ;; \b1624\b ;; - ;; - ;; -
+one ;; what is 56 times 29 ;; - ;; \b1,624\b ;; - ;; - ;; -
 one ;; switch off dnd ;; - ;; - ;; - ;; settings get global zen_mode => ^0 ;; cmd notification set_dnd on
 one ;; open wikipedia.org in chrome ;; chrome ;; - ;; - ;; - ;; -
 one ;; search youtube for street food mumbai ;; youtube ;; - ;; street ;; - ;; -

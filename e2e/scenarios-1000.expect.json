@@ -1,0 +1,4207 @@
+{
+"enable auto-rotate": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)"
+],
+"show me the notification settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"create a contact named Rohan Test with number 9862123931": [
+"everyday:contact_add\\(name=Rohan Test, number=9862123931\\)"
+],
+"play funny cats on youtube": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)funny\\ cats"
+],
+"create a contact named Rohan Test with number 9864038439": [
+"everyday:contact_add\\(name=Rohan Test, number=9864038439\\)"
+],
+"create a contact named Prajwal Test with number 9834429373": [
+"everyday:contact_add\\(name=Prajwal Test, number=9834429373\\)"
+],
+"create a contact named Sneha Test with number 9854963725": [
+"everyday:contact_add\\(name=Sneha Test, number=9854963725\\)"
+],
+"send a message to 9876501234 that says thanks a lot": [
+"skill:message\\(name=9876501234, channel=sms, what=thanks\\ a\\ lot\\)"
+],
+"bluetooth on karo": [
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"add a note buy curd": [
+"everyday:(?:list_add|note\\w*)\\(.*curd"
+],
+"switch on bluetooth": [
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"open maps and search for Colaba": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Colaba"
+],
+"open bluetooth settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on flashlight": [
+"everyday:torch"
+],
+"enable dark mode": [
+"setting\\(thing=dark mode, want=on\\)"
+],
+"disable do not disturb": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"open privacy settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"make the font size larger": [
+"everyday:font_size"
+],
+"text 9123405678 saying happy birthday": [
+"skill:message\\(name=9123405678, channel=sms, what=happy\\ birthday\\)"
+],
+"open bbc.com in chrome": [
+"intent:url\\(url=bbc\\.com"
+],
+"enable do not disturb": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"brightness 75%": [
+"everyday:brightness"
+],
+"switch on dark theme": [
+"setting\\(thing=dark mode, want=on\\)"
+],
+"show me the apps settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"start a 25 minute timer": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1500|everyday:timer\\(.*\\b25\\b"
+],
+"switch on screen rotation": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)"
+],
+"disable dark mode": [
+"setting\\(thing=dark mode, want=off\\)"
+],
+"brightness 40%": [
+"everyday:brightness"
+],
+"text 9123405678 saying dinner is ready": [
+"skill:message\\(name=9123405678, channel=sms, what=dinner\\ is\\ ready\\)"
+],
+"messages kholo": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add lunch with Rahul to my calendar next tuesday at 2:00 am": [
+"everyday:calendar_add"
+],
+"battery kitna hai": [
+"everyday:battery"
+],
+"dark mode on karo": [
+"setting\\(thing=dark mode, want=on\\)"
+],
+"volume down": [
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"set brightness to 75 percent": [
+"everyday:brightness"
+],
+"tell me the time": [
+"everyday:time"
+],
+"timer for 30 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b"
+],
+"find meditation music videos on youtube": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"set alarm at 10:15 pm": [
+"everyday:alarm"
+],
+"create a contact named Sneha Test with number 9869042017": [
+"everyday:contact_add\\(name=Sneha Test, number=9869042017\\)"
+],
+"text 5556 saying meeting moved to 4 pm": [
+"skill:message\\(name=5556, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)"
+],
+"search the web for capital of Japan": [
+"(?:web_search\\(q=|site_search\\(site=google, q=)capital\\ of\\ Japan"
+],
+"find Thane on google maps": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"open the camera": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"change the screen timeout to 2 minutes": [
+"everyday:screen_timeout\\(min=2\\)"
+],
+"set screen timeout to 2 minutes": [
+"everyday:screen_timeout\\(min=2\\)"
+],
+"open imdb.com in chrome": [
+"intent:url\\(url=imdb\\.com"
+],
+"create a contact named Hemant Test with number 9891133733": [
+"everyday:contact_add\\(name=Hemant Test, number=9891133733\\)"
+],
+"navigate from Marine Drive to Malad": [
+"everyday:route\\(from=marine\\ drive, place=malad\\)"
+],
+"switch on power saving mode": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)"
+],
+"torch on karo": [
+"everyday:torch"
+],
+"launch the play store": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add tea to my shopping list": [
+"everyday:(?:list_add|note\\w*)\\(.*tea"
+],
+"send a message to 9123405678 that says the report is ready": [
+"skill:message\\(name=9123405678, channel=sms, what=the\\ report\\ is\\ ready\\)"
+],
+"find Lonavala on google maps": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Lonavala"
+],
+"add butter to my shopping list": [
+"everyday:(?:list_add|note\\w*)\\(.*butter"
+],
+"what is 30 plus 23": [
+"everyday:calc\\(value=53\\)"
+],
+"turn off dark mode": [
+"setting\\(thing=dark mode, want=off\\)"
+],
+"go to sound settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"volume 60%": [
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"add team meeting to my calendar on monday at 7:30 pm": [
+"everyday:calendar_add"
+],
+"go to amazon.in": [
+"intent:url\\(url=amazon\\.in"
+],
+"google sensex today": [
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"timer for 15 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b"
+],
+"turn off bluetooth": [
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"show me the accessibility settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"put milk on the shopping list": [
+"everyday:(?:list_add|note\\w*)\\(.*milk"
+],
+"enable bluetooth": [
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"turn on bluetooth": [
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"open github.com in chrome": [
+"intent:url\\(url=github\\.com"
+],
+"set an alarm for 8:40 am": [
+"everyday:alarm"
+],
+"find lofi music videos on youtube": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)lofi\\ music"
+],
+"visit imdb.com": [
+"intent:url\\(url=imdb\\.com"
+],
+"what is 40 plus 8": [
+"everyday:calc\\(value=48\\)"
+],
+"change the screen timeout to 5 minutes": [
+"everyday:screen_timeout\\(min=5\\)"
+],
+"search youtube for cricket highlights": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cricket\\ highlights"
+],
+"enable battery saver": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)"
+],
+"turn on battery saver": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)"
+],
+"what is 53 plus 2": [
+"everyday:calc\\(value=55\\)"
+],
+"alarm for 1:05 am": [
+"everyday:alarm"
+],
+"open the phone app": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on the flashlight": [
+"everyday:torch"
+],
+"set font size to large": [
+"everyday:font_size"
+],
+"wake me up at 6:00 am": [
+"everyday:alarm"
+],
+"find the best route from Malad to Dadar": [
+"everyday:route\\(from=malad, place=dadar\\)"
+],
+"wifi chalu karo": [
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"create a contact named Riya Test with number 9854074166": [
+"everyday:contact_add\\(name=Riya Test, number=9854074166\\)"
+],
+"add gym to my calendar next tuesday at 8:15 pm": [
+"everyday:calendar_add"
+],
+"how much battery is left": [
+"everyday:battery"
+],
+"launch calendar": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"contacts kholo": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on wifi": [
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"increase the text size": [
+"everyday:font_size"
+],
+"set brightness to 60 percent": [
+"everyday:brightness"
+],
+"open the clock": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"what's my battery percentage": [
+"everyday:battery"
+],
+"send a message to 9123405678 that says call me when free": [
+"skill:message\\(name=9123405678, channel=sms, what=call\\ me\\ when\\ free\\)"
+],
+"set alarm at 9:05 pm": [
+"everyday:alarm"
+],
+"open maps and search for Marine Drive": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Marine\\ Drive"
+],
+"what is 54 plus 30": [
+"everyday:calc\\(value=84\\)"
+],
+"what is 71 minus 9": [
+"everyday:calc\\(value=62\\)"
+],
+"set a timer for 3 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b"
+],
+"timer for 45 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b"
+],
+"send sms to 5554 saying stuck in traffic": [
+"skill:message\\(name=5554, channel=sms, what=stuck\\ in\\ traffic\\)"
+],
+"add team meeting to my calendar on monday at 7:45 am": [
+"everyday:calendar_add"
+],
+"open the clock and add Tokyo to world clock": [
+"model:"
+],
+"create a contact named Arjun Test with number 9883599510": [
+"everyday:contact_add\\(name=Arjun Test, number=9883599510\\)"
+],
+"turn off do not disturb": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"switch off dark theme": [
+"setting\\(thing=dark mode, want=off\\)"
+],
+"what is 99 plus 11": [
+"everyday:calc\\(value=110\\)"
+],
+"brightness 50%": [
+"everyday:brightness"
+],
+"what is 91 times 9": [
+"everyday:calc\\(value=819\\)"
+],
+"search youtube for bollywood songs": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)bollywood\\ songs"
+],
+"put curd on the shopping list": [
+"everyday:(?:list_add|note\\w*)\\(.*curd"
+],
+"open wifi settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"maps kholo": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"timer for 12 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b"
+],
+"find Mumbai Central on google maps": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Mumbai\\ Central"
+],
+"what is 14 minus 19": [
+"everyday:calc\\(value=-5\\)"
+],
+"switch on dnd": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"add gym to my calendar tomorrow at 4:20 am": [
+"everyday:calendar_add"
+],
+"time kya hua hai": [
+"everyday:time"
+],
+"navigate from Lonavala to Pune": [
+"everyday:route\\(from=lonavala, place=pune\\)"
+],
+"google Taj Mahal history": [
+"(?:web_search\\(q=|site_search\\(site=google, q=)Taj\\ Mahal\\ history"
+],
+"add project review to my calendar on monday at 4:10 am": [
+"everyday:calendar_add"
+],
+"google best phones 2026": [
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"what is 70 plus 2": [
+"everyday:calc\\(value=72\\)"
+],
+"turn on auto rotate": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)"
+],
+"switch off bluetooth": [
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"3 minute ka timer lagao": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b"
+],
+"open amazon.in in chrome": [
+"intent:url\\(url=amazon\\.in"
+],
+"what is 23 times 21": [
+"everyday:calc\\(value=483\\)"
+],
+"mute the volume": [
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"start a 2 minute timer": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=120|everyday:timer\\(.*\\b2\\b"
+],
+"open maps": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add lunch with Rahul to my calendar on friday at 5:00 am": [
+"everyday:calendar_add"
+],
+"navigate from Andheri to Juhu": [
+"everyday:route\\(from=andheri, place=juhu\\)"
+],
+"open messages": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"put tomatoes on the shopping list": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes"
+],
+"make the screen 75 percent bright": [
+"everyday:brightness"
+],
+"open irctc.co.in in chrome": [
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"add gym to my calendar on friday at 11:30 am": [
+"everyday:calendar_add"
+],
+"add dentist to my calendar on monday at 6:05 am": [
+"everyday:calendar_add"
+],
+"show Dadar on the map": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Dadar"
+],
+"set brightness to 70 percent": [
+"everyday:brightness"
+],
+"timer for 25 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1500|everyday:timer\\(.*\\b25\\b"
+],
+"play chess openings on youtube": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)chess\\ openings"
+],
+"start a 12 minute timer": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b"
+],
+"what is 16 minus 17": [
+"everyday:calc\\(value=-1\\)"
+],
+"make the screen stay on for 1 minute": [
+"everyday:screen_timeout\\(min=1\\)"
+],
+"what time is it": [
+"everyday:time"
+],
+"turn on the torch": [
+"everyday:torch"
+],
+"go to imdb.com": [
+"intent:url\\(url=imdb\\.com"
+],
+"find the best route from Pune to Kurla": [
+"everyday:route\\(from=pune, place=kurla\\)"
+],
+"make the screen 25 percent bright": [
+"everyday:brightness"
+],
+"make the screen 60 percent bright": [
+"everyday:brightness"
+],
+"add London to the world clock": [
+"model:"
+],
+"what is 56 times 29": [
+"everyday:calc\\(value=1,624\\)"
+],
+"switch off dnd": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"open wikipedia.org in chrome": [
+"intent:url\\(url=wikipedia\\.org"
+],
+"search youtube for street food mumbai": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)street\\ food\\ mumbai"
+],
+"show me the privacy settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"open the clock and add Singapore to world clock": [
+"model:"
+],
+"turn on do not disturb": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"set volume to 30 percent": [
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"search youtube for lofi music": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)lofi\\ music"
+],
+"silence notifications with do not disturb": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"create a contact named Rohan Test with number 9890253440": [
+"everyday:contact_add\\(name=Rohan Test, number=9890253440\\)"
+],
+"find Worli on google maps": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Worli"
+],
+"set screen timeout to 10 minutes": [
+"everyday:screen_timeout\\(min=10\\)"
+],
+"create a contact named Riya Test with number 9823308963": [
+"everyday:contact_add\\(name=Riya Test, number=9823308963\\)"
+],
+"what is 82 plus 8": [
+"everyday:calc\\(value=90\\)"
+],
+"disable bluetooth": [
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"10 minute ka timer lagao": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b"
+],
+"find Malad on google maps": [
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Malad"
+],
+"add Toronto to the world clock": [
+"model:"
+],
+"set screen timeout to 5 minutes": [
+"everyday:screen_timeout\\(min=5\\)"
+],
+"add tomatoes to my shopping list": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes"
+],
+"what is 81 plus 14": [
+"everyday:calc\\(value=95\\)"
+],
+"what is 64 times 3": [
+"everyday:calc\\(value=192\\)"
+],
+"create a contact named Riya Test with number 9895578908": [
+"everyday:contact_add\\(name=Riya Test, number=9895578908\\)"
+],
+"add lunch with Rahul to my calendar on monday at 7:20 am": [
+"everyday:calendar_add"
+],
+"play meditation music on youtube": [
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"volume up": [
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"go to battery settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"send sms to 9876501234 saying stuck in traffic": [
+"skill:message\\(name=9876501234, channel=sms, what=stuck\\ in\\ traffic\\)"
+],
+"what is 64 times 8": [
+"everyday:calc\\(value=512\\)"
+],
+"youtube kholo": [
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"send a message to 9876501234 that says I am on my way": [
+"skill:message\\(name=9876501234, channel=sms, what=I\\ am\\ on\\ my\\ way\\)"
+],
+"set a timer for 20 minutes": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b"
+],
+"directions from Gateway of India to Churchgate": [
+"everyday:route\\(from=gateway\\ of\\ india, place=churchgate\\)"
+],
+"make the screen stay on for 2 minutes": [
+"everyday:screen_timeout\\(min=2\\)"
+],
+"send sms to 5556 saying lunch at 1": [
+"skill:message\\(name=5556, channel=sms, what=lunch\\ at\\ 1\\)"
+],
+"add project review to my calendar next tuesday at 1:15 am": [
+"everyday:calendar_add"
+],
+"open sound settings": [
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set alarm at 1:20 pm": [
+"everyday:alarm"
+],
+"find the best route from Powai to Colaba": [
+"everyday:route\\(from=powai, place=colaba\\)"
+],
+"create a contact named Arjun Test with number 9899524196": [
+"everyday:contact_add\\(name=Arjun Test, number=9899524196\\)"
+],
+"what is 20 plus 20": [
+"everyday:calc\\(value=40\\)"
+],
+"set volume to 100 percent": [
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"switch off bluetooth, then turn off do not disturb": [
+"setting\\(thing=bluetooth, want=off\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"make the screen stay on for 10 minutes and also open maps and search for Pune": [
+"everyday:screen_timeout\\(min=10\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Pune"
+],
+"turn off bluetooth and also google Indian festivals in December": [
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"what is 55 plus 15 and also open calendar": [
+"everyday:calc\\(value=70\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"change the screen timeout to 1 minute, after that visit imdb.com": [
+"everyday:screen_timeout\\(min=1\\)",
+"intent:url\\(url=imdb\\.com"
+],
+"turn on battery saver and show Gateway of India on the map": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"45 minute ka timer lagao then search youtube for home workout": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)home\\ workout"
+],
+"switch off dnd, after that search google for sensex today": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"3 minute ka timer lagao and also search google for capital of Japan": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"(?:web_search\\(q=|site_search\\(site=google, q=)capital\\ of\\ Japan"
+],
+"volume 70% and also go to imdb.com": [
+"everyday:(?:volume|mute|sound)\\w*",
+"intent:url\\(url=imdb\\.com"
+],
+"make the screen stay on for 1 minute and then show me the battery settings": [
+"everyday:screen_timeout\\(min=1\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch on power saving mode, then visit amazon.in": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"set brightness to 30 percent, then open the clock and add Dubai to world clock": [
+"everyday:brightness",
+"model:"
+],
+"dark mode on karo, then open battery settings": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn off do not disturb then open the clock and add Sydney to world clock": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"model:"
+],
+"5 minute ka timer lagao and also show Thane on the map": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"time kya hua hai and then navigate from Kurla to Juhu": [
+"everyday:time",
+"everyday:route\\(from=kurla, place=juhu\\)"
+],
+"tell me the time, after that search the web for train timings Mumbai to Pune": [
+"everyday:time",
+"(?:web_search\\(q=|site_search\\(site=google, q=)train\\ timings\\ Mumbai\\ to\\ Pune"
+],
+"enable battery saver, then go to accessibility settings": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"enable do not disturb, then visit imdb.com": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"intent:url\\(url=imdb\\.com"
+],
+"time kya hua hai and then show Ghatkopar on the map": [
+"everyday:time",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Ghatkopar"
+],
+"what is 39 plus 24 and play meditation music on youtube": [
+"everyday:calc\\(value=63\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"make the screen 30 percent bright and open maps and search for Kurla": [
+"everyday:brightness",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Kurla"
+],
+"create a contact named Prajwal Test with number 9816220843 and then search youtube for guitar lessons": [
+"everyday:contact_add\\(name=Prajwal Test, number=9816220843\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)guitar\\ lessons"
+],
+"switch on screen rotation, after that open bbc.com in chrome": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"intent:url\\(url=bbc\\.com"
+],
+"what time is it and also search the web for Indian festivals in December": [
+"everyday:time",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"battery kitna hai and then open irctc.co.in in chrome": [
+"everyday:battery",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"turn on flashlight and also go to wikipedia.org": [
+"everyday:torch",
+"intent:url\\(url=wikipedia\\.org"
+],
+"text 9123405678 saying thanks a lot then search the web for Diwali date": [
+"skill:message\\(name=9123405678, channel=sms, what=thanks\\ a\\ lot\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"turn on bluetooth and search the web for today's gold rate": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"enable wifi then show me the accessibility settings": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"tell me the time, after that open maps": [
+"everyday:time",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"make the screen stay on for 10 minutes then open the clock and add Tokyo to world clock": [
+"everyday:screen_timeout\\(min=10\\)",
+"model:"
+],
+"enable wifi, after that visit wikipedia.org": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"turn on the torch, after that launch the play store": [
+"everyday:torch",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on dnd and youtube kholo": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on auto rotate and also show Gateway of India on the map": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"set brightness to 30 percent and open location settings": [
+"everyday:brightness",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set a timer for 15 minutes, after that enable do not disturb": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"light mode please and open the clock and add London to world clock": [
+"setting\\(thing=dark mode, want=off\\)",
+"model:"
+],
+"send a message to 5554 that says thanks a lot then time kya hua hai": [
+"skill:message\\(name=5554, channel=sms, what=thanks\\ a\\ lot\\)",
+"everyday:time"
+],
+"alarm for 7:40 am and also find the best route from Ghatkopar to Andheri": [
+"everyday:alarm",
+"everyday:route\\(from=ghatkopar, place=andheri\\)"
+],
+"set an alarm for 7:45 pm and add Toronto to the world clock": [
+"everyday:alarm",
+"model:"
+],
+"battery kitna hai, after that open weather.com in chrome": [
+"everyday:battery",
+"intent:url\\(url=weather\\.com"
+],
+"switch on screen rotation and also enable do not disturb": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"enable battery saver and then what is 68 times 23": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:calc\\(value=1,564\\)"
+],
+"what is 59 plus 21, after that add Tokyo to the world clock": [
+"everyday:calc\\(value=80\\)",
+"model:"
+],
+"add team meeting to my calendar on friday at 4:05 pm, after that open the clock and add London to world clock": [
+"everyday:calendar_add",
+"model:"
+],
+"what's my battery percentage, after that send a message to 5556 that says running 10 minutes late": [
+"everyday:battery",
+"skill:message\\(name=5556, channel=sms, what=running\\ 10\\ minutes\\ late\\)"
+],
+"turn off dark mode then find chess openings videos on youtube": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)chess\\ openings"
+],
+"turn on auto rotate and then show me the about phone settings": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on bluetooth, after that find the best route from Lonavala to Gateway of India": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:route\\(from=lonavala, place=gateway\\ of\\ india\\)"
+],
+"put apples on the shopping list and then open bbc.com in chrome": [
+"everyday:(?:list_add|note\\w*)\\(.*apples",
+"intent:url\\(url=bbc\\.com"
+],
+"switch on wi-fi, then visit weather.com": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"disable dark mode and then find Ghatkopar on google maps": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Ghatkopar"
+],
+"mute the volume, after that google time in London": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:web_search\\(q=|site_search\\(site=google, q=)time\\ in\\ London"
+],
+"set a timer for 7 minutes, after that disable bluetooth": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"tell me the time, after that open maps and search for Gateway of India": [
+"everyday:time",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"switch off dark theme and also switch off dnd": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"add dentist to my calendar tomorrow at 4:05 am and also launch messages": [
+"everyday:calendar_add",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"make the screen stay on for 10 minutes then find lofi music videos on youtube": [
+"everyday:screen_timeout\\(min=10\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)lofi\\ music"
+],
+"text 9123405678 saying the report is ready and also navigate from Vashi to Navi Mumbai": [
+"skill:message\\(name=9123405678, channel=sms, what=the\\ report\\ is\\ ready\\)",
+"everyday:route\\(from=vashi, place=navi\\ mumbai\\)"
+],
+"add milk to my shopping list, then search google for today's gold rate": [
+"everyday:(?:list_add|note\\w*)\\(.*milk",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"switch on power saving mode then directions from Gateway of India to Thane": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:route\\(from=gateway\\ of\\ india, place=thane\\)"
+],
+"volume up and directions from Pune to Borivali": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:route\\(from=pune, place=borivali\\)"
+],
+"add dentist to my calendar next tuesday at 6:20 pm and disable do not disturb": [
+"everyday:calendar_add",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"turn on auto rotate and also tell me the time": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:time"
+],
+"how much battery is left and open maps and search for Powai": [
+"everyday:battery",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Powai"
+],
+"add tomatoes to my shopping list and also create a contact named Kavya Test with number 9810733253": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes",
+"everyday:contact_add\\(name=Kavya Test, number=9810733253\\)"
+],
+"switch on the flashlight and also open chrome": [
+"everyday:torch",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on bluetooth, then search youtube for yoga for beginners": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"set screen timeout to 2 minutes then search youtube for yoga for beginners": [
+"everyday:screen_timeout\\(min=2\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"what is 81 times 8 and then visit weather.com": [
+"everyday:calc\\(value=648\\)",
+"intent:url\\(url=weather\\.com"
+],
+"what's my battery percentage and find the best route from Gateway of India to Powai": [
+"everyday:battery",
+"everyday:route\\(from=gateway\\ of\\ india, place=powai\\)"
+],
+"alarm for 6:30 pm, after that search the web for capital of Japan": [
+"everyday:alarm",
+"(?:web_search\\(q=|site_search\\(site=google, q=)capital\\ of\\ Japan"
+],
+"enable auto-rotate and then find the best route from Lonavala to Powai": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:route\\(from=lonavala, place=powai\\)"
+],
+"torch on karo and also add Paris to the world clock": [
+"everyday:torch",
+"model:"
+],
+"start a 12 minute timer, after that open the clock and add Sydney to world clock": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"model:"
+],
+"turn on battery saver, then go to amazon.in": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"turn on flashlight, then open amazon.in in chrome": [
+"everyday:torch",
+"intent:url\\(url=amazon\\.in"
+],
+"what time is it and also battery kitna hai": [
+"everyday:time",
+"everyday:battery"
+],
+"switch off dark theme and then show Vashi on the map": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Vashi"
+],
+"set volume to 10 percent then wifi chalu karo": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"make the screen stay on for 2 minutes and then open the clock and add Paris to world clock": [
+"everyday:screen_timeout\\(min=2\\)",
+"model:"
+],
+"create a contact named Prajwal Test with number 9829709703, after that add Tokyo to the world clock": [
+"everyday:contact_add\\(name=Prajwal Test, number=9829709703\\)",
+"model:"
+],
+"enable dark mode, then wake me up at 9:00 pm": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:alarm"
+],
+"add call with mom to my calendar next tuesday at 10:20 pm and add a note buy milk": [
+"everyday:calendar_add",
+"everyday:(?:list_add|note\\w*)\\(.*milk"
+],
+"what is 97 minus 15 and also switch off bluetooth": [
+"everyday:calc\\(value=82\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"turn on bluetooth, after that search the web for Indian festivals in December": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"add call with mom to my calendar next tuesday at 6:00 pm and then tell me the time": [
+"everyday:calendar_add",
+"everyday:time"
+],
+"how much battery is left and photos kholo": [
+"everyday:battery",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"mute the volume and then open privacy settings": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"send sms to 9876501234 saying meeting moved to 4 pm, after that play bollywood songs on youtube": [
+"skill:message\\(name=9876501234, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)bollywood\\ songs"
+],
+"set a timer for 30 minutes, then what is 23 times 19": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b",
+"everyday:calc\\(value=437\\)"
+],
+"what is 50 plus 23 and also search the web for best phones 2026": [
+"everyday:calc\\(value=73\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"turn off dark mode and also directions from Vashi to Colaba": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:route\\(from=vashi, place=colaba\\)"
+],
+"set an alarm for 6:05 pm, then google today's gold rate": [
+"everyday:alarm",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"wake me up at 10:30 am then go to battery settings": [
+"everyday:alarm",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add lunch with Rahul to my calendar tomorrow at 2:05 am and then bluetooth on karo": [
+"everyday:calendar_add",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"tell me the time and then photos kholo": [
+"everyday:time",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on the flashlight, then open the clock and add Paris to world clock": [
+"everyday:torch",
+"model:"
+],
+"turn on auto rotate and find Powai on google maps": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Powai"
+],
+"time kya hua hai then wifi chalu karo": [
+"everyday:time",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"turn off do not disturb, then add gym to my calendar on monday at 4:10 pm": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:calendar_add"
+],
+"turn on bluetooth and then search google for paneer recipe": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)paneer\\ recipe"
+],
+"create a contact named Rohan Test with number 9891925924 and play kids songs on youtube": [
+"everyday:contact_add\\(name=Rohan Test, number=9891925924\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)kids\\ songs"
+],
+"switch off dnd and then search the web for today's gold rate": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"turn off bluetooth, then find the best route from Colaba to Marine Drive": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:route\\(from=colaba, place=marine\\ drive\\)"
+],
+"12 minute ka timer lagao and open maps and search for Juhu": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Juhu"
+],
+"make the screen 90 percent bright then add dentist to my calendar next tuesday at 3:00 pm": [
+"everyday:brightness",
+"everyday:calendar_add"
+],
+"switch on screen rotation, after that search the web for weather in Mumbai": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)weather\\ in\\ Mumbai"
+],
+"what is 25 times 17 then wifi chalu karo": [
+"everyday:calc\\(value=425\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"volume 20% and turn on wifi": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"disable dark mode, after that what is 40 times 27": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:calc\\(value=1,080\\)"
+],
+"add lunch with Rahul to my calendar on monday at 9:40 pm and then what is 41 minus 17": [
+"everyday:calendar_add",
+"everyday:calc\\(value=24\\)"
+],
+"battery kitna hai and switch on dnd": [
+"everyday:battery",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"turn on auto rotate then navigate from Vashi to Colaba": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:route\\(from=vashi, place=colaba\\)"
+],
+"send a message to 9123405678 that says happy birthday, then search google for sensex today": [
+"skill:message\\(name=9123405678, channel=sms, what=happy\\ birthday\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"send a message to 9876501234 that says meeting moved to 4 pm and switch on wi-fi": [
+"skill:message\\(name=9876501234, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"turn on do not disturb, then put onions on the shopping list": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:(?:list_add|note\\w*)\\(.*onions"
+],
+"set screen timeout to 5 minutes, then find the best route from Lonavala to Mumbai Central": [
+"everyday:screen_timeout\\(min=5\\)",
+"everyday:route\\(from=lonavala, place=mumbai\\ central\\)"
+],
+"what is 95 times 11, after that find Marine Drive on google maps": [
+"everyday:calc\\(value=1,045\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Marine\\ Drive"
+],
+"wake me up at 7:00 am and also open the clock and add New York to world clock": [
+"everyday:alarm",
+"model:"
+],
+"switch on screen rotation and also directions from Borivali to Ghatkopar": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:route\\(from=borivali, place=ghatkopar\\)"
+],
+"change the screen timeout to 2 minutes and also find photography tips videos on youtube": [
+"everyday:screen_timeout\\(min=2\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)photography\\ tips"
+],
+"turn on auto rotate and also open maps and search for Andheri": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Andheri"
+],
+"what is 61 times 26, after that dark mode on karo": [
+"everyday:calc\\(value=1,586\\)",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"mute the volume and also open the clock and add Toronto to world clock": [
+"everyday:(?:volume|mute|sound)\\w*",
+"model:"
+],
+"turn off do not disturb and switch on screen rotation": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)"
+],
+"switch on wi-fi then google Diwali date": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"enable dark mode and also google Taj Mahal history": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Taj\\ Mahal\\ history"
+],
+"change the screen timeout to 1 minute, then turn on wifi": [
+"everyday:screen_timeout\\(min=1\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"add project review to my calendar next tuesday at 3:00 am and then search the web for Mumbai local train map": [
+"everyday:calendar_add",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Mumbai\\ local\\ train\\ map"
+],
+"turn off bluetooth and then google Indian festivals in December": [
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"create a contact named Vikram Test with number 9820822931 then show me the notification settings": [
+"everyday:contact_add\\(name=Vikram Test, number=9820822931\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"disable bluetooth, after that find the best route from Navi Mumbai to Dadar": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:route\\(from=navi\\ mumbai, place=dadar\\)"
+],
+"put apples on the shopping list, after that go to about phone settings": [
+"everyday:(?:list_add|note\\w*)\\(.*apples",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"silence notifications with do not disturb and directions from Gateway of India to Malad": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:route\\(from=gateway\\ of\\ india, place=malad\\)"
+],
+"timer for 3 minutes and contacts kholo": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add project review to my calendar tomorrow at 6:30 am, then find home workout videos on youtube": [
+"everyday:calendar_add",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)home\\ workout"
+],
+"make the screen stay on for 1 minute and google today's gold rate": [
+"everyday:screen_timeout\\(min=1\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"tell me the time, then launch calendar": [
+"everyday:time",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"make the screen 30 percent bright then play meditation music on youtube": [
+"everyday:brightness",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"make the screen stay on for 2 minutes then mute the volume": [
+"everyday:screen_timeout\\(min=2\\)",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"create a contact named Sneha Test with number 9869598144 and then launch maps": [
+"everyday:contact_add\\(name=Sneha Test, number=9869598144\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"set screen timeout to 2 minutes then add Toronto to the world clock": [
+"everyday:screen_timeout\\(min=2\\)",
+"model:"
+],
+"set a timer for 7 minutes and then google today's gold rate": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"brightness 30% then directions from Borivali to Vashi": [
+"everyday:brightness",
+"everyday:route\\(from=borivali, place=vashi\\)"
+],
+"turn on do not disturb, after that what time is it": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:time"
+],
+"add tomatoes to my shopping list then volume 50%": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"turn on battery saver then search the web for capital of Japan": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)capital\\ of\\ Japan"
+],
+"text 5556 saying happy birthday and also find the best route from Dadar to Powai": [
+"skill:message\\(name=5556, channel=sms, what=happy\\ birthday\\)",
+"everyday:route\\(from=dadar, place=powai\\)"
+],
+"turn on auto rotate and then open the clock and add Tokyo to world clock": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"model:"
+],
+"add bread to my shopping list and navigate from Mumbai Central to Colaba": [
+"everyday:(?:list_add|note\\w*)\\(.*bread",
+"everyday:route\\(from=mumbai\\ central, place=colaba\\)"
+],
+"set screen timeout to 1 minute and open the clock and add Sydney to world clock": [
+"everyday:screen_timeout\\(min=1\\)",
+"model:"
+],
+"make the screen 80 percent bright and also open maps and search for Bandra": [
+"everyday:brightness",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Bandra"
+],
+"send a message to 5556 that says thanks a lot, then open weather.com in chrome": [
+"skill:message\\(name=5556, channel=sms, what=thanks\\ a\\ lot\\)",
+"intent:url\\(url=weather\\.com"
+],
+"dark mode on karo and then open the clock and add Sydney to world clock": [
+"setting\\(thing=dark mode, want=on\\)",
+"model:"
+],
+"switch off dnd and directions from Churchgate to Thane": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:route\\(from=churchgate, place=thane\\)"
+],
+"send a message to 9123405678 that says call me when free and then visit wikipedia.org": [
+"skill:message\\(name=9123405678, channel=sms, what=call\\ me\\ when\\ free\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"switch on dark theme and also search youtube for guitar lessons": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)guitar\\ lessons"
+],
+"turn on battery saver then open the clock and add Tokyo to world clock": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"model:"
+],
+"change the screen timeout to 2 minutes then google capital of Japan": [
+"everyday:screen_timeout\\(min=2\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)capital\\ of\\ Japan"
+],
+"switch on screen rotation and also launch photos": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add lunch with Rahul to my calendar on friday at 8:30 am, then set volume to 20 percent": [
+"everyday:calendar_add",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"what is 77 times 14 and search google for train timings Mumbai to Pune": [
+"everyday:calc\\(value=1,078\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)train\\ timings\\ Mumbai\\ to\\ Pune"
+],
+"send a message to 5554 that says running 10 minutes late, after that go to wifi settings": [
+"skill:message\\(name=5554, channel=sms, what=running\\ 10\\ minutes\\ late\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"make the screen 75 percent bright and files kholo": [
+"everyday:brightness",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"time kya hua hai then make the screen 75 percent bright": [
+"everyday:time",
+"everyday:brightness"
+],
+"enable do not disturb and also open maps and search for Navi Mumbai": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Navi\\ Mumbai"
+],
+"enable do not disturb and navigate from Lonavala to Navi Mumbai": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:route\\(from=lonavala, place=navi\\ mumbai\\)"
+],
+"what is 37 plus 3, then show me the bluetooth settings": [
+"everyday:calc\\(value=40\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add bread to my shopping list and also directions from Lonavala to Bandra": [
+"everyday:(?:list_add|note\\w*)\\(.*bread",
+"everyday:route\\(from=lonavala, place=bandra\\)"
+],
+"enable bluetooth, then open imdb.com in chrome": [
+"setting\\(thing=bluetooth, want=on\\)",
+"intent:url\\(url=imdb\\.com"
+],
+"switch on bluetooth, after that go to bbc.com": [
+"setting\\(thing=bluetooth, want=on\\)",
+"intent:url\\(url=bbc\\.com"
+],
+"add dentist to my calendar on monday at 2:00 pm, after that open sound settings": [
+"everyday:calendar_add",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"send sms to 9123405678 saying meeting moved to 4 pm and also find the best route from Navi Mumbai to Marine Drive": [
+"skill:message\\(name=9123405678, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"everyday:route\\(from=navi\\ mumbai, place=marine\\ drive\\)"
+],
+"timer for 2 minutes, then what is 82 plus 5": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=120|everyday:timer\\(.*\\b2\\b",
+"everyday:calc\\(value=87\\)"
+],
+"make the screen 10 percent bright and also directions from Dadar to Andheri": [
+"everyday:brightness",
+"everyday:route\\(from=dadar, place=andheri\\)"
+],
+"switch on screen rotation and then open chrome": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"what is 55 plus 25 and then add Dubai to the world clock": [
+"everyday:calc\\(value=80\\)",
+"model:"
+],
+"enable auto-rotate, then launch chrome": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn off do not disturb and also go to apps settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"what's my battery percentage and show Gateway of India on the map": [
+"everyday:battery",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"enable dark mode, then settings kholo": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"make the screen 100 percent bright and also google Taj Mahal history": [
+"everyday:brightness",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Taj\\ Mahal\\ history"
+],
+"turn off bluetooth, after that time kya hua hai": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:time"
+],
+"send sms to 5556 saying I am on my way, then search the web for Diwali date": [
+"skill:message\\(name=5556, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"switch on wi-fi then search the web for nearest hospital": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)nearest\\ hospital"
+],
+"turn on the torch, after that go to display settings": [
+"everyday:torch",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"how much battery is left and also open maps and search for Thane": [
+"everyday:battery",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"turn off dark mode then play cooking pasta on youtube": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cooking\\ pasta"
+],
+"send sms to 9123405678 saying on a call right now, after that photos kholo": [
+"skill:message\\(name=9123405678, channel=sms, what=on\\ a\\ call\\ right\\ now\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on bluetooth, then enable wifi": [
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"time kya hua hai and then create a contact named Sneha Test with number 9893624635": [
+"everyday:time",
+"everyday:contact_add\\(name=Sneha Test, number=9893624635\\)"
+],
+"what's my battery percentage, after that turn off bluetooth": [
+"everyday:battery",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"what's my battery percentage and also open location settings": [
+"everyday:battery",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on bluetooth and show Pune on the map": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Pune"
+],
+"turn on battery saver, after that show me the wifi settings": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"wifi chalu karo and then navigate from Mumbai Central to Pune": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"everyday:route\\(from=mumbai\\ central, place=pune\\)"
+],
+"change the screen timeout to 2 minutes, then search the web for cricket score": [
+"everyday:screen_timeout\\(min=2\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)cricket\\ score"
+],
+"disable do not disturb, then add Singapore to the world clock": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"model:"
+],
+"volume 100% and then search youtube for home workout": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)home\\ workout"
+],
+"how much battery is left then navigate from Colaba to Marine Drive": [
+"everyday:battery",
+"everyday:route\\(from=colaba, place=marine\\ drive\\)"
+],
+"switch off dark theme, then directions from Mumbai Central to Lonavala": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:route\\(from=mumbai\\ central, place=lonavala\\)"
+],
+"turn off bluetooth and then open the clock and add Dubai to world clock": [
+"setting\\(thing=bluetooth, want=off\\)",
+"model:"
+],
+"send sms to 5556 saying meeting moved to 4 pm and also navigate from Mumbai Central to Kurla": [
+"skill:message\\(name=5556, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"everyday:route\\(from=mumbai\\ central, place=kurla\\)"
+],
+"text 9123405678 saying thanks a lot and show Pune on the map": [
+"skill:message\\(name=9123405678, channel=sms, what=thanks\\ a\\ lot\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Pune"
+],
+"wake me up at 3:20 am, after that add a note buy butter": [
+"everyday:alarm",
+"everyday:(?:list_add|note\\w*)\\(.*butter"
+],
+"add dentist to my calendar next tuesday at 1:10 pm, then open maps and search for Juhu": [
+"everyday:calendar_add",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Juhu"
+],
+"enable bluetooth then play cooking pasta on youtube": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cooking\\ pasta"
+],
+"turn off bluetooth and also show Malad on the map": [
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Malad"
+],
+"add lunch with Rahul to my calendar tomorrow at 2:45 am, then change the screen timeout to 5 minutes": [
+"everyday:calendar_add",
+"everyday:screen_timeout\\(min=5\\)"
+],
+"add dentist to my calendar tomorrow at 7:05 pm and then turn off do not disturb": [
+"everyday:calendar_add",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"wake me up at 7:15 am, after that open irctc.co.in in chrome": [
+"everyday:alarm",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"switch off bluetooth and also add Paris to the world clock": [
+"setting\\(thing=bluetooth, want=off\\)",
+"model:"
+],
+"turn on the torch, then open about phone settings": [
+"everyday:torch",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"create a contact named Kavya Test with number 9825161366, after that find Worli on google maps": [
+"everyday:contact_add\\(name=Kavya Test, number=9825161366\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Worli"
+],
+"switch on bluetooth, then directions from Juhu to Worli": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:route\\(from=juhu, place=worli\\)"
+],
+"enable dark mode and go to imdb.com": [
+"setting\\(thing=dark mode, want=on\\)",
+"intent:url\\(url=imdb\\.com"
+],
+"turn on battery saver and open settings": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"put soap on the shopping list and open the camera": [
+"everyday:(?:list_add|note\\w*)\\(.*soap",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"put bread on the shopping list and also visit imdb.com": [
+"everyday:(?:list_add|note\\w*)\\(.*bread",
+"intent:url\\(url=imdb\\.com"
+],
+"bluetooth on karo and then open irctc.co.in in chrome": [
+"setting\\(thing=bluetooth, want=on\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"set a timer for 12 minutes and open the clock and add Tokyo to world clock": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"model:"
+],
+"time kya hua hai, then show me the storage settings": [
+"everyday:time",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"start a 1 minute timer, then visit irctc.co.in": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=60|everyday:timer\\(.*\\b1\\b",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"turn off do not disturb and then visit github.com": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"intent:url\\(url=github\\.com"
+],
+"dark mode on karo and then open irctc.co.in in chrome": [
+"setting\\(thing=dark mode, want=on\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"set alarm at 6:00 pm, then open the clock and add Sydney to world clock": [
+"everyday:alarm",
+"model:"
+],
+"disable bluetooth, then turn on do not disturb": [
+"setting\\(thing=bluetooth, want=off\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"switch off bluetooth then open the clock": [
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"tell me the time and also find Thane on google maps": [
+"everyday:time",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"create a contact named Sneha Test with number 9852619850 and also open bbc.com in chrome": [
+"everyday:contact_add\\(name=Sneha Test, number=9852619850\\)",
+"intent:url\\(url=bbc\\.com"
+],
+"switch on bluetooth, then show me the wifi settings": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"what time is it and search the web for sensex today": [
+"everyday:time",
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"switch on screen rotation and google train timings Mumbai to Pune": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)train\\ timings\\ Mumbai\\ to\\ Pune"
+],
+"turn on battery saver, then navigate from Juhu to Malad": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:route\\(from=juhu, place=malad\\)"
+],
+"torch on karo then turn off bluetooth": [
+"everyday:torch",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"turn on the torch and also find Thane on google maps": [
+"everyday:torch",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"set screen timeout to 1 minute, then open the clock and add Dubai to world clock": [
+"everyday:screen_timeout\\(min=1\\)",
+"model:"
+],
+"turn on the torch, then what is 21 minus 9": [
+"everyday:torch",
+"everyday:calc\\(value=12\\)"
+],
+"send a message to 9123405678 that says stuck in traffic, then disable bluetooth": [
+"skill:message\\(name=9123405678, channel=sms, what=stuck\\ in\\ traffic\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"turn off do not disturb, then youtube kholo": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"make the screen stay on for 2 minutes and visit weather.com": [
+"everyday:screen_timeout\\(min=2\\)",
+"intent:url\\(url=weather\\.com"
+],
+"text 9123405678 saying good morning and also open maps and search for Gateway of India": [
+"skill:message\\(name=9123405678, channel=sms, what=good\\ morning\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"enable battery saver and launch chrome": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"silence notifications with do not disturb and also search youtube for python tutorial": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)python\\ tutorial"
+],
+"alarm for 6:40 pm and then find Ghatkopar on google maps": [
+"everyday:alarm",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Ghatkopar"
+],
+"set alarm at 7:30 am then go to about phone settings": [
+"everyday:alarm",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"start a 12 minute timer then go to bbc.com": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"intent:url\\(url=bbc\\.com"
+],
+"wake me up at 2:00 pm then disable bluetooth": [
+"everyday:alarm",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"silence notifications with do not disturb and also enable wifi": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"add a note buy milk and also turn off do not disturb": [
+"everyday:(?:list_add|note\\w*)\\(.*milk",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"switch on power saving mode then open the clock and add Dubai to world clock": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"model:"
+],
+"add a note buy eggs and then google nearest hospital": [
+"everyday:(?:list_add|note\\w*)\\(.*eggs",
+"(?:web_search\\(q=|site_search\\(site=google, q=)nearest\\ hospital"
+],
+"add lunch with Rahul to my calendar tomorrow at 2:00 pm, then add Sydney to the world clock": [
+"everyday:calendar_add",
+"model:"
+],
+"dark mode on karo then search google for sensex today": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"set alarm at 8:00 pm, then open irctc.co.in in chrome": [
+"everyday:alarm",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"turn off dark mode, then open privacy settings": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on dark mode, then open maps and search for Lonavala": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Lonavala"
+],
+"create a contact named Vikram Test with number 9829769469, after that find car review videos on youtube": [
+"everyday:contact_add\\(name=Vikram Test, number=9829769469\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)car\\ review"
+],
+"set a timer for 3 minutes and then disable bluetooth": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"turn off dark mode then show Bandra on the map": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Bandra"
+],
+"battery kitna hai and also add Toronto to the world clock": [
+"everyday:battery",
+"model:"
+],
+"turn on bluetooth and open messages": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"put eggs on the shopping list then search google for weather in Mumbai": [
+"everyday:(?:list_add|note\\w*)\\(.*eggs",
+"(?:web_search\\(q=|site_search\\(site=google, q=)weather\\ in\\ Mumbai"
+],
+"make the screen 25 percent bright and then volume down": [
+"everyday:brightness",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"20 minute ka timer lagao then open location settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set volume to 30 percent and then open the phone app": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"wifi chalu karo then youtube kholo": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"tell me the time and open the clock": [
+"everyday:time",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"send a message to 5556 that says stuck in traffic, after that make the screen 70 percent bright": [
+"skill:message\\(name=5556, channel=sms, what=stuck\\ in\\ traffic\\)",
+"everyday:brightness"
+],
+"change the screen timeout to 2 minutes, then open maps and search for Worli": [
+"everyday:screen_timeout\\(min=2\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Worli"
+],
+"enable battery saver and also open the clock and add Toronto to world clock": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"model:"
+],
+"change the screen timeout to 2 minutes and then navigate from Dadar to Navi Mumbai": [
+"everyday:screen_timeout\\(min=2\\)",
+"everyday:route\\(from=dadar, place=navi\\ mumbai\\)"
+],
+"30 minute ka timer lagao and play cooking pasta on youtube": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cooking\\ pasta"
+],
+"how much battery is left, then launch youtube": [
+"everyday:battery",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"light mode please then find morning news videos on youtube": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)morning\\ news"
+],
+"start a 15 minute timer and also show Churchgate on the map": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Churchgate"
+],
+"add butter to my shopping list and turn on bluetooth": [
+"everyday:(?:list_add|note\\w*)\\(.*butter",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"wake me up at 7:40 am and then google Indian festivals in December": [
+"everyday:alarm",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"turn on auto rotate, then add London to the world clock": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"model:"
+],
+"make the screen stay on for 10 minutes then launch contacts": [
+"everyday:screen_timeout\\(min=10\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on bluetooth and find the best route from Navi Mumbai to Juhu": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:route\\(from=navi\\ mumbai, place=juhu\\)"
+],
+"create a contact named Rohan Test with number 9878317313 and also send sms to 5556 saying thanks a lot": [
+"everyday:contact_add\\(name=Rohan Test, number=9878317313\\)",
+"skill:message\\(name=5556, channel=sms, what=thanks\\ a\\ lot\\)"
+],
+"turn on the torch then send a message to 9876501234 that says on a call right now": [
+"everyday:torch",
+"skill:message\\(name=9876501234, channel=sms, what=on\\ a\\ call\\ right\\ now\\)"
+],
+"create a contact named Arjun Test with number 9825134583 and play yoga for beginners on youtube": [
+"everyday:contact_add\\(name=Arjun Test, number=9825134583\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"how much battery is left then google cricket score": [
+"everyday:battery",
+"(?:web_search\\(q=|site_search\\(site=google, q=)cricket\\ score"
+],
+"make the screen stay on for 1 minute and also add London to the world clock": [
+"everyday:screen_timeout\\(min=1\\)",
+"model:"
+],
+"time kya hua hai and then open battery settings": [
+"everyday:time",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch on the flashlight and also open weather.com in chrome": [
+"everyday:torch",
+"intent:url\\(url=weather\\.com"
+],
+"enable battery saver, after that search youtube for guitar lessons": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)guitar\\ lessons"
+],
+"switch on dark theme, then contacts kholo": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"create a contact named Vikram Test with number 9892993673 and what is 79 plus 12": [
+"everyday:contact_add\\(name=Vikram Test, number=9892993673\\)",
+"everyday:calc\\(value=91\\)"
+],
+"turn on bluetooth and open maps and search for Colaba": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Colaba"
+],
+"add a note buy butter then wifi chalu karo": [
+"everyday:(?:list_add|note\\w*)\\(.*butter",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"enable battery saver and open amazon.in in chrome": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"create a contact named Sneha Test with number 9810440146 and play cooking pasta on youtube": [
+"everyday:contact_add\\(name=Sneha Test, number=9810440146\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cooking\\ pasta"
+],
+"text 9876501234 saying dinner is ready, after that directions from Gateway of India to Worli": [
+"skill:message\\(name=9876501234, channel=sms, what=dinner\\ is\\ ready\\)",
+"everyday:route\\(from=gateway\\ of\\ india, place=worli\\)"
+],
+"make the screen 20 percent bright, then launch chrome": [
+"everyday:brightness",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"text 9123405678 saying see you tomorrow and also open wikipedia.org in chrome": [
+"skill:message\\(name=9123405678, channel=sms, what=see\\ you\\ tomorrow\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"what is 79 times 11, then launch the phone app": [
+"everyday:calc\\(value=869\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"wifi chalu karo then show me the apps settings": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"how much battery is left, then navigate from Dadar to Gateway of India": [
+"everyday:battery",
+"everyday:route\\(from=dadar, place=gateway\\ of\\ india\\)"
+],
+"enable auto-rotate and also open the camera": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"battery kitna hai then play meditation music on youtube": [
+"everyday:battery",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"what is 96 plus 2 then find the best route from Thane to Andheri": [
+"everyday:calc\\(value=98\\)",
+"everyday:route\\(from=thane, place=andheri\\)"
+],
+"turn on flashlight and add London to the world clock": [
+"everyday:torch",
+"model:"
+],
+"set a timer for 1 minutes, after that play space documentary on youtube": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=60|everyday:timer\\(.*\\b1\\b",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)space\\ documentary"
+],
+"what is 82 minus 5 and then launch youtube": [
+"everyday:calc\\(value=77\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch off dnd and also find Dadar on google maps": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Dadar"
+],
+"turn on battery saver and then add Tokyo to the world clock": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"model:"
+],
+"volume 80%, then open maps": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"mute the volume, after that show Kurla on the map": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Kurla"
+],
+"tell me the time, after that find python tutorial videos on youtube": [
+"everyday:time",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)python\\ tutorial"
+],
+"alarm for 2:20 am, after that find the best route from Navi Mumbai to Gateway of India": [
+"everyday:alarm",
+"everyday:route\\(from=navi\\ mumbai, place=gateway\\ of\\ india\\)"
+],
+"enable do not disturb and create a contact named Rohan Test with number 9851190583": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:contact_add\\(name=Rohan Test, number=9851190583\\)"
+],
+"text 9876501234 saying reached home, after that open the clock and add Toronto to world clock": [
+"skill:message\\(name=9876501234, channel=sms, what=reached\\ home\\)",
+"model:"
+],
+"what is 21 times 23 and also add Dubai to the world clock": [
+"everyday:calc\\(value=483\\)",
+"model:"
+],
+"volume up and search the web for best phones 2026": [
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"switch on the flashlight and also set brightness to 30 percent": [
+"everyday:torch",
+"everyday:brightness"
+],
+"brightness 30%, after that visit imdb.com": [
+"everyday:brightness",
+"intent:url\\(url=imdb\\.com"
+],
+"switch on the flashlight and then timer for 20 minutes": [
+"everyday:torch",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b"
+],
+"add team meeting to my calendar next tuesday at 6:00 pm, then show Bandra on the map": [
+"everyday:calendar_add",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Bandra"
+],
+"what is 72 minus 22, after that show me the sound settings": [
+"everyday:calc\\(value=50\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add dentist to my calendar on monday at 6:05 am, after that switch on screen rotation": [
+"everyday:calendar_add",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)"
+],
+"switch on bluetooth, then find home workout videos on youtube": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)home\\ workout"
+],
+"switch on wi-fi and also go to battery settings": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on dark mode and also play lofi music on youtube": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)lofi\\ music"
+],
+"enable battery saver, after that start a 30 minute timer": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b"
+],
+"create a contact named Riya Test with number 9824010439 then open the clock and add Tokyo to world clock": [
+"everyday:contact_add\\(name=Riya Test, number=9824010439\\)",
+"model:"
+],
+"add team meeting to my calendar tomorrow at 1:00 pm, after that send a message to 5554 that says I am on my way": [
+"everyday:calendar_add",
+"skill:message\\(name=5554, channel=sms, what=I\\ am\\ on\\ my\\ way\\)"
+],
+"what is 26 minus 2, after that visit irctc.co.in": [
+"everyday:calc\\(value=24\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"switch off dnd and turn on battery saver": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)"
+],
+"what is 42 plus 3 and also go to wikipedia.org": [
+"everyday:calc\\(value=45\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"dark mode on karo and then text 5554 saying thanks a lot": [
+"setting\\(thing=dark mode, want=on\\)",
+"skill:message\\(name=5554, channel=sms, what=thanks\\ a\\ lot\\)"
+],
+"3 minute ka timer lagao, then search google for today's gold rate": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"turn off do not disturb and also open accessibility settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set a timer for 30 minutes then open storage settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch off dark theme and visit weather.com": [
+"setting\\(thing=dark mode, want=off\\)",
+"intent:url\\(url=weather\\.com"
+],
+"add a note buy soap, after that go to weather.com": [
+"everyday:(?:list_add|note\\w*)\\(.*soap",
+"intent:url\\(url=weather\\.com"
+],
+"turn on battery saver then play rain sounds on youtube": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)rain\\ sounds"
+],
+"add project review to my calendar on monday at 6:05 am, then show Mumbai Central on the map": [
+"everyday:calendar_add",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Mumbai\\ Central"
+],
+"disable dark mode and also open the clock and add New York to world clock": [
+"setting\\(thing=dark mode, want=off\\)",
+"model:"
+],
+"add project review to my calendar tomorrow at 11:05 am, after that open location settings": [
+"everyday:calendar_add",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"create a contact named Riya Test with number 9877805857, after that photos kholo": [
+"everyday:contact_add\\(name=Riya Test, number=9877805857\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on screen rotation, after that play cricket highlights on youtube": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cricket\\ highlights"
+],
+"switch on wi-fi and also find Navi Mumbai on google maps": [
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Navi\\ Mumbai"
+],
+"add project review to my calendar tomorrow at 11:05 pm, after that open bbc.com in chrome": [
+"everyday:calendar_add",
+"intent:url\\(url=bbc\\.com"
+],
+"3 minute ka timer lagao and also go to about phone settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on auto rotate, after that go to battery settings": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add lunch with Rahul to my calendar on friday at 5:40 am then mute the volume": [
+"everyday:calendar_add",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"enable dark mode, after that go to sound settings": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"torch on karo, after that text 9123405678 saying stuck in traffic": [
+"everyday:torch",
+"skill:message\\(name=9123405678, channel=sms, what=stuck\\ in\\ traffic\\)"
+],
+"switch on dark theme then launch maps": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on do not disturb and then open weather.com in chrome": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"add project review to my calendar on monday at 4:45 am, after that dark mode on karo": [
+"everyday:calendar_add",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"what is 82 times 22 then open the clock and add Singapore to world clock": [
+"everyday:calc\\(value=1,804\\)",
+"model:"
+],
+"switch on screen rotation, then open weather.com in chrome": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"alarm for 6:20 pm and then open location settings": [
+"everyday:alarm",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on auto rotate, then google how to make tea": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ to\\ make\\ tea"
+],
+"create a contact named Hemant Test with number 9857707681, then show me the display settings": [
+"everyday:contact_add\\(name=Hemant Test, number=9857707681\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"send sms to 5556 saying stuck in traffic, after that what's my battery percentage": [
+"skill:message\\(name=5556, channel=sms, what=stuck\\ in\\ traffic\\)",
+"everyday:battery"
+],
+"battery kitna hai and launch youtube": [
+"everyday:battery",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"enable auto-rotate, after that go to bluetooth settings": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"what's my battery percentage and what time is it": [
+"everyday:battery",
+"everyday:time"
+],
+"turn on battery saver then alarm for 4:15 am": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:alarm"
+],
+"switch on screen rotation, then open the camera": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"what is 96 times 10 then add Tokyo to the world clock": [
+"everyday:calc\\(value=960\\)",
+"model:"
+],
+"turn on flashlight then launch chrome": [
+"everyday:torch",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"change the screen timeout to 10 minutes, after that go to amazon.in": [
+"everyday:screen_timeout\\(min=10\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"time kya hua hai and also add London to the world clock": [
+"everyday:time",
+"model:"
+],
+"turn on do not disturb and also add gym to my calendar tomorrow at 8:15 am": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:calendar_add"
+],
+"turn on the torch, after that visit amazon.in": [
+"everyday:torch",
+"intent:url\\(url=amazon\\.in"
+],
+"switch on bluetooth and open imdb.com in chrome": [
+"setting\\(thing=bluetooth, want=on\\)",
+"intent:url\\(url=imdb\\.com"
+],
+"turn on battery saver and also search the web for Diwali date": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"set a timer for 30 minutes then show Mumbai Central on the map": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Mumbai\\ Central"
+],
+"turn on bluetooth and also open apps settings": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set alarm at 3:00 pm, after that go to wikipedia.org": [
+"everyday:alarm",
+"intent:url\\(url=wikipedia\\.org"
+],
+"what is 19 plus 29, then wifi chalu karo, then add Paris to the world clock": [
+"everyday:calc\\(value=48\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"model:"
+],
+"send sms to 9123405678 saying on a call right now, after that timer for 45 minutes and also open maps": [
+"skill:message\\(name=9123405678, channel=sms, what=on\\ a\\ call\\ right\\ now\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"dark mode on karo and set a timer for 7 minutes, after that put milk on the shopping list": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"everyday:(?:list_add|note\\w*)\\(.*milk"
+],
+"send sms to 5554 saying good morning then change the screen timeout to 10 minutes, then open the clock and add Toronto to world clock": [
+"skill:message\\(name=5554, channel=sms, what=good\\ morning\\)",
+"everyday:screen_timeout\\(min=10\\)",
+"model:"
+],
+"mute the volume, then set an alarm for 2:15 pm, after that open the clock and add London to world clock": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:alarm",
+"model:"
+],
+"add project review to my calendar on friday at 5:00 am then turn on do not disturb and directions from Marine Drive to Lonavala": [
+"everyday:calendar_add",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:route\\(from=marine\\ drive, place=lonavala\\)"
+],
+"what's my battery percentage, then turn on bluetooth, after that play lofi music on youtube": [
+"everyday:battery",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)lofi\\ music"
+],
+"add a note buy tomatoes then set brightness to 70 percent and also go to weather.com": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes",
+"everyday:brightness",
+"intent:url\\(url=weather\\.com"
+],
+"tell me the time and then text 9876501234 saying thanks a lot then switch off bluetooth": [
+"everyday:time",
+"skill:message\\(name=9876501234, channel=sms, what=thanks\\ a\\ lot\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"switch off dnd and enable bluetooth and then visit amazon.in": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"add tea to my shopping list and then set volume to 80 percent, after that show Lonavala on the map": [
+"everyday:(?:list_add|note\\w*)\\(.*tea",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Lonavala"
+],
+"make the screen 90 percent bright, after that disable bluetooth then search the web for best phones 2026": [
+"everyday:brightness",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"what time is it and add a note buy batteries, then navigate from Pune to Gateway of India": [
+"everyday:time",
+"everyday:(?:list_add|note\\w*)\\(.*batteries",
+"everyday:route\\(from=pune, place=gateway\\ of\\ india\\)"
+],
+"send sms to 9123405678 saying I am on my way and then set an alarm for 6:45 pm then show Pune on the map": [
+"skill:message\\(name=9123405678, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"everyday:alarm",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Pune"
+],
+"what is 75 minus 9 and text 9123405678 saying meeting moved to 4 pm, then change the screen timeout to 10 minutes": [
+"everyday:calc\\(value=66\\)",
+"skill:message\\(name=9123405678, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"everyday:screen_timeout\\(min=10\\)"
+],
+"timer for 20 minutes, after that turn on wifi then launch chrome": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch off dnd then switch off dark theme and also search the web for Diwali date": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"disable do not disturb and also enable auto-rotate, then find the best route from Borivali to Bandra": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:route\\(from=borivali, place=bandra\\)"
+],
+"torch on karo then switch on screen rotation and disable bluetooth": [
+"everyday:torch",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"switch on power saving mode then dark mode on karo and also open the camera": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"change the screen timeout to 2 minutes, after that volume up, after that create a contact named Sneha Test with number 9839103984": [
+"everyday:screen_timeout\\(min=2\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:contact_add\\(name=Sneha Test, number=9839103984\\)"
+],
+"how much battery is left and set brightness to 50 percent and then turn on wifi": [
+"everyday:battery",
+"everyday:brightness",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"switch on dnd, then switch on wi-fi then search youtube for yoga for beginners": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"timer for 20 minutes and then add lunch with Rahul to my calendar on friday at 6:45 am then open maps and search for Marine Drive": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"everyday:calendar_add",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Marine\\ Drive"
+],
+"send sms to 5554 saying call me when free, after that what is 87 plus 5 then open the clock and add London to world clock": [
+"skill:message\\(name=5554, channel=sms, what=call\\ me\\ when\\ free\\)",
+"everyday:calc\\(value=92\\)",
+"model:"
+],
+"brightness 70% and also start a 1 minute timer and also enable battery saver": [
+"everyday:brightness",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=60|everyday:timer\\(.*\\b1\\b",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)"
+],
+"set screen timeout to 10 minutes and timer for 10 minutes, then find Bandra on google maps": [
+"everyday:screen_timeout\\(min=10\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Bandra"
+],
+"switch on dark theme then switch off dnd and also turn off bluetooth": [
+"setting\\(thing=dark mode, want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"send a message to 5554 that says call me when free and put tomatoes on the shopping list then brightness 10%": [
+"skill:message\\(name=5554, channel=sms, what=call\\ me\\ when\\ free\\)",
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes",
+"everyday:brightness"
+],
+"set volume to 40 percent and what's my battery percentage then directions from Dadar to Colaba": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:battery",
+"everyday:route\\(from=dadar, place=colaba\\)"
+],
+"light mode please and also disable bluetooth and also open maps and search for Lonavala": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Lonavala"
+],
+"set brightness to 30 percent, after that set volume to 100 percent, then open the camera": [
+"everyday:brightness",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on bluetooth and also create a contact named Vikram Test with number 9861220018, then go to bbc.com": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:contact_add\\(name=Vikram Test, number=9861220018\\)",
+"intent:url\\(url=bbc\\.com"
+],
+"mute the volume and also turn on wifi, after that open about phone settings": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"create a contact named Hemant Test with number 9835892431 and then disable dark mode and also google best phones 2026": [
+"everyday:contact_add\\(name=Hemant Test, number=9835892431\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"set volume to 40 percent and also how much battery is left, then turn on flashlight": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:battery",
+"everyday:torch"
+],
+"what time is it and also battery kitna hai, then show me the apps settings": [
+"everyday:time",
+"everyday:battery",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"start a 20 minute timer and send sms to 9123405678 saying dinner is ready, then contacts kholo": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"skill:message\\(name=9123405678, channel=sms, what=dinner\\ is\\ ready\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add a note buy soap then turn off dark mode and then turn on wifi": [
+"everyday:(?:list_add|note\\w*)\\(.*soap",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"bluetooth on karo and also wifi chalu karo then go to privacy settings": [
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"bluetooth on karo then make the screen stay on for 1 minute, then set brightness to 75 percent": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:screen_timeout\\(min=1\\)",
+"everyday:brightness"
+],
+"disable bluetooth then text 9876501234 saying I am on my way and also show me the about phone settings": [
+"setting\\(thing=bluetooth, want=off\\)",
+"skill:message\\(name=9876501234, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"start a 5 minute timer and also what is 85 times 3 and then create a contact named Prajwal Test with number 9836481272": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"everyday:calc\\(value=255\\)",
+"everyday:contact_add\\(name=Prajwal Test, number=9836481272\\)"
+],
+"send a message to 9876501234 that says dinner is ready and turn off do not disturb and also search the web for Taj Mahal history": [
+"skill:message\\(name=9876501234, channel=sms, what=dinner\\ is\\ ready\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Taj\\ Mahal\\ history"
+],
+"brightness 70% and also turn on the torch and then go to wifi settings": [
+"everyday:brightness",
+"everyday:torch",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"volume up, then set alarm at 6:30 pm and add dentist to my calendar next tuesday at 9:10 am": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:alarm",
+"everyday:calendar_add"
+],
+"enable battery saver and also bluetooth on karo and then open amazon.in in chrome": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"what is 43 plus 8, then switch off dnd then change the screen timeout to 10 minutes": [
+"everyday:calc\\(value=51\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:screen_timeout\\(min=10\\)"
+],
+"silence notifications with do not disturb, after that send a message to 5554 that says call me when free and then play lofi music on youtube": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"skill:message\\(name=5554, channel=sms, what=call\\ me\\ when\\ free\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)lofi\\ music"
+],
+"enable do not disturb then make the screen stay on for 10 minutes, after that switch off bluetooth": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:screen_timeout\\(min=10\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"enable dark mode and brightness 50%, after that open imdb.com in chrome": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:brightness",
+"intent:url\\(url=imdb\\.com"
+],
+"enable auto-rotate and enable do not disturb then what is 33 plus 14": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:calc\\(value=47\\)"
+],
+"set volume to 20 percent and then turn on flashlight, after that launch settings": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:torch",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"enable auto-rotate and also volume 30%, then open irctc.co.in in chrome": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"set volume to 80 percent, then switch off dark theme, after that what time is it": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:time"
+],
+"what is 96 minus 29 and make the screen stay on for 2 minutes and then find Andheri on google maps": [
+"everyday:calc\\(value=67\\)",
+"everyday:screen_timeout\\(min=2\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Andheri"
+],
+"switch on dnd, after that enable dark mode, after that put soap on the shopping list": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:(?:list_add|note\\w*)\\(.*soap"
+],
+"volume down, after that disable do not disturb, then find funny cats videos on youtube": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)funny\\ cats"
+],
+"change the screen timeout to 1 minute and turn off dark mode, after that switch off dnd": [
+"everyday:screen_timeout\\(min=1\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"wake me up at 7:30 am and then brightness 40% then visit amazon.in": [
+"everyday:alarm",
+"everyday:brightness",
+"intent:url\\(url=amazon\\.in"
+],
+"light mode please, after that turn on the torch and open the clock and add Dubai to world clock": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:torch",
+"model:"
+],
+"how much battery is left then turn on battery saver and also search google for Mumbai local train map": [
+"everyday:battery",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Mumbai\\ local\\ train\\ map"
+],
+"turn on the torch, then set a timer for 7 minutes then show me the apps settings": [
+"everyday:torch",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch off bluetooth and also time kya hua hai and also find Kurla on google maps": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:time",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Kurla"
+],
+"turn on do not disturb, then turn off dark mode, after that wifi chalu karo": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"what's my battery percentage then what is 88 minus 23, then set screen timeout to 2 minutes": [
+"everyday:battery",
+"everyday:calc\\(value=65\\)",
+"everyday:screen_timeout\\(min=2\\)"
+],
+"change the screen timeout to 10 minutes and wifi chalu karo, then visit irctc.co.in": [
+"everyday:screen_timeout\\(min=10\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"what is 67 minus 4, after that add dentist to my calendar tomorrow at 10:40 pm and go to amazon.in": [
+"everyday:calc\\(value=63\\)",
+"everyday:calendar_add",
+"intent:url\\(url=amazon\\.in"
+],
+"brightness 10% and silence notifications with do not disturb then open maps and search for Malad": [
+"everyday:brightness",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Malad"
+],
+"switch on screen rotation and also turn off bluetooth, then find the best route from Andheri to Dadar": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:route\\(from=andheri, place=dadar\\)"
+],
+"tell me the time and also send sms to 9123405678 saying thanks a lot, after that find Juhu on google maps": [
+"everyday:time",
+"skill:message\\(name=9123405678, channel=sms, what=thanks\\ a\\ lot\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Juhu"
+],
+"turn off do not disturb, then start a 12 minute timer then dark mode on karo": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"brightness 25%, after that make the screen stay on for 2 minutes and then open chrome": [
+"everyday:brightness",
+"everyday:screen_timeout\\(min=2\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add batteries to my shopping list, then timer for 12 minutes and then open maps and search for Bandra": [
+"everyday:(?:list_add|note\\w*)\\(.*batteries",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Bandra"
+],
+"brightness 80% and disable bluetooth and then put apples on the shopping list": [
+"everyday:brightness",
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:(?:list_add|note\\w*)\\(.*apples"
+],
+"turn off bluetooth, after that switch on wi-fi and then search the web for paneer recipe": [
+"setting\\(thing=bluetooth, want=off\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)paneer\\ recipe"
+],
+"switch on dark theme, then turn on the torch and then launch the play store": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:torch",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"wake me up at 8:40 pm, then set brightness to 90 percent and also set a timer for 15 minutes": [
+"everyday:alarm",
+"everyday:brightness",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b"
+],
+"time kya hua hai, after that make the screen 100 percent bright and also search youtube for rain sounds": [
+"everyday:time",
+"everyday:brightness",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)rain\\ sounds"
+],
+"switch on screen rotation and then create a contact named Hemant Test with number 9878113526 then directions from Bandra to Worli": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:contact_add\\(name=Hemant Test, number=9878113526\\)",
+"everyday:route\\(from=bandra, place=worli\\)"
+],
+"turn off bluetooth and also set alarm at 5:30 am then play yoga for beginners on youtube": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:alarm",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"send a message to 5556 that says see you tomorrow, after that what is 36 times 21 and then open irctc.co.in in chrome": [
+"skill:message\\(name=5556, channel=sms, what=see\\ you\\ tomorrow\\)",
+"everyday:calc\\(value=756\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"brightness 10%, after that silence notifications with do not disturb and also search google for paneer recipe": [
+"everyday:brightness",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)paneer\\ recipe"
+],
+"25 minute ka timer lagao and then create a contact named Vikram Test with number 9889375881 and show Marine Drive on the map": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1500|everyday:timer\\(.*\\b25\\b",
+"everyday:contact_add\\(name=Vikram Test, number=9889375881\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Marine\\ Drive"
+],
+"create a contact named Rohan Test with number 9853460576 and then set volume to 40 percent and also switch on bluetooth": [
+"everyday:contact_add\\(name=Rohan Test, number=9853460576\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"enable bluetooth and create a contact named Hemant Test with number 9821130828 and turn off do not disturb": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:contact_add\\(name=Hemant Test, number=9821130828\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"enable dark mode and then what is 62 times 10 and go to notification settings": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:calc\\(value=620\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on auto rotate, after that switch on dark theme and also set an alarm for 2:45 am": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:alarm"
+],
+"enable battery saver then turn on the torch and search google for best phones 2026": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:torch",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"time kya hua hai then wake me up at 3:15 pm and then open maps and search for Mumbai Central": [
+"everyday:time",
+"everyday:alarm",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Mumbai\\ Central"
+],
+"alarm for 7:20 pm, then turn on the torch, then show me the sound settings": [
+"everyday:alarm",
+"everyday:torch",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"timer for 20 minutes then send a message to 9123405678 that says see you tomorrow, after that visit amazon.in": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"skill:message\\(name=9123405678, channel=sms, what=see\\ you\\ tomorrow\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"battery kitna hai then make the screen 25 percent bright then add bread to my shopping list": [
+"everyday:battery",
+"everyday:brightness",
+"everyday:(?:list_add|note\\w*)\\(.*bread"
+],
+"brightness 40%, then volume up, after that what is 19 plus 2": [
+"everyday:brightness",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:calc\\(value=21\\)"
+],
+"turn off dark mode, then turn on wifi and then go to irctc.co.in": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"switch off dark theme and then turn on battery saver then add London to the world clock": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"model:"
+],
+"what time is it, then 7 minute ka timer lagao and open calendar": [
+"everyday:time",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"time kya hua hai and then wake me up at 5:45 pm and also visit irctc.co.in": [
+"everyday:time",
+"everyday:alarm",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"add team meeting to my calendar next tuesday at 5:40 pm then switch off bluetooth then play funny cats on youtube": [
+"everyday:calendar_add",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)funny\\ cats"
+],
+"enable auto-rotate, then add gym to my calendar on friday at 5:10 pm and open maps and search for Churchgate": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:calendar_add",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Churchgate"
+],
+"time kya hua hai, after that switch off dark theme then find the best route from Gateway of India to Navi Mumbai": [
+"everyday:time",
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:route\\(from=gateway\\ of\\ india, place=navi\\ mumbai\\)"
+],
+"enable do not disturb, then set alarm at 6:05 am, then open about phone settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:alarm",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"enable battery saver and then make the screen stay on for 1 minute and then find meditation music videos on youtube": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:screen_timeout\\(min=1\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"45 minute ka timer lagao and then disable bluetooth, then show me the sound settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add a note buy eggs, then how much battery is left, then time kya hua hai": [
+"everyday:(?:list_add|note\\w*)\\(.*eggs",
+"everyday:battery",
+"everyday:time"
+],
+"add a note buy eggs then switch off dnd then google how tall is Mount Everest": [
+"everyday:(?:list_add|note\\w*)\\(.*eggs",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ tall\\ is\\ Mount\\ Everest"
+],
+"switch on the flashlight, then add call with mom to my calendar on monday at 2:45 am, after that add Paris to the world clock": [
+"everyday:torch",
+"everyday:calendar_add",
+"model:"
+],
+"switch on bluetooth, after that send a message to 9876501234 that says call me when free, after that open wikipedia.org in chrome": [
+"setting\\(thing=bluetooth, want=on\\)",
+"skill:message\\(name=9876501234, channel=sms, what=call\\ me\\ when\\ free\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"create a contact named Rohan Test with number 9868828548 and also mute the volume and also enable wifi": [
+"everyday:contact_add\\(name=Rohan Test, number=9868828548\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"text 5556 saying meeting moved to 4 pm, after that light mode please, then directions from Colaba to Andheri": [
+"skill:message\\(name=5556, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:route\\(from=colaba, place=andheri\\)"
+],
+"switch on dnd and then enable bluetooth and then navigate from Malad to Churchgate": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:route\\(from=malad, place=churchgate\\)"
+],
+"switch off dark theme, then add dentist to my calendar next tuesday at 1:15 am, after that how much battery is left": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:calendar_add",
+"everyday:battery"
+],
+"add lunch with Rahul to my calendar tomorrow at 4:20 am, after that what's my battery percentage and wifi chalu karo": [
+"everyday:calendar_add",
+"everyday:battery",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"turn on bluetooth, after that set alarm at 2:05 am, after that send sms to 5554 saying running 10 minutes late": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:alarm",
+"skill:message\\(name=5554, channel=sms, what=running\\ 10\\ minutes\\ late\\)"
+],
+"time kya hua hai and then create a contact named Prajwal Test with number 9820522143 and also turn on flashlight": [
+"everyday:time",
+"everyday:contact_add\\(name=Prajwal Test, number=9820522143\\)",
+"everyday:torch"
+],
+"put curd on the shopping list and also send sms to 9123405678 saying I am on my way, after that go to privacy settings": [
+"everyday:(?:list_add|note\\w*)\\(.*curd",
+"skill:message\\(name=9123405678, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn off do not disturb and then set brightness to 75 percent, then add Sydney to the world clock": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:brightness",
+"model:"
+],
+"volume 50%, after that what is 15 minus 17 then open the play store": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:calc\\(value=-2\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn off do not disturb, then what's my battery percentage, after that visit amazon.in": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:battery",
+"intent:url\\(url=amazon\\.in"
+],
+"turn on dark mode, then turn on auto rotate, after that switch on wi-fi": [
+"setting\\(thing=dark mode, want=on\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"what's my battery percentage, then text 5556 saying I am on my way and also switch on bluetooth": [
+"everyday:battery",
+"skill:message\\(name=5556, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"set screen timeout to 10 minutes and also switch on wi-fi and also show me the apps settings": [
+"everyday:screen_timeout\\(min=10\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set volume to 100 percent, after that enable wifi and also open weather.com in chrome": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"volume down, then disable do not disturb, after that go to weather.com": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"intent:url\\(url=weather\\.com"
+],
+"disable do not disturb, then make the screen stay on for 10 minutes and search google for how to make tea": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:screen_timeout\\(min=10\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ to\\ make\\ tea"
+],
+"set volume to 10 percent, then brightness 60% then google nearest hospital": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:brightness",
+"(?:web_search\\(q=|site_search\\(site=google, q=)nearest\\ hospital"
+],
+"set brightness to 80 percent and turn on auto rotate and also chrome kholo": [
+"everyday:brightness",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn off bluetooth then alarm for 7:40 pm then maps kholo": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:alarm",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add dentist to my calendar tomorrow at 5:45 pm and also volume up and also visit irctc.co.in": [
+"everyday:calendar_add",
+"everyday:(?:volume|mute|sound)\\w*",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"switch off dnd and then add call with mom to my calendar on monday at 6:10 pm, after that open sound settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:calendar_add",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"5 minute ka timer lagao and switch on dnd, after that turn off bluetooth": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"turn off dark mode, then torch on karo and visit weather.com": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:torch",
+"intent:url\\(url=weather\\.com"
+],
+"turn on battery saver, after that set a timer for 12 minutes then go to irctc.co.in": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"start a 10 minute timer and turn on flashlight and also search google for Indian festivals in December": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"everyday:torch",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"make the screen 30 percent bright and also set volume to 80 percent, then turn on dark mode": [
+"everyday:brightness",
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"tell me the time and also mute the volume, then google today's gold rate": [
+"everyday:time",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:web_search\\(q=|site_search\\(site=google, q=)today's\\ gold\\ rate"
+],
+"turn off do not disturb and also dark mode on karo and go to wikipedia.org": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"12 minute ka timer lagao then change the screen timeout to 5 minutes, then open the clock and add Tokyo to world clock": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"everyday:screen_timeout\\(min=5\\)",
+"model:"
+],
+"set volume to 100 percent then light mode please, after that search youtube for funny cats": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)funny\\ cats"
+],
+"put tomatoes on the shopping list and set brightness to 90 percent, then search google for how to make tea": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes",
+"everyday:brightness",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ to\\ make\\ tea"
+],
+"tell me the time and also make the screen stay on for 2 minutes and also open the clock and add Dubai to world clock": [
+"everyday:time",
+"everyday:screen_timeout\\(min=2\\)",
+"model:"
+],
+"turn on dark mode, after that set alarm at 6:30 am, after that open the clock and add Dubai to world clock": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:alarm",
+"model:"
+],
+"what's my battery percentage and also switch off dnd and turn off bluetooth": [
+"everyday:battery",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"mute the volume, after that what's my battery percentage and then open privacy settings": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:battery",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on the torch, after that turn on wifi, after that open weather.com in chrome": [
+"everyday:torch",
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"tell me the time, then enable battery saver and find the best route from Andheri to Kurla": [
+"everyday:time",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:route\\(from=andheri, place=kurla\\)"
+],
+"tell me the time and also how much battery is left and then open the play store": [
+"everyday:time",
+"everyday:battery",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn off do not disturb and also switch on bluetooth then turn on flashlight": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:torch"
+],
+"put onions on the shopping list then switch on power saving mode, after that files kholo": [
+"everyday:(?:list_add|note\\w*)\\(.*onions",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add dentist to my calendar on monday at 10:45 am then start a 7 minute timer and then launch files": [
+"everyday:calendar_add",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add project review to my calendar on friday at 11:20 pm, after that send a message to 9123405678 that says I am on my way and then visit github.com": [
+"everyday:calendar_add",
+"skill:message\\(name=9123405678, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"intent:url\\(url=github\\.com"
+],
+"enable do not disturb and also switch on dark theme then mute the volume": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"switch on the flashlight and also add a note buy milk, after that show Andheri on the map": [
+"everyday:torch",
+"everyday:(?:list_add|note\\w*)\\(.*milk",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Andheri"
+],
+"set screen timeout to 10 minutes, after that tell me the time, after that start a 45 minute timer": [
+"everyday:screen_timeout\\(min=10\\)",
+"everyday:time",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b"
+],
+"mute the volume then make the screen stay on for 2 minutes and then search the web for best phones 2026": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:screen_timeout\\(min=2\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"set a timer for 20 minutes and then make the screen 80 percent bright and also turn on flashlight": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"everyday:brightness",
+"everyday:torch"
+],
+"volume down, then create a contact named Kavya Test with number 9822243804 and go to notification settings": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:contact_add\\(name=Kavya Test, number=9822243804\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"light mode please and also send a message to 9123405678 that says running 10 minutes late and then how much battery is left": [
+"setting\\(thing=dark mode, want=off\\)",
+"skill:message\\(name=9123405678, channel=sms, what=running\\ 10\\ minutes\\ late\\)",
+"everyday:battery"
+],
+"tell me the time and what is 44 minus 7 and find Andheri on google maps": [
+"everyday:time",
+"everyday:calc\\(value=37\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Andheri"
+],
+"wake me up at 2:15 pm and volume 40%, then show me the bluetooth settings": [
+"everyday:alarm",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"battery kitna hai, then wifi chalu karo and also youtube kholo": [
+"everyday:battery",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add team meeting to my calendar on friday at 3:20 pm, after that disable do not disturb and also google train timings Mumbai to Pune": [
+"everyday:calendar_add",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)train\\ timings\\ Mumbai\\ to\\ Pune"
+],
+"disable dark mode then switch on power saving mode, after that open maps and search for Borivali": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Borivali"
+],
+"disable bluetooth, after that what time is it then battery kitna hai": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:time",
+"everyday:battery"
+],
+"add gym to my calendar on monday at 4:00 am and also torch on karo and then google how tall is Mount Everest": [
+"everyday:calendar_add",
+"everyday:torch",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ tall\\ is\\ Mount\\ Everest"
+],
+"disable do not disturb and also put tea on the shopping list and also what time is it": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:(?:list_add|note\\w*)\\(.*tea",
+"everyday:time"
+],
+"volume down and then turn on dark mode and also open the clock and add Sydney to world clock": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=dark mode, want=on\\)",
+"model:"
+],
+"set a timer for 5 minutes and then add a note buy tea, then visit amazon.in": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"everyday:(?:list_add|note\\w*)\\(.*tea",
+"intent:url\\(url=amazon\\.in"
+],
+"what is 46 plus 22 and then start a 20 minute timer then search google for Mumbai local train map": [
+"everyday:calc\\(value=68\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Mumbai\\ local\\ train\\ map"
+],
+"send a message to 5556 that says I am on my way, then tell me the time and also find the best route from Churchgate to Juhu": [
+"skill:message\\(name=5556, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"everyday:time",
+"everyday:route\\(from=churchgate, place=juhu\\)"
+],
+"mute the volume then switch off dark theme and turn on bluetooth": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"mute the volume and also set alarm at 2:30 am, after that search youtube for python tutorial": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:alarm",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)python\\ tutorial"
+],
+"mute the volume, after that turn on wifi then open the clock and add New York to world clock": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)",
+"model:"
+],
+"switch on power saving mode and then create a contact named Sneha Test with number 9843333376, after that play chess openings on youtube": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:contact_add\\(name=Sneha Test, number=9843333376\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)chess\\ openings"
+],
+"what is 61 plus 23, then add team meeting to my calendar on monday at 6:00 am, after that go to storage settings": [
+"everyday:calc\\(value=84\\)",
+"everyday:calendar_add",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on flashlight, then add a note buy rice and also make the screen 40 percent bright": [
+"everyday:torch",
+"everyday:(?:list_add|note\\w*)\\(.*rice",
+"everyday:brightness"
+],
+"turn off bluetooth, after that set a timer for 25 minutes and also make the screen 10 percent bright": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1500|everyday:timer\\(.*\\b25\\b",
+"everyday:brightness"
+],
+"send sms to 9876501234 saying reached home and also enable wifi and then launch contacts": [
+"skill:message\\(name=9876501234, channel=sms, what=reached\\ home\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on bluetooth and also 5 minute ka timer lagao then directions from Marine Drive to Malad": [
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"everyday:route\\(from=marine\\ drive, place=malad\\)"
+],
+"switch on power saving mode and also switch off dnd and search the web for paneer recipe": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)paneer\\ recipe"
+],
+"switch off bluetooth, then switch on the flashlight, after that open maps and search for Gateway of India": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:torch",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"switch off dnd, then turn on flashlight, after that find Thane on google maps": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:torch",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"add lunch with Rahul to my calendar on monday at 7:20 pm, after that send sms to 5554 saying lunch at 1, then make the screen 10 percent bright": [
+"everyday:calendar_add",
+"skill:message\\(name=5554, channel=sms, what=lunch\\ at\\ 1\\)",
+"everyday:brightness"
+],
+"volume up, then what's my battery percentage then search the web for how tall is Mount Everest": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:battery",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ tall\\ is\\ Mount\\ Everest"
+],
+"make the screen stay on for 1 minute and brightness 60% and then add Paris to the world clock": [
+"everyday:screen_timeout\\(min=1\\)",
+"everyday:brightness",
+"model:"
+],
+"dark mode on karo and then add project review to my calendar on monday at 7:20 pm, then launch youtube": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:calendar_add",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"what time is it then brightness 60%, after that open maps and search for Andheri": [
+"everyday:time",
+"everyday:brightness",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Andheri"
+],
+"torch on karo then switch off bluetooth and then navigate from Churchgate to Borivali": [
+"everyday:torch",
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:route\\(from=churchgate, place=borivali\\)"
+],
+"volume 30% and also switch on the flashlight and then switch off dark theme": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:torch",
+"setting\\(thing=dark mode, want=off\\)"
+],
+"brightness 80%, then enable battery saver and also go to amazon.in": [
+"everyday:brightness",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"battery kitna hai, after that add project review to my calendar next tuesday at 6:45 am and search youtube for yoga for beginners": [
+"everyday:battery",
+"everyday:calendar_add",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"switch off bluetooth, after that what's my battery percentage and then open irctc.co.in in chrome": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:battery",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"put sugar on the shopping list then disable do not disturb, after that torch on karo": [
+"everyday:(?:list_add|note\\w*)\\(.*sugar",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:torch"
+],
+"add gym to my calendar tomorrow at 3:10 am, after that volume up then open wifi settings": [
+"everyday:calendar_add",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"send sms to 5556 saying stuck in traffic, then enable battery saver and show me the storage settings": [
+"skill:message\\(name=5556, channel=sms, what=stuck\\ in\\ traffic\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"create a contact named Rohan Test with number 9843109575 and then switch off bluetooth and find yoga for beginners videos on youtube": [
+"everyday:contact_add\\(name=Rohan Test, number=9843109575\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"battery kitna hai and then wifi chalu karo and show me the privacy settings": [
+"everyday:battery",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set screen timeout to 2 minutes and also how much battery is left then show Juhu on the map": [
+"everyday:screen_timeout\\(min=2\\)",
+"everyday:battery",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Juhu"
+],
+"turn off bluetooth and also make the screen 10 percent bright and also search youtube for guitar lessons": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:brightness",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)guitar\\ lessons"
+],
+"light mode please then enable battery saver, then add lunch with Rahul to my calendar on friday at 4:45 pm": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:calendar_add"
+],
+"what time is it then start a 10 minute timer then switch off bluetooth": [
+"everyday:time",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"battery kitna hai and then turn off bluetooth, then go to location settings": [
+"everyday:battery",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch on dnd and switch off bluetooth, after that find Ghatkopar on google maps": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Ghatkopar"
+],
+"brightness 30% and also switch on dark theme and find the best route from Worli to Churchgate": [
+"everyday:brightness",
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:route\\(from=worli, place=churchgate\\)"
+],
+"add team meeting to my calendar on friday at 4:15 am, after that what is 93 plus 4 and also open amazon.in in chrome": [
+"everyday:calendar_add",
+"everyday:calc\\(value=97\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"what time is it, after that what is 92 times 9, after that mute the volume": [
+"everyday:time",
+"everyday:calc\\(value=828\\)",
+"everyday:(?:volume|mute|sound)\\w*"
+],
+"brightness 20%, then what is 75 minus 16 and also bluetooth on karo": [
+"everyday:brightness",
+"everyday:calc\\(value=59\\)",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"create a contact named Hemant Test with number 9815707291 and then send sms to 5556 saying the report is ready, then go to amazon.in": [
+"everyday:contact_add\\(name=Hemant Test, number=9815707291\\)",
+"skill:message\\(name=5556, channel=sms, what=the\\ report\\ is\\ ready\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"turn off bluetooth and then switch on screen rotation and search the web for how tall is Mount Everest": [
+"setting\\(thing=bluetooth, want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ tall\\ is\\ Mount\\ Everest"
+],
+"add team meeting to my calendar tomorrow at 1:20 am then battery kitna hai and add Paris to the world clock": [
+"everyday:calendar_add",
+"everyday:battery",
+"model:"
+],
+"add dentist to my calendar on monday at 3:30 pm, after that make the screen 50 percent bright and then set an alarm for 8:00 pm": [
+"everyday:calendar_add",
+"everyday:brightness",
+"everyday:alarm"
+],
+"add lunch with Rahul to my calendar on monday at 8:05 am and send a message to 9876501234 that says reached home, after that find meditation music videos on youtube": [
+"everyday:calendar_add",
+"skill:message\\(name=9876501234, channel=sms, what=reached\\ home\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)meditation\\ music"
+],
+"disable bluetooth and then send sms to 5556 saying please bring milk then enable dark mode": [
+"setting\\(thing=bluetooth, want=off\\)",
+"skill:message\\(name=5556, channel=sms, what=please\\ bring\\ milk\\)",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"timer for 30 minutes and make the screen stay on for 2 minutes, after that open sound settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1800|everyday:timer\\(.*\\b30\\b",
+"everyday:screen_timeout\\(min=2\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"set an alarm for 8:40 pm and then switch on dark theme, after that search the web for Diwali date": [
+"everyday:alarm",
+"setting\\(thing=dark mode, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"what time is it and then switch on dark theme and then enable bluetooth": [
+"everyday:time",
+"setting\\(thing=dark mode, want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"make the screen stay on for 1 minute, then switch on power saving mode, then show Thane on the map": [
+"everyday:screen_timeout\\(min=1\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Thane"
+],
+"tell me the time, after that brightness 50% and find Borivali on google maps": [
+"everyday:time",
+"everyday:brightness",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Borivali"
+],
+"enable do not disturb, after that enable wifi and search youtube for cooking pasta": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cooking\\ pasta"
+],
+"send sms to 9876501234 saying meeting moved to 4 pm and then bluetooth on karo then navigate from Dadar to Kurla": [
+"skill:message\\(name=9876501234, channel=sms, what=meeting\\ moved\\ to\\ 4\\ pm\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:route\\(from=dadar, place=kurla\\)"
+],
+"set a timer for 12 minutes, after that send sms to 9876501234 saying thanks a lot then open irctc.co.in in chrome": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=720|everyday:timer\\(.*\\b12\\b",
+"skill:message\\(name=9876501234, channel=sms, what=thanks\\ a\\ lot\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"switch on dark theme and also set alarm at 9:40 pm then open the clock and add Sydney to world clock": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:alarm",
+"model:"
+],
+"torch on karo and then enable do not disturb then open the clock and add Singapore to world clock": [
+"everyday:torch",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"model:"
+],
+"10 minute ka timer lagao, after that add call with mom to my calendar tomorrow at 6:05 am and also open calendar": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"everyday:calendar_add",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"disable do not disturb and what is 24 times 16 and search google for Taj Mahal history": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:calc\\(value=384\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Taj\\ Mahal\\ history"
+],
+"what is 91 plus 14 then wake me up at 6:30 am and also play space documentary on youtube": [
+"everyday:calc\\(value=105\\)",
+"everyday:alarm",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)space\\ documentary"
+],
+"light mode please and then disable bluetooth, then search google for Diwali date": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"how much battery is left and make the screen stay on for 5 minutes, then switch off dnd": [
+"everyday:battery",
+"everyday:screen_timeout\\(min=5\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)"
+],
+"what is 40 plus 21 and also enable battery saver then play yoga for beginners on youtube": [
+"everyday:calc\\(value=61\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)yoga\\ for\\ beginners"
+],
+"battery kitna hai and then set a timer for 3 minutes, after that visit wikipedia.org": [
+"everyday:battery",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"intent:url\\(url=wikipedia\\.org"
+],
+"how much battery is left, then enable do not disturb and then enable wifi": [
+"everyday:battery",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"alarm for 4:45 pm, then send sms to 5556 saying call me when free and also go to github.com": [
+"everyday:alarm",
+"skill:message\\(name=5556, channel=sms, what=call\\ me\\ when\\ free\\)",
+"intent:url\\(url=github\\.com"
+],
+"turn on auto rotate and then enable battery saver, then launch files": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on the flashlight and then send a message to 9876501234 that says dinner is ready and launch calendar": [
+"everyday:torch",
+"skill:message\\(name=9876501234, channel=sms, what=dinner\\ is\\ ready\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"what is 66 times 6 and then add lunch with Rahul to my calendar next tuesday at 3:15 pm then navigate from Juhu to Lonavala": [
+"everyday:calc\\(value=396\\)",
+"everyday:calendar_add",
+"everyday:route\\(from=juhu, place=lonavala\\)"
+],
+"switch off dark theme then time kya hua hai then switch on power saving mode": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:time",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)"
+],
+"create a contact named Sneha Test with number 9835258066 then 10 minute ka timer lagao then find photography tips videos on youtube": [
+"everyday:contact_add\\(name=Sneha Test, number=9835258066\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)photography\\ tips"
+],
+"how much battery is left and then disable bluetooth and go to bluetooth settings": [
+"everyday:battery",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"create a contact named Riya Test with number 9887000015, then switch off dnd and then open files": [
+"everyday:contact_add\\(name=Riya Test, number=9887000015\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"alarm for 2:15 am then turn off bluetooth then go to battery settings": [
+"everyday:alarm",
+"setting\\(thing=bluetooth, want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"enable dark mode, then turn on auto rotate and also set screen timeout to 10 minutes": [
+"setting\\(thing=dark mode, want=on\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:screen_timeout\\(min=10\\)"
+],
+"add milk to my shopping list and then switch on bluetooth and add Tokyo to the world clock": [
+"everyday:(?:list_add|note\\w*)\\(.*milk",
+"setting\\(thing=bluetooth, want=on\\)",
+"model:"
+],
+"silence notifications with do not disturb, then send a message to 5556 that says stuck in traffic, after that go to apps settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"skill:message\\(name=5556, channel=sms, what=stuck\\ in\\ traffic\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"what time is it and then what's my battery percentage and launch the clock": [
+"everyday:time",
+"everyday:battery",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"create a contact named Riya Test with number 9868303019 and also how much battery is left and also open the play store": [
+"everyday:contact_add\\(name=Riya Test, number=9868303019\\)",
+"everyday:battery",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch on screen rotation and then enable wifi and open the play store": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"what is 75 plus 14, after that set a timer for 45 minutes then visit amazon.in": [
+"everyday:calc\\(value=89\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"intent:url\\(url=amazon\\.in"
+],
+"send sms to 5554 saying stuck in traffic then turn off do not disturb, after that search google for weather in Mumbai": [
+"skill:message\\(name=5554, channel=sms, what=stuck\\ in\\ traffic\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)weather\\ in\\ Mumbai"
+],
+"add gym to my calendar tomorrow at 8:15 pm and switch on bluetooth, then open settings": [
+"everyday:calendar_add",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"set an alarm for 8:15 pm and then make the screen stay on for 5 minutes then add gym to my calendar tomorrow at 4:20 pm": [
+"everyday:alarm",
+"everyday:screen_timeout\\(min=5\\)",
+"everyday:calendar_add"
+],
+"make the screen 20 percent bright and create a contact named Riya Test with number 9888888824 then google how to make tea": [
+"everyday:brightness",
+"everyday:contact_add\\(name=Riya Test, number=9888888824\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ to\\ make\\ tea"
+],
+"switch off dnd and enable battery saver, after that play chess openings on youtube": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)chess\\ openings"
+],
+"turn on do not disturb and then time kya hua hai and what is 93 minus 15": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:time",
+"everyday:calc\\(value=78\\)"
+],
+"switch on power saving mode and also add call with mom to my calendar on monday at 6:20 pm and also open the clock and add Dubai to world clock": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:calendar_add",
+"model:"
+],
+"start a 1 minute timer and then add gym to my calendar on friday at 7:20 am and also search the web for capital of Japan": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=60|everyday:timer\\(.*\\b1\\b",
+"everyday:calendar_add",
+"(?:web_search\\(q=|site_search\\(site=google, q=)capital\\ of\\ Japan"
+],
+"text 9123405678 saying thanks a lot and also turn on flashlight and directions from Thane to Juhu": [
+"skill:message\\(name=9123405678, channel=sms, what=thanks\\ a\\ lot\\)",
+"everyday:torch",
+"everyday:route\\(from=thane, place=juhu\\)"
+],
+"add call with mom to my calendar tomorrow at 10:05 pm then switch off dark theme then what time is it": [
+"everyday:calendar_add",
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:time"
+],
+"enable do not disturb and then wifi chalu karo, then navigate from Bandra to Worli": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"everyday:route\\(from=bandra, place=worli\\)"
+],
+"what time is it, after that switch on power saving mode and also switch on dark theme": [
+"everyday:time",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"add a note buy butter and then 10 minute ka timer lagao and also open amazon.in in chrome": [
+"everyday:(?:list_add|note\\w*)\\(.*butter",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"intent:url\\(url=amazon\\.in"
+],
+"disable do not disturb and turn on auto rotate and add tea to my shopping list": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:(?:list_add|note\\w*)\\(.*tea"
+],
+"switch on dark theme and brightness 30% and then google how tall is Mount Everest": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:brightness",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ tall\\ is\\ Mount\\ Everest"
+],
+"switch off dnd, then add a note buy sugar, after that go to privacy settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:(?:list_add|note\\w*)\\(.*sugar",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch on bluetooth then enable wifi, then directions from Thane to Juhu": [
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"everyday:route\\(from=thane, place=juhu\\)"
+],
+"set an alarm for 6:45 am then change the screen timeout to 1 minute and brightness 80%": [
+"everyday:alarm",
+"everyday:screen_timeout\\(min=1\\)",
+"everyday:brightness"
+],
+"what is 69 plus 14, after that switch off dnd, after that open weather.com in chrome": [
+"everyday:calc\\(value=83\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"intent:url\\(url=weather\\.com"
+],
+"disable dark mode and then add call with mom to my calendar next tuesday at 10:20 am, after that open display settings": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:calendar_add",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add eggs to my shopping list, then set screen timeout to 5 minutes, after that go to irctc.co.in": [
+"everyday:(?:list_add|note\\w*)\\(.*eggs",
+"everyday:screen_timeout\\(min=5\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"battery kitna hai and also mute the volume, after that turn on bluetooth": [
+"everyday:battery",
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"make the screen stay on for 10 minutes and send sms to 9123405678 saying running 10 minutes late and also search the web for Diwali date": [
+"everyday:screen_timeout\\(min=10\\)",
+"skill:message\\(name=9123405678, channel=sms, what=running\\ 10\\ minutes\\ late\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"make the screen 75 percent bright and light mode please and enable auto-rotate and also launch chrome": [
+"everyday:brightness",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on dark mode and then enable auto-rotate, after that silence notifications with do not disturb, then find morning news videos on youtube": [
+"setting\\(thing=dark mode, want=on\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)morning\\ news"
+],
+"enable dark mode and also tell me the time, after that put tea on the shopping list, then open the clock and add Dubai to world clock": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:time",
+"everyday:(?:list_add|note\\w*)\\(.*tea",
+"model:"
+],
+"tell me the time, after that volume down and add soap to my shopping list and also wifi chalu karo": [
+"everyday:time",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:(?:list_add|note\\w*)\\(.*soap",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"set volume to 80 percent, then set an alarm for 7:30 am and also bluetooth on karo and google sensex today": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:alarm",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"create a contact named Sneha Test with number 9894335301, after that what is 23 plus 25, after that change the screen timeout to 2 minutes, after that files kholo": [
+"everyday:contact_add\\(name=Sneha Test, number=9894335301\\)",
+"everyday:calc\\(value=48\\)",
+"everyday:screen_timeout\\(min=2\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn off bluetooth, after that battery kitna hai and create a contact named Vikram Test with number 9814485806 and also turn on do not disturb": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:battery",
+"everyday:contact_add\\(name=Vikram Test, number=9814485806\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"create a contact named Sneha Test with number 9889005475 and dark mode on karo and also enable wifi and then search google for Diwali date": [
+"everyday:contact_add\\(name=Sneha Test, number=9889005475\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"switch off dnd and also turn on bluetooth and also what is 83 plus 30 then enable dark mode": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:calc\\(value=113\\)",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"silence notifications with do not disturb and also enable battery saver and then 5 minute ka timer lagao then add Singapore to the world clock": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"model:"
+],
+"set a timer for 5 minutes and then how much battery is left, after that what is 44 minus 26 and switch on dark theme": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"everyday:battery",
+"everyday:calc\\(value=18\\)",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"time kya hua hai and create a contact named Kavya Test with number 9872047818 and enable auto-rotate and send a message to 5556 that says lunch at 1": [
+"everyday:time",
+"everyday:contact_add\\(name=Kavya Test, number=9872047818\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"skill:message\\(name=5556, channel=sms, what=lunch\\ at\\ 1\\)"
+],
+"volume down and also enable bluetooth, then turn on wifi, after that open the clock and add Singapore to world clock": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"model:"
+],
+"what is 66 minus 20 then brightness 25% and also start a 5 minute timer and then play python tutorial on youtube": [
+"everyday:calc\\(value=46\\)",
+"everyday:brightness",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)python\\ tutorial"
+],
+"switch on power saving mode, after that enable bluetooth, then make the screen stay on for 2 minutes, then show me the display settings": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:screen_timeout\\(min=2\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add dentist to my calendar on friday at 11:20 am and also what's my battery percentage and then timer for 20 minutes and search the web for how to make tea": [
+"everyday:calendar_add",
+"everyday:battery",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"(?:web_search\\(q=|site_search\\(site=google, q=)how\\ to\\ make\\ tea"
+],
+"turn on auto rotate, then enable do not disturb, after that what's my battery percentage and turn on wifi": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:battery",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"switch on power saving mode then enable do not disturb and make the screen 40 percent bright then open the clock and add Paris to world clock": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:brightness",
+"model:"
+],
+"add dentist to my calendar next tuesday at 4:30 am, after that enable auto-rotate and also turn off bluetooth then directions from Mumbai Central to Colaba": [
+"everyday:calendar_add",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:route\\(from=mumbai\\ central, place=colaba\\)"
+],
+"switch off dnd, then disable bluetooth and then tell me the time, then go to battery settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:time",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"volume 100%, then turn on the torch and then set screen timeout to 5 minutes, after that search the web for time in London": [
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:torch",
+"everyday:screen_timeout\\(min=5\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)time\\ in\\ London"
+],
+"turn on the torch, then turn off dark mode then disable bluetooth and then go to amazon.in": [
+"everyday:torch",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"intent:url\\(url=amazon\\.in"
+],
+"turn off bluetooth, after that set an alarm for 2:40 pm, then enable auto-rotate and also set brightness to 75 percent": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:alarm",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:brightness"
+],
+"wake me up at 6:00 pm and then timer for 15 minutes, then turn off dark mode, then search youtube for python tutorial": [
+"everyday:alarm",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b",
+"setting\\(thing=dark mode, want=off\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)python\\ tutorial"
+],
+"turn on flashlight, after that enable bluetooth and brightness 60%, after that what's my battery percentage": [
+"everyday:torch",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:brightness",
+"everyday:battery"
+],
+"add a note buy tomatoes then disable dark mode and 45 minute ka timer lagao and open bbc.com in chrome": [
+"everyday:(?:list_add|note\\w*)\\(.*tomatoes",
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"intent:url\\(url=bbc\\.com"
+],
+"enable do not disturb and then add lunch with Rahul to my calendar next tuesday at 4:00 am and then create a contact named Riya Test with number 9810404916 and open bbc.com in chrome": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:calendar_add",
+"everyday:contact_add\\(name=Riya Test, number=9810404916\\)",
+"intent:url\\(url=bbc\\.com"
+],
+"make the screen stay on for 1 minute, after that create a contact named Kavya Test with number 9869572036 and turn on bluetooth and then launch chrome": [
+"everyday:screen_timeout\\(min=1\\)",
+"everyday:contact_add\\(name=Kavya Test, number=9869572036\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch off dnd, then brightness 20% and also add a note buy curd and visit bbc.com": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:brightness",
+"everyday:(?:list_add|note\\w*)\\(.*curd",
+"intent:url\\(url=bbc\\.com"
+],
+"send sms to 9876501234 saying on a call right now, after that what is 60 times 29, then switch on wi-fi and also launch the play store": [
+"skill:message\\(name=9876501234, channel=sms, what=on\\ a\\ call\\ right\\ now\\)",
+"everyday:calc\\(value=1,740\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add project review to my calendar on friday at 3:40 pm then 15 minute ka timer lagao and what's my battery percentage, then show me the location settings": [
+"everyday:calendar_add",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b",
+"everyday:battery",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"put curd on the shopping list, then turn on dark mode then what's my battery percentage, then go to bbc.com": [
+"everyday:(?:list_add|note\\w*)\\(.*curd",
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:battery",
+"intent:url\\(url=bbc\\.com"
+],
+"time kya hua hai then switch off dnd, then torch on karo and open maps and search for Marine Drive": [
+"everyday:time",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:torch",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Marine\\ Drive"
+],
+"switch on dnd and wake me up at 10:30 pm and also add butter to my shopping list, after that search google for Diwali date": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:alarm",
+"everyday:(?:list_add|note\\w*)\\(.*butter",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Diwali\\ date"
+],
+"what is 21 minus 6 then start a 5 minute timer and then set screen timeout to 2 minutes and also enable dark mode": [
+"everyday:calc\\(value=15\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"everyday:screen_timeout\\(min=2\\)",
+"setting\\(thing=dark mode, want=on\\)"
+],
+"tell me the time and then disable do not disturb and also add butter to my shopping list and then launch photos": [
+"everyday:time",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:(?:list_add|note\\w*)\\(.*butter",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"switch off dnd and also what time is it, then put curd on the shopping list then show Navi Mumbai on the map": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:time",
+"everyday:(?:list_add|note\\w*)\\(.*curd",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Navi\\ Mumbai"
+],
+"set a timer for 45 minutes and volume down then what is 34 times 26, then go to wifi settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:calc\\(value=884\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on the torch and make the screen stay on for 10 minutes and what time is it then 20 minute ka timer lagao": [
+"everyday:torch",
+"everyday:screen_timeout\\(min=10\\)",
+"everyday:time",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b"
+],
+"disable bluetooth and torch on karo, after that turn on do not disturb and play cricket highlights on youtube": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:torch",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)cricket\\ highlights"
+],
+"set an alarm for 10:05 am and also switch on the flashlight and then add project review to my calendar on friday at 6:40 pm and then find the best route from Powai to Navi Mumbai": [
+"everyday:alarm",
+"everyday:torch",
+"everyday:calendar_add",
+"everyday:route\\(from=powai, place=navi\\ mumbai\\)"
+],
+"turn off do not disturb and also battery kitna hai and timer for 5 minutes and then open imdb.com in chrome": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:battery",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=300|everyday:timer\\(.*\\b5\\b",
+"intent:url\\(url=imdb\\.com"
+],
+"wake me up at 6:10 am and add dentist to my calendar next tuesday at 5:15 pm and also turn on battery saver and switch on bluetooth": [
+"everyday:alarm",
+"everyday:calendar_add",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)"
+],
+"bluetooth on karo and then switch on dnd then set brightness to 20 percent and also add Sydney to the world clock": [
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:brightness",
+"model:"
+],
+"what is 13 times 26 then switch on the flashlight and change the screen timeout to 10 minutes and open maps and search for Juhu": [
+"everyday:calc\\(value=338\\)",
+"everyday:torch",
+"everyday:screen_timeout\\(min=10\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Juhu"
+],
+"add lunch with Rahul to my calendar on friday at 9:10 pm and also tell me the time then text 5556 saying running 10 minutes late and then directions from Colaba to Kurla": [
+"everyday:calendar_add",
+"everyday:time",
+"skill:message\\(name=5556, channel=sms, what=running\\ 10\\ minutes\\ late\\)",
+"everyday:route\\(from=colaba, place=kurla\\)"
+],
+"what is 57 times 3, then switch off dnd, then 2 minute ka timer lagao and then change the screen timeout to 10 minutes": [
+"everyday:calc\\(value=171\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=120|everyday:timer\\(.*\\b2\\b",
+"everyday:screen_timeout\\(min=10\\)"
+],
+"set a timer for 3 minutes, after that silence notifications with do not disturb then add a note buy tea and visit wikipedia.org": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=180|everyday:timer\\(.*\\b3\\b",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:(?:list_add|note\\w*)\\(.*tea",
+"intent:url\\(url=wikipedia\\.org"
+],
+"add soap to my shopping list, then what time is it and switch on power saving mode and then open weather.com in chrome": [
+"everyday:(?:list_add|note\\w*)\\(.*soap",
+"everyday:time",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"add dentist to my calendar on monday at 11:05 am, then put butter on the shopping list, after that wifi chalu karo, after that open youtube": [
+"everyday:calendar_add",
+"everyday:(?:list_add|note\\w*)\\(.*butter",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"add milk to my shopping list and then make the screen stay on for 1 minute, after that wifi chalu karo and then play funny cats on youtube": [
+"everyday:(?:list_add|note\\w*)\\(.*milk",
+"everyday:screen_timeout\\(min=1\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)funny\\ cats"
+],
+"switch off bluetooth, after that send a message to 9876501234 that says I am on my way then turn off dark mode and then search google for cricket score": [
+"setting\\(thing=bluetooth, want=off\\)",
+"skill:message\\(name=9876501234, channel=sms, what=I\\ am\\ on\\ my\\ way\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)cricket\\ score"
+],
+"send a message to 5556 that says reached home, then what is 75 plus 23 and enable bluetooth then open contacts": [
+"skill:message\\(name=5556, channel=sms, what=reached\\ home\\)",
+"everyday:calc\\(value=98\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on do not disturb then make the screen stay on for 2 minutes and then enable wifi and then find car review videos on youtube": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:screen_timeout\\(min=2\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)car\\ review"
+],
+"set volume to 10 percent then switch on screen rotation, after that switch on bluetooth, then open maps and search for Churchgate": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Churchgate"
+],
+"send sms to 9876501234 saying dinner is ready and also what is 76 minus 3 then wake me up at 5:00 pm, then turn on wifi": [
+"skill:message\\(name=9876501234, channel=sms, what=dinner\\ is\\ ready\\)",
+"everyday:calc\\(value=73\\)",
+"everyday:alarm",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"switch on dark theme, then 1 minute ka timer lagao and also change the screen timeout to 10 minutes, after that go to about phone settings": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=60|everyday:timer\\(.*\\b1\\b",
+"everyday:screen_timeout\\(min=10\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"enable auto-rotate and also disable dark mode, then turn on do not disturb and also switch on wi-fi": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"switch off dnd then brightness 80%, then enable bluetooth and also turn on wifi": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:brightness",
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"enable auto-rotate, then add apples to my shopping list and start a 10 minute timer, then find Andheri on google maps": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:(?:list_add|note\\w*)\\(.*apples",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Andheri"
+],
+"turn on dark mode and then 2 minute ka timer lagao, then turn off bluetooth and open the clock and add Singapore to world clock": [
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=120|everyday:timer\\(.*\\b2\\b",
+"setting\\(thing=bluetooth, want=off\\)",
+"model:"
+],
+"light mode please then switch on screen rotation, after that alarm for 10:05 pm, after that enable wifi": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:alarm",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"torch on karo, then switch off dnd and dark mode on karo and then show Powai on the map": [
+"everyday:torch",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Powai"
+],
+"light mode please, after that create a contact named Hemant Test with number 9891754367 and add team meeting to my calendar tomorrow at 1:05 am and what is 56 times 13": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:contact_add\\(name=Hemant Test, number=9891754367\\)",
+"everyday:calendar_add",
+"everyday:calc\\(value=728\\)"
+],
+"create a contact named Kavya Test with number 9861190489 then change the screen timeout to 1 minute and switch on bluetooth and also find the best route from Malad to Juhu": [
+"everyday:contact_add\\(name=Kavya Test, number=9861190489\\)",
+"everyday:screen_timeout\\(min=1\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:route\\(from=malad, place=juhu\\)"
+],
+"send a message to 5554 that says happy birthday, after that what is 87 minus 17 and then wifi chalu karo, then google nearest hospital": [
+"skill:message\\(name=5554, channel=sms, what=happy\\ birthday\\)",
+"everyday:calc\\(value=70\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)nearest\\ hospital"
+],
+"timer for 20 minutes, then add call with mom to my calendar on monday at 9:30 am, then switch on wi-fi and then search the web for best phones 2026": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=1200|everyday:timer\\(.*\\b20\\b",
+"everyday:calendar_add",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"switch on dnd and create a contact named Vikram Test with number 9883710867 then add project review to my calendar on friday at 5:10 am then switch off bluetooth": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:contact_add\\(name=Vikram Test, number=9883710867\\)",
+"everyday:calendar_add",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"time kya hua hai then switch on dnd, then turn on battery saver then navigate from Kurla to Colaba": [
+"everyday:time",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:route\\(from=kurla, place=colaba\\)"
+],
+"switch on screen rotation, then volume up and also 15 minute ka timer lagao and then open maps and search for Pune": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=900|everyday:timer\\(.*\\b15\\b",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Pune"
+],
+"change the screen timeout to 1 minute and what is 64 times 3 then put curd on the shopping list, then play bollywood songs on youtube": [
+"everyday:screen_timeout\\(min=1\\)",
+"everyday:calc\\(value=192\\)",
+"everyday:(?:list_add|note\\w*)\\(.*curd",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)bollywood\\ songs"
+],
+"add gym to my calendar next tuesday at 8:45 am, then disable bluetooth, after that switch on screen rotation, then navigate from Churchgate to Pune": [
+"everyday:calendar_add",
+"setting\\(thing=bluetooth, want=off\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:route\\(from=churchgate, place=pune\\)"
+],
+"turn off do not disturb and also switch off bluetooth, after that what is 24 minus 14 and then search google for cricket score": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:calc\\(value=10\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)cricket\\ score"
+],
+"timer for 45 minutes and then switch on bluetooth, after that switch on dnd then open accessibility settings": [
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=2700|everyday:timer\\(.*\\b45\\b",
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"turn on battery saver and set volume to 30 percent then create a contact named Vikram Test with number 9856419823 and also directions from Worli to Churchgate": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:contact_add\\(name=Vikram Test, number=9856419823\\)",
+"everyday:route\\(from=worli, place=churchgate\\)"
+],
+"add gym to my calendar next tuesday at 8:40 am then what's my battery percentage and then volume 60% and switch on wi-fi": [
+"everyday:calendar_add",
+"everyday:battery",
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"enable auto-rotate, after that turn off do not disturb and bluetooth on karo, after that show Vashi on the map": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Vashi"
+],
+"turn off do not disturb, after that enable bluetooth, after that alarm for 2:45 am and then search youtube for kids songs": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:alarm",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)kids\\ songs"
+],
+"disable do not disturb then turn on bluetooth and then volume 20%, then set an alarm for 6:30 am": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"everyday:alarm"
+],
+"what is 98 minus 16 then battery kitna hai and then enable wifi, after that open the clock and add Tokyo to world clock": [
+"everyday:calc\\(value=82\\)",
+"everyday:battery",
+"setting\\(thing=wi-?fi, want=on\\)",
+"model:"
+],
+"add team meeting to my calendar tomorrow at 7:40 am and add sugar to my shopping list and turn on wifi, then find car review videos on youtube": [
+"everyday:calendar_add",
+"everyday:(?:list_add|note\\w*)\\(.*sugar",
+"setting\\(thing=wi-?fi, want=on\\)",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)car\\ review"
+],
+"what is 80 plus 19, then add gym to my calendar next tuesday at 10:45 am and also enable bluetooth and open the play store": [
+"everyday:calc\\(value=99\\)",
+"everyday:calendar_add",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn off do not disturb, after that turn on dark mode and send sms to 9876501234 saying dinner is ready, then open youtube": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"skill:message\\(name=9876501234, channel=sms, what=dinner\\ is\\ ready\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"time kya hua hai, after that wake me up at 10:15 pm, after that send a message to 5556 that says stuck in traffic and also show Worli on the map": [
+"everyday:time",
+"everyday:alarm",
+"skill:message\\(name=5556, channel=sms, what=stuck\\ in\\ traffic\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Worli"
+],
+"switch on the flashlight and then create a contact named Hemant Test with number 9849370509 then what is 53 times 21 then open wikipedia.org in chrome": [
+"everyday:torch",
+"everyday:contact_add\\(name=Hemant Test, number=9849370509\\)",
+"everyday:calc\\(value=1,113\\)",
+"intent:url\\(url=wikipedia\\.org"
+],
+"set brightness to 70 percent, then switch on screen rotation then bluetooth on karo and then add call with mom to my calendar on monday at 6:45 am": [
+"everyday:brightness",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"everyday:calendar_add"
+],
+"light mode please, after that bluetooth on karo, after that turn on wifi and visit weather.com": [
+"setting\\(thing=dark mode, want=off\\)",
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"create a contact named Kavya Test with number 9856805599 and then timer for 7 minutes and also turn on flashlight, after that open battery settings": [
+"everyday:contact_add\\(name=Kavya Test, number=9856805599\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=420|everyday:timer\\(.*\\b7\\b",
+"everyday:torch",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch on the flashlight and add call with mom to my calendar tomorrow at 10:05 am and also text 5554 saying dinner is ready then find the best route from Marine Drive to Navi Mumbai": [
+"everyday:torch",
+"everyday:calendar_add",
+"skill:message\\(name=5554, channel=sms, what=dinner\\ is\\ ready\\)",
+"everyday:route\\(from=marine\\ drive, place=navi\\ mumbai\\)"
+],
+"make the screen 75 percent bright, after that turn off do not disturb, then turn on dark mode, then search google for Mumbai local train map": [
+"everyday:brightness",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Mumbai\\ local\\ train\\ map"
+],
+"enable auto-rotate and then set brightness to 100 percent, after that volume up and then play car review on youtube": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"everyday:brightness",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:site_search\\(site=youtube, q=|play_media\\(what=|open_and_search\\(app=youtube, q=)car\\ review"
+],
+"add call with mom to my calendar on monday at 10:30 pm and then what is 35 plus 16 and then disable do not disturb, after that add soap to my shopping list": [
+"everyday:calendar_add",
+"everyday:calc\\(value=51\\)",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:(?:list_add|note\\w*)\\(.*soap"
+],
+"what is 43 times 17, then start a 2 minute timer and also battery kitna hai and also turn on flashlight": [
+"everyday:calc\\(value=731\\)",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=120|everyday:timer\\(.*\\b2\\b",
+"everyday:battery",
+"everyday:torch"
+],
+"set alarm at 5:15 am then add eggs to my shopping list, then what's my battery percentage and visit bbc.com": [
+"everyday:alarm",
+"everyday:(?:list_add|note\\w*)\\(.*eggs",
+"everyday:battery",
+"intent:url\\(url=bbc\\.com"
+],
+"add team meeting to my calendar on friday at 8:40 pm and switch on dnd, then enable battery saver then what is 57 plus 2": [
+"everyday:calendar_add",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:calc\\(value=59\\)"
+],
+"turn on battery saver, after that volume up and then disable do not disturb, then brightness 70%": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"everyday:brightness"
+],
+"turn on do not disturb and then add gym to my calendar next tuesday at 6:30 am then alarm for 11:15 pm and then find Lonavala on google maps": [
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)",
+"everyday:calendar_add",
+"everyday:alarm",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Lonavala"
+],
+"brightness 80% and then make the screen stay on for 1 minute, then volume down then google best phones 2026": [
+"everyday:brightness",
+"everyday:screen_timeout\\(min=1\\)",
+"everyday:(?:volume|mute|sound)\\w*",
+"(?:web_search\\(q=|site_search\\(site=google, q=)best\\ phones\\ 2026"
+],
+"tell me the time, after that brightness 80% and also switch on the flashlight, after that make the screen stay on for 1 minute": [
+"everyday:time",
+"everyday:brightness",
+"everyday:torch",
+"everyday:screen_timeout\\(min=1\\)"
+],
+"disable bluetooth then change the screen timeout to 2 minutes and then switch on screen rotation and enable wifi": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:screen_timeout\\(min=2\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=wi-?fi, want=on\\)"
+],
+"open settings and change the screen timeout to 2 minutes": [],
+"open the clock and add a 7:15 am alarm labelled gym": [],
+"open chrome and open a new incognito tab": [],
+"open contacts and search for Hemant": [],
+"open the clock app and start the stopwatch": [],
+"open settings and turn on battery saver": [],
+"open settings and open the about phone page": [],
+"open chrome and go to wikipedia.org and search for mumbai": [],
+"open youtube and open the subscriptions tab": [],
+"open maps and search for restaurants near me": [],
+"open settings and turn on auto rotate": [],
+"open the calendar app and go to next month": [],
+"open files and show my downloads": [],
+"open settings and search for keyboard": [],
+"open the clock and set a timer for 90 seconds": [],
+"open chrome and open the bookmarks": [],
+"open the play store and search for whatsapp": [],
+"open settings and show the wifi networks": [],
+"open the phone app and open the keypad": [],
+"open photos and open the library tab": [],
+"open settings and make the font size larger": [],
+"open chrome and open the history": [],
+"open youtube and search for rain sounds and play the first video": [],
+"open the clock and add Tokyo to the world clock": [],
+"open settings and open notification history": [],
+"disable do not disturb, after that go to battery settings": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"switch off dark theme and also find the best route from Bandra to Borivali": [
+"setting\\(thing=dark mode, want=off\\)",
+"everyday:route\\(from=bandra, place=borivali\\)"
+],
+"tell me the time and switch on the flashlight": [
+"everyday:time",
+"everyday:torch"
+],
+"set brightness to 40 percent and also what is 88 plus 7 and maps kholo": [
+"everyday:brightness",
+"everyday:calc\\(value=95\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"light mode please, after that open bluetooth settings": [
+"setting\\(thing=dark mode, want=off\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"add project review to my calendar next tuesday at 6:30 pm and disable do not disturb then settings kholo": [
+"everyday:calendar_add",
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"turn on dark mode and then show me the bluetooth settings": [
+"setting\\(thing=dark mode, want=on\\)",
+"(?:everyday:setting\\(thing=[a-z ]+, want=\\)|intent:open)"
+],
+"bluetooth on karo and then google sensex today": [
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)sensex\\ today"
+],
+"switch on screen rotation and also launch the clock": [
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"(?:intent:open|everyday:(?:camera|settings_home|setting))"
+],
+"bluetooth on karo and then turn on dark mode and then what is 65 minus 5": [
+"setting\\(thing=bluetooth, want=on\\)",
+"setting\\(thing=dark mode, want=on\\)",
+"everyday:calc\\(value=60\\)"
+],
+"set alarm at 10:45 am then switch on screen rotation and then turn off dark mode": [
+"everyday:alarm",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"setting\\(thing=dark mode, want=off\\)"
+],
+"make the screen 40 percent bright and find Malad on google maps": [
+"everyday:brightness",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Malad"
+],
+"brightness 60% and then switch off dark theme, then open the clock and add Tokyo to world clock": [
+"everyday:brightness",
+"setting\\(thing=dark mode, want=off\\)",
+"model:"
+],
+"set brightness to 50 percent, after that 10 minute ka timer lagao then go to wikipedia.org": [
+"everyday:brightness",
+"everyday:timer\\(.*?(?:minutes|duration|sec)\\w*=600|everyday:timer\\(.*\\b10\\b",
+"intent:url\\(url=wikipedia\\.org"
+],
+"make the screen 30 percent bright and also bluetooth on karo and also google Indian festivals in December": [
+"everyday:brightness",
+"setting\\(thing=bluetooth, want=on\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)Indian\\ festivals\\ in\\ December"
+],
+"switch off dnd and send a message to 5554 that says good morning, then switch off bluetooth": [
+"setting\\(thing=(?:do not disturb|dnd), want=off\\)",
+"skill:message\\(name=5554, channel=sms, what=good\\ morning\\)",
+"setting\\(thing=bluetooth, want=off\\)"
+],
+"add project review to my calendar on friday at 1:05 am, then turn on flashlight": [
+"everyday:calendar_add",
+"everyday:torch"
+],
+"send a message to 9876501234 that says call me when free and show Gateway of India on the map": [
+"skill:message\\(name=9876501234, channel=sms, what=call\\ me\\ when\\ free\\)",
+"(?:site_search\\(site=maps, q=|app_search\\(q=|open_and_search\\(app=maps, q=)Gateway\\ of\\ India"
+],
+"what's my battery percentage, then turn on do not disturb": [
+"everyday:battery",
+"setting\\(thing=(?:do not disturb|dnd), want=on\\)"
+],
+"disable bluetooth, after that battery kitna hai": [
+"setting\\(thing=bluetooth, want=off\\)",
+"everyday:battery"
+],
+"set brightness to 80 percent then directions from Kurla to Andheri": [
+"everyday:brightness",
+"everyday:route\\(from=kurla, place=andheri\\)"
+],
+"set volume to 50 percent, after that turn on dark mode and then open irctc.co.in in chrome": [
+"everyday:(?:volume|mute|sound)\\w*",
+"setting\\(thing=dark mode, want=on\\)",
+"intent:url\\(url=irctc\\.co\\.in"
+],
+"enable battery saver and switch on screen rotation and go to weather.com": [
+"setting\\(thing=(?:battery saver|power saving), want=on\\)",
+"setting\\(thing=(?:auto.?rotate|rotation), want=on\\)",
+"intent:url\\(url=weather\\.com"
+],
+"what is 95 plus 26, after that search google for nearest hospital": [
+"everyday:calc\\(value=121\\)",
+"(?:web_search\\(q=|site_search\\(site=google, q=)nearest\\ hospital"
+],
+"send sms to 5556 saying dinner is ready and also how much battery is left": [
+"skill:message\\(name=5556, channel=sms, what=dinner\\ is\\ ready\\)",
+"everyday:battery"
+]
+}

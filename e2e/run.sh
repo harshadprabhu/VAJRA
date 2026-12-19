@@ -139,10 +139,11 @@ while IFS= read -r line <&3; do
   wantstate="$(echo "$line" | awk -F' ;; ' '{print $6}' | sed 's/^ *//; s/ *$//')"
   setup="$(echo "$line" | awk -F' ;; ' '{print $7}' | sed 's/^ *//; s/ *$//')"
   echo "$cat_" | grep -Eq "^(${ONLY})$" || continue
+  adb get-state >/dev/null 2>&1 || { echo "EMULATOR LOST: stopping this shard"; echo "emulator lost after $n scenarios" > "$OUT/LOST.txt"; break; }
   idx=$((idx+1)); [ $((idx % SHARDS)) -eq "$SHARD" ] || continue
   limit=60; [ "$cat_" = "new" ] || [ "$cat_" = "relay" ] && limit=120; [ "$cat_" = "long" ] && limit=180
   case "$cat_" in two) limit=120;; three|agent) limit=150;; four) limit=180;; esac
-  if [ $BIG = 1 ]; then reset_state; [ -n "$setup" ] && [ "$setup" != "-" ] && adb shell "$setup" >/dev/null 2>&1; sleep 1; fi
+  if [ $BIG = 1 ]; then reset_state; sleep 1; [ -n "$setup" ] && [ "$setup" != "-" ] && { adb shell "$setup" >/dev/null 2>&1; sleep 4; }; fi
   n=$((n+1))
   vname=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   [ "$cat_" = "new" ] || [ "$cat_" = "fix" ] && rec_start "$vname"

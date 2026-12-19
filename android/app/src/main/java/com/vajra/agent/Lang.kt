@@ -104,16 +104,24 @@ object Lang {
         repeat(3) {
             c = c.replace(lead, "")
             // After "send / tell / type ..." the end of the sentence is the message: only "please" goes.
-            c = if (Regex("^(?:send|tell|message|text|reply|say|type|write|ask|wish|note|remind|ping|sms)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c))
+            // (also when the message is the last of several steps: "turn on the torch then send ... on a call right now")
+            c = if (Regex("(?:^|(?:,|\\bthen|\\band|\\bafter that)\\s+)(?:send|tell|message|text|reply|say|type|write|ask|wish|note|remind|ping|sms)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c))
                 c.replace(Regex("(?:[,.!]?\\s+(?:please|pls|plz))+[,.!?]*$", RegexOption.IGNORE_CASE), "")
             else c.replace(tail, "")
             c = c.trim().trim(',', '.', '!', ' ')
             c = c.replace(wantTo, "").trim()
         }
         c = c.replace(Regex("\\s+"), " ")
-        for ((re, rep) in hinglish) {
-            if (re.matches(c)) { c = re.replace(c, rep); break }
+        // Hinglish is rewritten part by part: in "turn on wifi, then photos kholo" only "photos kholo" becomes "open photos".
+        val joins = Regex("(?:,\\s*|\\s+)(?:and then|and also|after that|then|and|phir|aur)\\s+|,\\s*", RegexOption.IGNORE_CASE).findAll(c).toList()
+        val out = StringBuilder(); var at = 0
+        for (j in joins + listOf<MatchResult?>(null)) {
+            val end = j?.range?.first ?: c.length
+            var part = c.substring(at, end)
+            for ((re, rep) in hinglish) if (re.matches(part)) { part = re.replace(part, rep); break }
+            out.append(part); if (j != null) { out.append(j.value); at = j.range.last + 1 }
         }
+        c = out.toString()
         return c.replace(Regex("\\s+"), " ").trim().trim(',', ' ')
     }
 

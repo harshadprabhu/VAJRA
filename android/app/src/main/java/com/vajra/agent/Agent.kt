@@ -207,6 +207,7 @@ class Agent private constructor(private val context: Context) {
         // 1) Everyday commands run instantly from built-in English rules.
         val parts = Intents.clauses(fullCommand)
         var instant = 0
+        val said = ArrayList<String>() // what each instant step reported, for an honest summary
         while (instant < parts.size) {
             if (stopped.get()) return "Stopped by you."
             // An in-app action or everyday skill for this part?
@@ -219,7 +220,14 @@ class Agent private constructor(private val context: Context) {
                 val r = (if (anywhere) timed("everyday") { everyday.tryRun(service, parts[instant]) } else null)
                     ?: timed("skills") { skills.tryRun(service, parts[instant]) } ?: timed("in-app") { InApp.tryRun(service, parts[instant]) }
                     ?: (if (!anywhere) timed("everyday") { everyday.tryRun(service, parts[instant]) } else null)
+                // A step that admits it didn't work ("couldn't flip the switch") is not done: the agent takes it from here.
+                if (r != null && MultiText.failed(r)) {
+                    log("Step ${instant + 1} [skill]: ${parts[instant]} -> $r (not done; the agent takes over)")
+                    history.add("${instant + 1}. ${parts[instant]} -> $r")
+                    break
+                }
                 if (r != null) {
+                    said.add(r.trim().trimEnd('.'))
                     log("Step ${instant + 1} [skill, ${System.currentTimeMillis() - ts} ms]: ${parts[instant]} -> $r")
                     history.add("${instant + 1}. ${parts[instant]} -> $r")
                     instant++
@@ -234,6 +242,8 @@ class Agent private constructor(private val context: Context) {
                 val r = quickFallback(service, parts[instant], multi = parts.size > 1) ?: break
                 log("Step ${instant + 1} [quick]: ${parts[instant]} -> $r")
                 history.add("${instant + 1}. ${parts[instant]} -> $r")
+                if (MultiText.failed(r)) break
+                said.add(r.trim().trimEnd('.'))
                 instant++
                 if (instant < parts.size) service.waitForSettle(1500)
                 continue
@@ -243,13 +253,14 @@ class Agent private constructor(private val context: Context) {
             log("Step ${instant + 1} [instant, ${System.currentTimeMillis() - ts} ms]: ${parts[instant]} -> $res")
             service.setStatus(parts[instant].replaceFirstChar { it.uppercase() } + "...")
             history.add("${instant + 1}. ${parts[instant]} -> $res")
-            if (res.startsWith("failed")) break
+            if (res.startsWith("failed") || MultiText.failed(res)) break
+            said.add(res.trim().trimEnd('.').replaceFirstChar { it.uppercase() })
             doneSteps.add(describe(action, ""))
             recipeActions.add(action)
             instant++
             if (instant < parts.size) service.waitForSettle(if (action.optString("type") in setOf("launch", "open")) 2000 else 800)
         }
-        if (instant == parts.size) return "Done."
+        if (instant == parts.size) return if (parts.size > 1 && said.isNotEmpty()) "Done: " + said.joinToString("; ") + "." else "Done."
         // A plain question with nothing to do on screen: just answer it.
         if (instant == 0) answerQuestion(service, fullCommand)?.let { return it }
         // 2) Whatever is left goes to the AI model, with the instant steps as context.

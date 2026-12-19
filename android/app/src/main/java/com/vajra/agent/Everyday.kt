@@ -63,6 +63,15 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         "calc" -> "That's ${cmd["value"]}."
         "ask" -> "Question: " + cmd["question"]
         "brightness" -> brightness(cmd)
+        "screen_timeout" -> systemSetting(Settings.System.SCREEN_OFF_TIMEOUT, (cmd.args["min"]?.toIntOrNull()?.times(60) ?: cmd["sec"].toInt()) * 1000,
+            "Screen timeout set to " + (cmd.args["min"]?.let { "$it minute" + if (it == "1") "" else "s" } ?: "${cmd["sec"]} seconds") + ".")
+        "font_size" -> {
+            val scale = cmd["scale"].toFloat()
+            if (!Settings.System.canWrite(context)) { start(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))); "Allow \"Modify system settings\" for Vajra once, then ask again." }
+            else if (try { Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, scale) } catch (_: Exception) { false })
+                "Text size set to " + (if (scale > 1.2f) "largest" else if (scale > 1f) "large" else if (scale < 1f) "small" else "normal") + "."
+            else { start(Intent(Settings.ACTION_DISPLAY_SETTINGS)); "Opened display settings: say the text size you want." }
+        }
         "app_or_web_search" -> if ((s.apps.findScored(cmd["app"])?.second ?: 0) >= 70)
             run(s, Cmd("open_and_search", cmd.args), c)
         else { webSearch(s, cmd["full"]); "Searching for ${cmd["full"]}." }
@@ -125,6 +134,19 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         "email" -> email(s, cmd["who"], cmd["topic"])
         "calendar_read" -> calendarRead(cmd["day"] == "tomorrow")
         "calendar_add" -> calendarAdd(s, cmd["title"], c)
+        "contact_add" -> {
+            // The phone's own new-contact form, filled in; Vajra presses Save and says so only if the form closed.
+            start(Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)
+                .putExtra(android.provider.ContactsContract.Intents.Insert.NAME, cmd["name"])
+                .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, cmd["number"]))
+            s.waitForSettle(2500)
+            // First use on some phones asks where to keep contacts: keep them on this phone.
+            s.tapAnyLabel(listOf("Keep local", "Device", "Phone", "This device"), ocrFallback = false)?.let { s.waitForSettle(1200) }
+            val saved = s.tapAnyLabel(listOf("Save", "Done"), ocrFallback = false) != null
+            s.waitForSettle(1500)
+            if (saved && s.visibleNodes().none { (it.text ?: "").toString().equals("Save", true) }) "Saved ${cmd["name"]} (${cmd["number"]}) to your contacts."
+            else "Opened a new contact for ${cmd["name"]}, but I couldn't press Save."
+        }
         "list_add" -> {
             val items = cmd["items"].split("|")
             items.forEach { x -> notes.add(cmd["list"], x) }
@@ -271,6 +293,16 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
     /** Google search in Chrome (or the browser named) without Android asking which app to use. */
     private fun webSearch(s: VajraService, q: String, browser: String = "") {
         s.openWeb("https://www.google.com/search?q=" + enc(q), browser.ifBlank { null })
+    }
+
+    /** Writes one of the phone's own settings (needs "Modify system settings" once); says what it did. */
+    private fun systemSetting(key: String, value: Int, said: String): String {
+        if (!Settings.System.canWrite(context)) {
+            start(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
+            return "Allow \"Modify system settings\" for Vajra once, then ask again."
+        }
+        return if (try { Settings.System.putInt(context.contentResolver, key, value) } catch (_: Exception) { false }) said
+        else { start(Intent(Settings.ACTION_DISPLAY_SETTINGS)); "Couldn't change it directly; opened display settings." }
     }
 
     private fun brightness(cmd: Cmd): String {
@@ -592,10 +624,22 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
             thing == "developer" -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) to "^$"
             else -> return null
         }
-        try { start(intent) } catch (e: Exception) { start(Intent(Settings.ACTION_SETTINGS)) }
         val name = thing.replaceFirstChar { it.uppercase() }
+        // Auto-rotate is an ordinary system setting: write it directly (no screen to tap) when Vajra may.
+        if (want != null && (thing.startsWith("auto") || thing == "rotation") && Settings.System.canWrite(context)) {
+            val now = Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+            if (now == want) return "Auto-rotate is already ${if (want) "on" else "off"}."
+            if (try { Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (want) 1 else 0) } catch (_: Exception) { false })
+                return "Auto-rotate ${if (want) "on" else "off"}."
+        }
+        try { start(intent) } catch (e: Exception) { start(Intent(Settings.ACTION_SETTINGS)) }
         if (want == null) return "Opened $name settings."
         s.waitForSettle(1200)
+        // Do Not Disturb has a "Turn on now" / "Turn off now" button on most phones, not a switch.
+        if (thing in setOf("do not disturb", "dnd")) {
+            val btn = if (want) listOf("turn on now", "turn on") else listOf("turn off now", "turn off")
+            if (s.tapAnyLabel(btn, ocrFallback = false) != null) { s.waitForSettle(800); return "Do not disturb ${if (want) "on" else "off"}." }
+        }
         return when (s.setSwitch(re(label), want)) {
             true -> "$name ${if (want) "on" else "off"}."
             false -> "$name is already ${if (want) "on" else "off"}."

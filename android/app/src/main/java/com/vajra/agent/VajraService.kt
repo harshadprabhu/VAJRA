@@ -1031,6 +1031,16 @@ class VajraService : AccessibilityService() {
      * Turns a labelled switch on or off (e.g. the Wi-Fi switch in a settings panel).
      * Returns true if it changed, false if it was already in that state, null if not found.
      */
+    /** Waits up to [ms] for a switch to show [on] (re-reading it from the screen). */
+    private fun switchNow(n: AccessibilityNodeInfo, on: Boolean, ms: Long): Boolean {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) {
+            Thread.sleep(150)
+            try { if (n.refresh() && n.isChecked == on) return true } catch (_: Exception) { return false }
+        }
+        return false
+    }
+
     fun setSwitch(label: Regex, on: Boolean): Boolean? {
         repeat(3) {
             val root = appRoot()
@@ -1053,10 +1063,16 @@ class VajraService : AccessibilityService() {
                         if (texts.any { label.containsMatchIn(it.trim()) }) {
                             if (n.isChecked == on) return false
                             var c: AccessibilityNodeInfo? = n
-                            while (c != null) {
-                                if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                            var clicked = false
+                            while (c != null && !clicked) {
+                                if (c.isClickable && c.act(AccessibilityNodeInfo.ACTION_CLICK)) clicked = true
                                 c = c.parent
                             }
+                            // Check it really flipped (some switches ignore the click); else a real finger tap on the switch.
+                            if (switchNow(n, on, 1500)) return true
+                            val r = Rect().also { n.getBoundsInScreen(it) }
+                            if (!r.isEmpty) { tap(r.exactCenterX(), r.exactCenterY(), 60L); if (switchNow(n, on, 1500)) return true }
+                            return null
                         }
                     }
                     for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }

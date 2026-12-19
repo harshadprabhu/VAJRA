@@ -124,8 +124,11 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
                 Intent(i).setPackage(it).resolveActivity(context.packageManager) != null
-            } ?: return "WhatsApp isn't installed."
-            context.startActivity(i.setPackage(pkg))
+            }
+            if (pkg == null) {
+                // No WhatsApp: send it as a text message instead of giving up.
+                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${contact.second}")).putExtra("sms_body", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else context.startActivity(i.setPackage(pkg))
         } else {
             val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${contact.second}"))
                 .putExtra("sms_body", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

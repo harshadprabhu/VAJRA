@@ -109,8 +109,8 @@ object Rules {
         val c = c0.trim()
         // "remind me ..." is a reminder, and "whatsapp call andy" a call, not a message.
         if (re("^remind (?:me|us)\\b|^(?:whatsapp|wa) (?:video |voice )?call\\b").containsMatchIn(c)) return null
-        // "send hi to andy", "say good night to mom on whatsapp"
-        sendTo.matchEntire(c)?.let {
+        // "send hi to andy", "say good night to mom on whatsapp" (not "send sms to 5554 saying ... add London to world clock")
+        if (!re("^(?:send |write )?(?:an? )?(?:sms|text|message|msg|whatsapp)(?: message)? to\\b").containsMatchIn(c)) sendTo.matchEntire(c)?.let {
             val text = it.groupValues[1]
             val name = it.groupValues[2].trim()
             if (!NOT_TEXT.containsMatchIn(text) && name.lowercase() !in NOT_NAMES && name.split(" ").size <= 3 &&
@@ -169,6 +169,9 @@ object Rules {
             channel = if (it.groupValues[1].lowercase() == "whatsapp") "whatsapp" else "sms"
             what = what.removeRange(it.range)
         }
+        what = what.replace(re("^(?:says|said|saying|reads)\\s+"), "")
+        // A phone number with no app named gets a text message (it may not be on WhatsApp).
+        if (re("^\\+?[\\d ]{3,17}$").matches(name.trim()) && !re("\\bwhats ?app\\b").containsMatchIn(c)) channel = "sms"
         if (what.isBlank()) what = "say hi"
         // "message harshad prabhu" reads like name "harshad" + text "prabhu": let the phone
         // check the contacts for "harshad prabhu" first (name2 / what2).
@@ -188,11 +191,18 @@ object Rules {
         if (inApp(full, ctx)?.kind == "type_send") return false // "type hi and send" is one thing
         var c = ctx
         return parts.all { p ->
-            val ok = skill(p) != null || inApp(p, c) != null || everyday(p, c) != null || Intents.parse(p) != null
+            val ok = skill(p) != null || inApp(p, c) != null || everyday(p, c) != null || Intents.parse(p) != null ||
+                // "..., then open the clock and add Paris to world clock": a new command after "then"/"after that"/"also"
+                // (not a plain "and", which is often inside a message: "tell mom to buy milk and eggs").
+                (p !== parts[0] && p.trim().split(" ").size >= 3 && STRONG.containsMatchIn(p) && (re("(?:\\bthen|\\bafter that|\\balso|,)\\s+" + Regex.escape(p)).containsMatchIn(full) ||
+                    // after a plain "and", only when the part before it isn't a message (whose words may contain "and")
+                    skill(parts[parts.indexOf(p) - 1])?.kind != "message"))
             Intents.parse(p)?.let { a -> if (a.optString("type") == "open") c = Ctx(false, a.optString("name"), ctx.hour) }
             ok
         }
     }
+
+    private val STRONG = re("^(?:open|launch|start|set|turn|switch|enable|disable|search|google|find|show|navigate|play|add|create|make|take|tell me|what(?:'s| is)|how (?:much|many|far|long)|visit|go to|directions|mute|unmute|volume|brightness|call|send|text|wake|remind|read|check)\\b")
 
     /** "tap the add to cart button" / "add to cart" -> "add to cart"; null if it doesn't look like a button. */
     fun buttonName(c: String): String? {
@@ -410,8 +420,8 @@ object Rules {
 
     fun everyday(c: String, ctx: Ctx = Ctx()): Cmd? =
         timeDateBattery(c) ?: maths(c) ?: torch(c) ?: brightness(c) ?: volumeAndSound(c) ?: media(c) ?: reminders(c, ctx) ?: alarmsTimersReminders(c, ctx) ?:
-        calls(c, ctx) ?: email(c) ?: calendar(c) ?: notesAndLists(c) ?: notifications(c) ?: readScreen(c) ?:
-        sharePhoto(c) ?: camera(c) ?: maps(c) ?: searches(c) ?: settingsAndToggles(c) ?: deviceActions(c)
+        calls(c, ctx) ?: email(c) ?: calendar(c) ?: contacts(c) ?: notesAndLists(c) ?: notifications(c) ?: readScreen(c) ?:
+        sharePhoto(c) ?: camera(c) ?: maps(c) ?: searches(c) ?: settingsAndToggles(c) ?: displayExtras(c) ?: deviceActions(c)
 
     private fun timeDateBattery(c: String): Cmd? {
         if (re("^(?:what(?:'s| is) the )?(?:current )?time(?: is it)?(?: now| right now)?\\??$|^what time is it|^(?:tell me|say|check) the time$|^time (?:please|now|batao)$|^(?:do you know )?what time").containsMatchIn(c)) return cmd("time")
@@ -432,6 +442,9 @@ object Rules {
     }
 
     private fun brightness(c: String): Cmd? {
+        re("^(?:make|set|turn|put) (?:the )?(?:screen|display|phone)(?: brightness)? (?:to |at )?(\\d{1,3}) ?(?:%|percent)(?: bright(?:ness)?)?$").matchEntire(c)?.let {
+            return cmd("brightness", "pct" to it.groupValues[1].toInt().coerceIn(0, 100))
+        }
         if (!re("\\b(?:brightness|brighter|dimmer|dim|brightest)\\b").containsMatchIn(c)) return null
         re("^(?:set |change |turn |make )?(?:the )?(?:screen )?brightness(?: to)? (\\d{1,3})\\s*(?:%|percent)?$").matchEntire(c)?.let {
             return cmd("brightness", "pct" to it.groupValues[1].toInt().coerceIn(0, 100))
@@ -478,10 +491,12 @@ object Rules {
             re("^(?:previous|last|go back a|play (?:the )?previous)(?: song| track| video)$|^previous$").matches(c) -> return cmd("media_key", "key" to "previous")
         }
         re("^play (.+?)(?: (?:on|in) (youtube|spotify|youtube music|yt music|jiosaavn|saavn|gaana|wynk))?$").matchEntire(c)?.let {
-            if (re("\\b(?:game|games|chess|ludo|puzzle|online|chrome|browser|website|level)\\b|\\b(?:on|in) (?!youtube|spotify|yt|jio|saavn|gaana|wynk)\\w+$")
+            val named = it.groupValues[2].isNotEmpty()
+            if (!named && re("\\b(?:game|games|chess|ludo|puzzle|online|chrome|browser|website|level)\\b|\\b(?:on|in) (?!youtube|spotify|yt|jio|saavn|gaana|wynk)\\w+$")
                     .containsMatchIn(it.groupValues[1] + " " + it.groupValues[0].substringAfter(it.groupValues[1])))
                 return null
-            val what = it.groupValues[1].replace(re("\\b(?:song|songs|music|gaane|gana)$"), "").replace(re("^(?:some|any|a few|few|a|the) "), "").trim().ifEmpty { it.groupValues[1] }
+            val what = (if (it.groupValues[2].equals("youtube", true)) it.groupValues[1] else it.groupValues[1].replace(re("\\b(?:song|songs|music|gaane|gana)$"), ""))
+                .replace(re("^(?:some|any|a few|few|a|the) "), "").trim().ifEmpty { it.groupValues[1] }
             val where = it.groupValues[2].lowercase()
             if (re("^(?:the )?(?:first|second|third|1st|2nd|3rd|last|top|next|previous)\\b").containsMatchIn(what)) return null
             if (where in setOf("jiosaavn", "saavn", "gaana", "wynk")) return cmd("open_and_play", "app" to where, "q" to what)
@@ -585,6 +600,18 @@ object Rules {
         return cmd("calendar_add", "title" to title)
     }
 
+    /** "create a contact named Hemant with number 98765 43210": the phone's own new-contact form, filled in and saved. */
+    private fun contacts(c: String): Cmd? {
+        re("^(?:create|add|save|make|new)(?: a| the)?(?: new)? contact(?: named| called| for| as)? (.+?)(?:,| with| and)?(?: (?:the )?(?:phone |mobile )?(?:number|phone|mobile)(?: is)?)? (\\+?\\d[\\d -]{5,16}\\d)$|^(?:save|add) (\\+?\\d[\\d -]{5,16}\\d) as (.+)$")
+            .matchEntire(c)?.let {
+                val name = it.groupValues[1].ifEmpty { it.groupValues[4] }.trim()
+                val number = it.groupValues[2].ifEmpty { it.groupValues[3] }.replace(re("[ -]"), "")
+                if (name.isEmpty() || name.split(" ").size > 4) return null
+                return cmd("contact_add", "name" to name, "number" to number)
+            }
+        return null
+    }
+
     private fun notesAndLists(c: String): Cmd? {
         re("^(?:add|put) (.+?) (?:to|on|in) (?:my |the )?(.+?) list$").matchEntire(c)?.let {
             val items = it.groupValues[1].split(re(",\\s*|\\s+and\\s+")).map { x -> x.trim() }.filter { x -> x.isNotEmpty() }
@@ -678,8 +705,12 @@ object Rules {
     }
 
     private fun maps(c: String): Cmd? {
+        // "show Dadar on the map", "find Thane on google maps", "where is Juhu on the map": a place search in Maps.
+        re("^(?:show|find|locate|search(?: for)?|look up|where is)(?: me)? (.+?) (?:on|in) (?:the )?(?:google )?maps?$").matchEntire(c)?.let {
+            return cmd("site_search", "site" to "maps", "q" to it.groupValues[1].trim())
+        }
         // "directions from home to work", "best route between home and office": the route with its travel time.
-        re("^(?:(?:get |show |find )?(?:me )?(?:the )?(?:best |fastest )?(?:directions|route|way)|how long does it take|travel time) (?:from|between) (.+?) (?:to|and) (.+?)$").matchEntire(c)?.let {
+        re("^(?:(?:get |show |find )?(?:me )?(?:the )?(?:best |fastest |quickest |shortest )?(?:directions|route|way)|navigate|drive|how long does it take|travel time) (?:from|between) (.+?) (?:to|and) (.+?)$").matchEntire(c)?.let {
             return cmd("route", "from" to it.groupValues[1].trim(), "place" to it.groupValues[2].trim())
         }
         re("^(?:navigate|take me|drive|directions|get directions|show (?:me )?(?:the )?(?:way|route)|how (?:do i|to|can i|should i) (?:get|go|reach)|route|go) (?:to |for )?(.+)$").matchEntire(c)?.let {
@@ -701,6 +732,10 @@ object Rules {
     }
 
     private fun searches(c: String): Cmd? {
+        re("^google (.+)$").matchEntire(c)?.let {
+            if (!re(" (?:on|in) (?:youtube|maps|google maps|amazon|flipkart|play store|wikipedia)$").containsMatchIn(c) && !re("\\b(?:this|that) (?:photo|image|picture|screen)\\b|\\blens\\b").containsMatchIn(c))
+                return cmd("web_search", "q" to it.groupValues[1])
+        }
         // "search google for weather in mumbai", "search youtube for lofi": the site comes first.
         re("^(?:search|look up|check) (google|the web|web|wikipedia) (?:for|about) (.+)$").matchEntire(c)?.let { m ->
             val site = m.groupValues[1].lowercase().replace("google maps", "maps").replace(Regex("^(?:the web|web)$"), "google")
@@ -748,6 +783,17 @@ object Rules {
     }
 
     private fun settingsAndToggles(c: String): Cmd? {
+        if (re("^(?:silence|mute) (?:my |all )?(?:notifications|calls)(?: with| using)? (?:do not disturb|dnd)$|^(?:put|switch) (?:the phone |my phone )?(?:on|in|into|to) (?:do not disturb|dnd)(?: mode)?$").matches(c))
+            return cmd("setting", "thing" to "do not disturb", "want" to "on")
+        if (re("^(?:turn on |switch on |enable |use )?(?:the )?light (?:mode|theme)(?: on)?(?: please)?$|^(?:switch|change|go) (?:back )?to light (?:mode|theme)$").matches(c))
+            return cmd("setting", "thing" to "dark mode", "want" to "off")
+        // "screen rotation", "auto-rotate", "power saving mode", "dnd mode", "wifi chalu karo", "dark mode on karo"
+        val c2 = c.replace(re(" (?:chalu|on) (?:karo|kar do|please)$"), " on").replace(re(" (?:band|off) (?:karo|kar do|please)$"), " off")
+            .replace(re("^(?:activate|switch on)\\b"), "turn on").replace(re("^(?:deactivate|switch off)\\b"), "turn off")
+            .replace(re("\\b(?:screen rotation|auto[- ]rotate(?: screen)?|autorotate|rotate screen)\\b"), "auto rotate")
+            .replace(re("\\b(?:power saving|battery saver|battery saving)(?: mode)?\\b"), "battery saver")
+            .replace(re("\\b(?:do not disturb|dnd)(?: mode)?\\b"), "do not disturb")
+        if (c2 != c) return settingsAndToggles(c2.trim())
         val m = re("^(?:turn |switch )?(on|off|enable|disable)? ?(?:the |my )?(wi-?fi|wifi|bluetooth|mobile data|data|internet|hotspot|nfc|location|gps|airplane mode|flight mode|aeroplane mode|dark mode|dark theme|night mode|battery saver|power saving|do not disturb|dnd|auto[- ]?rotate|rotation)(?: (on|off))?$|^(?:open|show|go to) (?:the )?(wi-?fi|bluetooth|display|sound|battery|storage|apps?|notification|location|security|privacy|date and time|language|accessibility|developer)(?: settings)?$")
             .matchEntire(c) ?: return null
         val thing = (m.groupValues[2].ifEmpty { m.groupValues[4] }).lowercase().let { if (it == "dark theme" || it == "night mode") "dark mode" else it }
@@ -755,6 +801,31 @@ object Rules {
             when (it) { "on", "enable" -> "on"; "off", "disable" -> "off"; else -> "" }
         }
         return cmd("setting", "thing" to thing, "want" to want)
+    }
+
+    /** "set screen timeout to 2 minutes", "make the screen stay on for 5 minutes", "make the font size larger". */
+    private fun displayExtras(c: String): Cmd? {
+        re("^(?:change |set |make |put )?(?:the )?screen ?(?:time ?out|timeout|sleep)(?: time)? (?:to |for |at )?(\\d{1,3}) ?(minutes?|mins?|seconds?|secs?)$|^(?:make|keep|let) (?:the )?(?:screen|display) (?:stay on|stay awake|on) (?:for )?(\\d{1,3}) ?(minutes?|mins?|seconds?|secs?)$")
+            .matchEntire(c)?.let {
+                val n = it.groupValues[1].ifEmpty { it.groupValues[3] }.toInt()
+                val unit = it.groupValues[2].ifEmpty { it.groupValues[4] }
+                return if (unit.startsWith("s")) cmd("screen_timeout", "sec" to n) else cmd("screen_timeout", "min" to n)
+            }
+        re("^(?:make|set|change|increase|decrease|reduce|turn up|turn down)(?: the)? (?:font|text|letter)(?: size)?(?: (?:to|a bit|much))?(?: (larger|bigger|large|big|huge|largest|biggest|smaller|small|tiny|smallest|normal|default|medium|regular))?$|^(?:bigger|larger|smaller) (?:font|text)$")
+            .matchEntire(c)?.let {
+                val w = it.groupValues[1].lowercase()
+                val scale = when {
+                    w in setOf("huge", "largest", "biggest") -> 1.3
+                    w in setOf("larger", "bigger", "large", "big") -> 1.15
+                    w in setOf("smaller", "small", "tiny", "smallest") -> 0.85
+                    w in setOf("normal", "default", "medium", "regular") -> 1.0
+                    re("^(?:increase|turn up)|\\b(?:bigger|larger)\\b").containsMatchIn(c) -> 1.15
+                    re("^(?:decrease|reduce|turn down)|\\bsmaller\\b").containsMatchIn(c) -> 0.85
+                    else -> return null
+                }
+                return cmd("font_size", "scale" to scale)
+            }
+        return null
     }
 
     private fun deviceActions(c: String): Cmd? = when {
@@ -775,7 +846,8 @@ object Rules {
 object Router {
     private val RISKY = Regex("\\b(?:pay|send|delete|remove|buy|order|purchase|transfer|confirm|submit|post|install|uninstall|book|call)\\b", RegexOption.IGNORE_CASE)
 
-    private val WORDS_INSIDE = Regex("\\b(?:saying|says|that|message|text|sms|whatsapp|tell|email|mail|remind|note|search|look up|find|what|how|which|who|when|where|read|best|route|directions|then tell|pay)\\b", RegexOption.IGNORE_CASE)
+    // A step that uses an earlier step's result ("send the travel time to...", "tell me the temperature shown", "pay ...").
+    private val WORDS_INSIDE = Regex("\\b(?:send|share|forward|tell|message|text|sms|whatsapp|email|mail)\\b.*\\b(?:it|that|this|the (?:result|answer|time|route|travel time|temperature|score|price|link|eta))\\b|\\bthen tell\\b|\\bshown\\b|\\bon (?:the|my|this) screen\\b|\\bpay\\b|\\bread (?:the|it|that)\\b|\\{", RegexOption.IGNORE_CASE)
 
     /**
      * Several commands that the instant rules each understand fully ("set an alarm for 7 and turn on dark mode and open
@@ -784,8 +856,9 @@ object Router {
      */
     fun allInstant(raw: String, start: Ctx = Ctx()): Boolean {
         val full = Lang.normalise(raw)
-        if (WORDS_INSIDE.containsMatchIn(full) || Intents.clauses(full).size < 2) return false
-        return plan(full, start).none { it.startsWith("model:") || it.startsWith("maybe:") || it == "question" || it.startsWith("session:") }
+        if (WORDS_INSIDE.containsMatchIn(full) || Intents.clauses(full).size < 2 || !Rules.splitIsBetter(full, start)) return false
+        return plan(full, start).none { it.startsWith("model:") || it.startsWith("maybe:") || it == "question" || it.startsWith("session:") ||
+            it.startsWith("skill:message") && Regex("\\b(?:and|then)\\b").containsMatchIn(it.substringAfter("what=")) }
     }
 
     fun plan(raw: String, start: Ctx = Ctx()): List<String> {

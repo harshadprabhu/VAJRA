@@ -769,11 +769,38 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         }
         // No planning call when every part is an instant rule; words, searches and questions still plan.
         for (c in listOf("set an alarm for 6:45 am and then set a timer for 10 minutes and turn on dark mode",
-                "turn on bluetooth and set brightness to 80 percent and open the clock", "set a timer for 5 minutes and open youtube"))
+                "turn on bluetooth and set brightness to 80 percent and open the clock", "set a timer for 5 minutes and open youtube",
+                "send sms to 5556 saying hi and set an alarm for 7 am", "find the best route from Dadar to Bandra and set a timer for 5 minutes",
+                "open youtube and search for lofi music", "make the screen stay on for 2 minutes then switch on screen rotation"))
             if (!Router.allInstant(c)) out.add("[plan] all instant: $c -> ${Router.plan(c)}")
-        for (c in listOf("send sms to 5556 saying hi and set an alarm for 7 am", "find the best route from Dadar to Bandra and set a timer for 5 minutes",
-                "open youtube and search for lofi music", "set a timer for 5 minutes", "turn on wifi and tell me what time it is"))
+        // A step that uses another step's result, or one only the AI can do, still plans.
+        for (c in listOf("find the best route from Dadar to Bandra then send the travel time by sms to 5556", "set a timer for 5 minutes",
+                "open chrome and search google for weather in Mumbai then tell me the temperature shown",
+                "set a timer for 5 minutes and open the clock and add Paris to world clock"))
             if (Router.allInstant(c)) out.add("[plan] needs the planner: $c")
+        // Phrasings found by the 1,000-scenario run.
+        for ((c, want) in listOf(
+            "show Dadar on the map" to "site_search(site=maps, q=Dadar)",
+            "find Thane on google maps" to "site_search(site=maps, q=Thane)",
+            "find the best route from Pune to Kurla" to "route(from=pune, place=kurla)",
+            "navigate from Kurla to Juhu" to "route(from=kurla, place=juhu)",
+            "play meditation music on youtube" to "play_media(what=meditation music, where=youtube)",
+            "google time in London" to "web_search(q=time in London)",
+            "switch on screen rotation" to "setting(thing=auto rotate, want=on)",
+            "switch on power saving mode" to "setting(thing=battery saver, want=on)",
+            "silence notifications with do not disturb" to "setting(thing=do not disturb, want=on)",
+            "dark mode on karo" to "setting(thing=dark mode, want=on)",
+            "light mode please" to "setting(thing=dark mode, want=off)",
+            "make the screen 75 percent bright" to "brightness(pct=75)",
+            "make the screen stay on for 2 minutes" to "screen_timeout(min=2)",
+            "set screen timeout to 30 seconds" to "screen_timeout(sec=30)",
+            "make the font size larger" to "font_size(scale=1.15)",
+            "send a message to 5556 that says running late" to "message(name=5556, channel=sms, what=running late)",
+        )) { val got = Router.plan(c).joinToString(" || "); if (!got.contains(want, ignoreCase = true)) out.add("[1000] $c -> $got (want $want)") }
+        run {
+            val p = Router.plan("send sms to 5554 saying call me when free, after that what is 87 plus 5 then open the clock and add London to world clock").joinToString(" || ")
+            if (!p.contains("message(name=5554, channel=sms, what=call me when free)") || !p.contains("calc(value=92)")) out.add("[1000] message then more: $p")
+        }
         // The app map: screens, roads, routes, the screen a request is about, and nothing private kept.
         run {
             val m = AppMapText()

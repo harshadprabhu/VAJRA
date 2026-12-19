@@ -12,7 +12,8 @@ object Intents {
     /** Splits "open gallery and then show the first photo" into clauses. */
     fun clauses(command: String): List<String> {
         val parts = command.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and|after that|aur|phir)\\b\\s*", RegexOption.IGNORE_CASE))
-            .map { it.trim().trim('.', '!', '?', ',') }
+            .map { it.trim().trim('.', '!', '?', ',').replace(Regex("^(?:also|and also|after that|then)\\s+", RegexOption.IGNORE_CASE), "").trim() }
+            .map { p -> Lang.normalise(p).ifBlank { p } }
             .filter { it.isNotEmpty() }
             .flatMap { splitOpenIn(it) }
             .toMutableList()
@@ -51,6 +52,10 @@ object Intents {
             RegexOption.IGNORE_CASE).matchEntire(clause.trim()) ?: return listOf(clause)
         val item = m.groupValues[1]; val app = m.groupValues[2]
         if (app.split(" ").size > 3) return listOf(clause)
+        // "find the best route from A to B", "show Dadar on the map", "find lofi videos on youtube": one search, not two steps.
+        if (Regex("\\b(?:route|directions|way)\\b").containsMatchIn(item) || " to " in " $app " ||
+            (!clause.trim().startsWith("open", true) && Regex("^(?:the )?(?:google )?maps?$|^youtube$|^google$", RegexOption.IGNORE_CASE).matches(app.trim())))
+            return listOf(clause)
         return listOf("open $app app", "open $item")
     }
 

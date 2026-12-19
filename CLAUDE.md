@@ -270,6 +270,17 @@ accessibility), not screenshots or video.
   shard 0 runs the explorer first; job `report` merges (e2e/merge.py: per category, AI-limit failures counted apart) and
   learn.py folds paths + app map in (MAP_BASE avoids double counting across emulators).
 
+- Big run 1 (Dec 19 2026, run 50509599900, cancelled at 405/1000): 27% passed. 3 of 10 emulators died (runner disk
+  full -> workflow now frees disk; a lost emulator ends its shard), Gemini's per-minute limit hit by 10 emulators at once,
+  and real bugs: toggles said "Done." without flipping (setSwitch now re-reads the switch and falls back to a finger tap;
+  DND taps "Turn on now"; rotation written directly; the instant multi-step loop stops at an admitted failure and ends with
+  "Done: <each step's result>"), "show X on the map"/"best route from A to B"/"find X on youtube" were split into
+  "open map app" + "open X" (splitOpenIn guard), Hinglish "X kholo" rewrote the WHOLE sentence (Lang now per part),
+  message text swallowed later commands, a number recipient went to WhatsApp (now SMS; no WhatsApp -> SMS).
+  New rules: screen_timeout, font_size, contact_add (phone's new-contact form + Save), light mode, dnd/rotation/power
+  saving phrasings. e2e/check_rules.py scores all 1,000 offline against scenarios-1000.expect.json in seconds
+  (465 -> 1000/1000 understood as intended); run it before spending an emulator run. Only 74 of 1,000 still need the AI.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their
