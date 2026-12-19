@@ -121,7 +121,8 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
                         else if (race.winner == p && firstAt == 0L) { firstAt = System.currentTimeMillis(); synchronized(lock) { lock.notifyAll() } }
                     }
                     race.finished(p)
-                    if (race.winner == p) { budget(prov).ok(); record(prov, app, true, System.currentTimeMillis() - t0, if (firstAt > 0) firstAt - t0 else null) }
+                    // The lighter model's times are kept apart ("gemini#fast"), so they don't make the strong model look fast.
+                    if (race.winner == p) { budget(prov).ok(); record(p, app, true, System.currentTimeMillis() - t0, if (firstAt > 0) firstAt - t0 else null) }
                 } catch (e: LlmClient.AiError) {
                     if (!c.cancelled) {
                         errors[p] = e
@@ -146,7 +147,8 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
         // hasn't started in 6 s no longer stalls the task for 25 s.
         val selfFast = if (!fast && ranked.size == 1 && prefs.fastModelFor(primary).let { it.isNotBlank() && it != prefs.modelFor(primary) }) "$primary#fast" else null
         val backup = ranked.getOrNull(1)?.takeIf { budget(it).canUse(System.currentTimeMillis(), reserve = 1) } ?: selfFast
-        val delay = if (backup == selfFast && selfFast != null) 6000L else cands[primary]?.let { ConductorText.hedgeDelayMs(it) } ?: 2500L
+        val delay = if (backup == selfFast && selfFast != null) cands[primary]?.let { ConductorText.selfFastDelayMs(it) } ?: 6000L
+            else cands[primary]?.let { ConductorText.hedgeDelayMs(it) } ?: 2500L
         synchronized(lock) {
             start(primary)
             var hedgedYet = false
@@ -173,6 +175,9 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
             if (outer?.cancelled == true) throw RuntimeException("cancelled")
             throw errors.values.lastOrNull() ?: LlmClient.AiError("No AI answered.", 0, true)
         }
+        // The strong model lost to its own lighter model: it had no first line yet, so at least this long counts as its time
+        // (otherwise only its fast replies were ever measured and the wait above would learn too little).
+        if (w == selfFast && selfFast != null) recordFirst(primary, System.currentTimeMillis() - t0)
         if (w != primary) log("Conductor: ${Providers.info(w.substringBefore('#')).name}${if (w.endsWith("#fast")) " (lighter model)" else ""} answered first (${System.currentTimeMillis() - t0} ms)")
         return w.substringBefore('#')
     }
@@ -187,6 +192,13 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
     }
 
     /** Learns from every result: who succeeded, and how fast, overall and on this app. */
+    /** Only a first-line time (no success or failure counted). */
+    fun recordFirst(p: String, firstMs: Long) = synchronized(LOCK) {
+        val board = ConductorText.decode(prefs.scoreboard)
+        board[p] = (board[p] ?: ConductorText.Record()).addFirst(firstMs)
+        prefs.scoreboard = ConductorText.encode(board)
+    }
+
     fun record(p: String, app: String, success: Boolean, ms: Long, firstMs: Long? = null) = synchronized(LOCK) {
         val board = ConductorText.decode(prefs.scoreboard)
         fun upd(r: ConductorText.Record?) = (r ?: ConductorText.Record()).add(success, ms).let { if (firstMs != null) it.addFirst(firstMs) else it }

@@ -299,6 +299,24 @@ accessibility), not screenshots or video.
   Save and DND "Turn on now" wait for the button (tapWhenReady); calendar questions are answered "yes" by the test
   (TEST_ANSWER, never "approve").
 
+## Everyday phrasing, hints, waits (Dec 19 2026, Harshad approved after the accuracy/speed review)
+
+- Messages: VERB lists the long forms first ("whatsapp message|text message|sms message" before "message"/"whatsapp"):
+  "send a whatsapp message to X saying ..." used to pick a contact called "message". Rules.message() also reads
+  "send a message on whatsapp to X", a trailing "... on whatsapp" (channel, not part of the name), "and tell him ..." (the
+  words after it are the message), "let X know ..."; Lang: "whatsapp karo X ko ki ...", "X ko whatsapp karo ki ...",
+  "X ko hi bhejo", and "opened/opening <short app name>" (a common speech-to-text slip). "check the weather" is instant.
+- MultiText.worth(): a request one instant rule fully understands is never planned by the AI (a single message counted
+  as 3 "verbs" and cost a ~8 s planning call), unless that message may have swallowed a later command (then/after that).
+- Speech hints: VoiceIn.names = EarsText.pickNames(contacts, apps): contacts (favourites first) and apps take turns.
+  Apps came first before, so with 60+ apps no contact name reached EarsText.hint (60 names) or the recogniser (100).
+- Conductor: one AI only -> its lighter model starts after ConductorText.selfFastDelayMs (nothing known 6 s; strong model
+  usually > 5 s -> 2.5 s; else its p90, 2.5-6 s). The lighter model's times are recorded as "<id>#fast", and a strong model
+  that lost to it gets the elapsed time as a first-line sample (recordFirst), so only its fast replies aren't learned.
+- CI: android.yml also runs on pull requests (tests + build + certificate), never publishing to "latest".
+- Local checks: kotlinc 2.3.0 + the real org.json jar on the pure files (no Android imports) runs NluCorpus and
+  e2e/check_rules.py (needs a tiny `ExploreKt` main printing "cmd -> Router.plan") in seconds; stub BuildConfig/Prefs.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

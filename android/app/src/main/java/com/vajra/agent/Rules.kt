@@ -81,7 +81,7 @@ object Rules {
     )
 
     private const val VERB =
-        "(?:(?:write|send|drop|compose|type)(?: a| an)?(?: quick| short)? (?:message|msg|text|note|whatsapp|whatsapp message|sms)" +
+        "(?:(?:write|send|drop|compose|type)(?: a| an)?(?: quick| short)? (?:whatsapp message|text message|sms message|message|msg|text|note|whatsapp|sms)" +
             "(?: to| for)?|message|text|msg|sms|whatsapp|ping|tell|ask|remind|wish)"
     private const val CHANNEL = "(?:whatsapp|sms|text|messages?)"
     private const val JOINER = "(?:about|regarding|re|that|if|whether|saying|to say|to ask|asking|telling|for|to|:|,)"
@@ -94,7 +94,7 @@ object Rules {
     /** Things sent that aren't words: photos, files, location... (other skills handle those). */
     private val NOT_TEXT = re("\\b(?:photo|picture|pic|image|screenshot|file|document|pdf|video|location|contact|voice note|sticker|gif|money|rs|rupees|₹)\\b")
     private val sendTo = re("^(?:send|say|text|write|message|whatsapp) (.+?) to ([\\p{L}.' ]+?)(?: (?:on|via|over|in) ($CHANNEL))?$")
-    private val nameFirst = re("^(?:send|drop|shoot) ([\\p{L}.' ]+?) (?:a|an)(?: quick| short)? (?:message|msg|text|whatsapp|whatsapp message|sms|note)(?: (?:on|via) ($CHANNEL))?(?:\\s*$JOINER)?\\s*(.*)$")
+    private val nameFirst = re("^(?:send|drop|shoot) ([\\p{L}.' ]+?) (?:a|an)(?: quick| short)? (?:whatsapp message|text message|sms message|message|msg|text|whatsapp|sms|note)(?: (?:on|via) ($CHANNEL))?(?:\\s*$JOINER)?\\s*(.*)$")
     private val replyTo = re("^reply (?:to )?([\\p{L}.' ]+?)(?: (?:with|saying|that))? (.+)$")
     private val bare = re("^(?:message|text|whatsapp|ping|msg)(?: to)? ([\\p{L}.' ]+?)(?: (?:on|via) ($CHANNEL))?$")
 
@@ -106,9 +106,20 @@ object Rules {
     }
 
     fun message(c0: String): Cmd? {
-        val c = c0.trim()
+        var c = c0.trim()
         // "remind me ..." is a reminder, and "whatsapp call andy" a call, not a message.
         if (re("^remind (?:me|us)\\b|^(?:whatsapp|wa) (?:video |voice )?call\\b").containsMatchIn(c)) return null
+        // "send a message on whatsapp to mom saying ..." = "send a whatsapp message to mom saying ..." (the channel isn't the name)
+        c = c.replace(re("^((?:send|write|drop|compose)(?: a| an)?(?: quick| short)?) (?:message|msg|text|text message) (?:on|via|through|over|by) (whatsapp|sms)(?= to | for )")) {
+            "${it.groupValues[1]} ${it.groupValues[2].lowercase()} message"
+        }
+        // "let mom know I'm on my way" = "tell mom that I'm on my way" ("let me know" is not a message)
+        c = c.replace(re("^let ([\\p{L}.' ]+?) know(?: that)?\\s+(.+)$")) { "tell ${it.groupValues[1]} that ${it.groupValues[2]}" }
+        // "tell prajwal I'll be late on whatsapp": the app named at the very end is the channel, not part of the name.
+        re("^(.+?)\\s+(?:on|via|over|through) (whatsapp|sms)$").matchEntire(c)?.let { m ->
+            if (!re("\\b(?:on|via|over|through) (?:whatsapp|sms)\\b").containsMatchIn(m.groupValues[1]))
+                message(m.groupValues[1])?.let { r -> return r.copy(args = r.args + ("channel" to channelOf(m.groupValues[2]))) }
+        }
         // "send hi to andy", "say good night to mom on whatsapp" (not "send sms to 5554 saying ... add London to world clock")
         if (!re("^(?:send |write )?(?:an? )?(?:sms|text|message|msg|whatsapp)(?: message)? to\\b").containsMatchIn(c)) sendTo.matchEntire(c)?.let {
             val text = it.groupValues[1]
@@ -170,12 +181,16 @@ object Rules {
             what = what.removeRange(it.range)
         }
         what = what.replace(re("^(?:says|said|saying|reads)\\s+"), "")
+        // "message prajwal and tell him I'll be late": the words after "and tell him" are the message, not the instruction.
+        val told = re("^(?:and )?(?:tell|let) (?:him|her|them)(?: know)?(?: that)?\\s+|^and (?:say|write)(?: that)?\\s+|^and ask (?:him|her|them)\\s+(?=if |whether )|^telling (?:him|her|them)(?: that)?\\s+")
+        val strippedTold = told.containsMatchIn(what)
+        if (strippedTold) what = what.replace(told, "")
         // A phone number with no app named gets a text message (it may not be on WhatsApp).
         if (re("^\\+?[\\d ]{3,17}$").matches(name.trim()) && !re("\\bwhats ?app\\b").containsMatchIn(c)) channel = "sms"
         if (what.isBlank()) what = "say hi"
         // "message harshad prabhu" reads like name "harshad" + text "prabhu": let the phone
         // check the contacts for "harshad prabhu" first (name2 / what2).
-        val alt = if (m3 != null) what.trim().split(" ", limit = 2) else null
+        val alt = if (m3 != null && !strippedTold) what.trim().split(" ", limit = 2) else null
         return cmd("message", "name" to name, "channel" to channel, "what" to what.trim(),
             "name2" to alt?.let { "$name ${it[0]}" }, "what2" to alt?.let { it.getOrNull(1) ?: "say hi" })
     }
@@ -763,7 +778,7 @@ object Rules {
         re("^translate (.+?) (?:to|into|in) (\\w+)$").matchEntire(c)?.let {
             return cmd("translate_text", "text" to it.groupValues[1], "lang" to it.groupValues[2])
         }
-        if (re("^how(?:'s| is) the weather|^(?:what(?:'s| is) the )?(?:weather|temperature|forecast)(?: (?:like )?(?:today|tomorrow|now|outside|in .+))?\\??$|^(?:is it|will it) (?:going to )?rain").containsMatchIn(c))
+        if (re("^how(?:'s| is) the weather|^(?:what(?:'s| is) the )?(?:weather|temperature|forecast)(?: (?:like )?(?:today|tomorrow|now|outside|in .+))?\\??$|^(?:is it|will it) (?:going to )?rain|^(?:check|tell me|show me|show|get|give me)(?: me)? (?:the |today's )?(?:weather|forecast|temperature)(?: (?:today|tomorrow|now|outside|in .+))?$").containsMatchIn(c))
             return cmd("weather", "q" to c)
         re("^(?:search|look up|find|look for) (?:on |in )?(?:the )?([a-z][a-z ]{1,20}?)(?: app)? for (.+)$").matchEntire(c)?.let { m ->
             val app = m.groupValues[1].trim()

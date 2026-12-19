@@ -35,7 +35,14 @@ object MultiText {
         val joins = Regex("\\b(?:and then|then|after that|also|and also|aur|phir|uske baad)\\b").findAll(c).count()
         val verbs = Regex("\\b(?:send|message|whatsapp|text|call|set|find|search|open|play|pay|book|order|calculate|check|tell|share|remind|navigate|turn)\\b")
             .findAll(c).count()
-        return joins >= 1 && verbs >= 2 || verbs >= 3
+        if (!(joins >= 1 && verbs >= 2 || verbs >= 3)) return false
+        // One request an instant rule fully understands ("send a whatsapp message to Prajwal saying I'll be late" has three
+        // "verbs") needs no planning call: that call cost ~8 s on the free Gemini key before the message even started.
+        val plan = Router.plan(command)
+        return !(plan.size == 1 && !plan[0].startsWith("model:") && !plan[0].startsWith("maybe:") && plan[0] != "question" &&
+            !plan[0].startsWith("session:") &&
+            // a message that may have swallowed a later command ("... saying hi then open maps") still gets planned
+            !Regex("\\b(?:then|and then|after that|and also)\\b").containsMatchIn(plan[0]))
     }
 
     fun parse(reply: String): List<Step>? {
