@@ -606,10 +606,11 @@ class Agent private constructor(private val context: Context) {
         if (RISKY_WORDS.any { c.contains(it) } || Rules.isQuestion(c)) return null
         // A request ("change the screen timeout...") is never typed as dictation, and part of a longer
         // command is never guessed at: the agent works those out from the screen.
-        if (multi || Intents.startsWithAction(c)) return null
+        if (multi || Intents.startsWithAction(c) || Grammar.parse(c) != null) return null
         val words = c.split(" ").size
-        // The keyboard is up in a text box: words that aren't a command are typed, like dictation.
-        service.focusedField()?.let { box ->
+        // The keyboard is up in a text box: words that aren't a command are typed, like dictation. Never on a drawing or
+        // editing screen (a canvas page keeps a hidden box focused: "erase it" was typed into Chrome, Dec 19 2026).
+        service.focusedField()?.takeIf { !ToolAtlas.relevant(c, AgentText.labels(service.snapshot()).values) }?.let { box ->
             val shown = box.text?.toString().orEmpty()
             val current = if (shown == box.hintText?.toString()) "" else shown
             val spoken = clause.trim()

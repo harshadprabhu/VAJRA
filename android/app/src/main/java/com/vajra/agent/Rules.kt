@@ -366,6 +366,8 @@ object Rules {
     private fun tapCmd(c: String): Cmd? {
         re("^(?:tap|click|press|hit|select|choose|touch|push)(?: on)?(?: the)? (.+?)(?: button| tab| icon| link| option| menu)?$").matchEntire(c)?.let {
             val what = it.groupValues[1].trim().lowercase()
+            // "select this message" / "select that photo": on a thing (not a button) select = long press; the agent does it.
+            if (re("^(?:select|choose)\\b").containsMatchIn(c) && re("^(?:this|that|these|those|it)\\b").containsMatchIn(what)) return null
             // "click a pic" / "click a selfie" is the camera, not a button.
             if (re("^(?:a |an |my |one )?(?:photo|picture|pic|selfie|snap|shot|photograph)s?$").matches(what)) return null
             if (re("\\b(?:first|second|third|last|top)\\b").containsMatchIn(what) && re("video|song|result|item|post|photo|reel").containsMatchIn(what))
@@ -393,7 +395,9 @@ object Rules {
     /** A general question for the model / web ("what does EMI mean"), not an action on the phone. */
     fun isQuestion(c: String): Boolean =
         re("^(?:what|who|whom|whose|when|where|why|how|which|is|are|was|were|can|could|does|do|did|should|would|will|tell me|explain|define|meaning of)\\b").containsMatchIn(c) &&
-            !re("\\b(?:screen|this page|this app|my phone|open|tap|click|turn on|turn off|setting)\\b").containsMatchIn(c)
+            !re("\\b(?:screen|this page|this app|my phone|open|tap|click|turn on|turn off|setting)\\b").containsMatchIn(c) &&
+            // Hinglish "is photo ko select karo" = "select this photo": "is" here is "this", not a yes/no question.
+            !re("\\b(?:ko|karo|kar do|kardo|dabao|daba do|mita do|le jao|kholo|bhejo|likho|hatao|hata do)$").containsMatchIn(c)
 
     /** Questions that need live facts (news, prices, weather) go to a web search. */
     fun isLiveQuestion(c: String): Boolean =

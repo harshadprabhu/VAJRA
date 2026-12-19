@@ -49,6 +49,10 @@ class AgentLoop(
         val card = if (TaskCard.needed(goal)) makeCard(service, goal) else null
         val tools = ToolAtlas.relevant(goal, emptyList())
         activeCard = card
+        // Grammar: what the action is, done to what, where, and whether there are words to write at all.
+        val asked = Grammar.parse(goal)?.takeIf { Intents.clauses(goal).size == 1 }
+        activeAsk = asked
+        asked?.let { log("Grammar: ${it.describe()}") }
         // Muscle memory: the same kind of task that worked before runs from memory, no AI, each step checked.
         val slots = card?.let { Paths.slots(it) }.orEmpty()
         val pathKey = card?.let { Paths.key(it) }
@@ -115,6 +119,8 @@ class AgentLoop(
             val sigBefore = service.screenSignature()
             val user = buildString {
                 append("Goal: ").append(goal).append("\n")
+                asked?.let { append("The request, read by its grammar: ").append(it.describe())
+                    .append(if (it.gesture) ". This is a hand action on the screen (see Which gesture); don't type anything.\n" else ".\n") }
                 if (card != null) append("Task card (fixed; type ONLY these exact texts):\n").append(card.describe()).append("\n")
                 if (tools || ToolAtlas.relevant(goal, labelsNow.values)) append(ToolAtlas.guide())
                 if (history.isNotEmpty()) append("Done so far:\n").append(history.takeLast(10).joinToString("\n")).append("\n")
@@ -438,6 +444,7 @@ class AgentLoop(
 
     /** The card being worked on now; typing is checked against it. */
     @Volatile private var activeCard: TaskCard.Card? = null
+    @Volatile private var activeAsk: Grammar.Parts? = null
 
     internal fun act(service: VajraService, cmd: AgentText.Cmd, labelsNow: Map<Int, String>, fresh: Boolean = false): String {
         // Elements are re-read just before acting: if one changed or vanished, refuse rather than tap the wrong thing.
@@ -528,6 +535,9 @@ class AgentLoop(
             }
             is AgentText.Cmd.Type -> {
                 if (SECRET.containsMatchIn(cmd.text)) return "refused: I never type passwords, PINs or OTPs"
+                // "erase it" / "drag the box" / "select this photo": a gesture with no words to write is never typed.
+                activeAsk?.let { a -> if (a.gesture && activeCard?.hasText != true)
+                    return "refused: the user asked to ${a.verb}${if (a.obj.isNotBlank()) " " + a.obj else ""}, not to type; use a gesture (tap, long press, drag, swipe, rub...)" }
                 activeCard?.let { c -> if (c.hasText && !TaskCard.allows(c, cmd.text))
                     return "refused: \"${cmd.text.take(30)}\" isn't on the task card; type only its exact text or search words" }
                 cmd.id?.let { id -> check(id)?.let { return it } }

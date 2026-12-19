@@ -347,6 +347,20 @@ accessibility), not screenshots or video.
   "schedule X on <day> at <time>", "capture the screen", "make the volume N%", "mute the phone", "put on X on youtube",
   Hinglish "X shopping list mein daal do".
 
+## Typing vs acting, gestures, grammar (Dec 19 2026, Harshad: "erase it" was typed into Chrome)
+
+- Cause: Agent.quickFallback typed any utterance that didn't start with a known verb into a focused box (dictation), and
+  "erase" wasn't a known verb (canvas pages keep a hidden box focused). Now: Intents.ACTION_START has erase/undo/drag/rub/
+  colour/long press/bigger...; no dictation when Grammar.parse finds a verb or the screen has drawing tools (ToolAtlas).
+- Grammar.kt (pure, tested [grammar]): action verb -> Op (tap, long press, double tap, select, type, erase, delete, drag,
+  swipe, scroll, zoom, resize, draw, colour, undo, copy, open, send, call, search, set), object, where/how modifiers, words
+  to write with DIRECT (quoted / "saying" / "that I...") vs INDIRECT ("that he...", "to bring...", "if/whether...") speech;
+  Hinglish verb-last ("isko mita do", "file ko downloads mein le jao", "<english verb> karo"). AgentLoop shows the parse
+  to the AI and REFUSES `type` when the single-clause request is a gesture with no words (unless a task card has text).
+- AgentText.PROMPT "Which gesture": when to tap / long press / double tap / drag / swipe / pinch / draw / rub / type.
+- isQuestion no longer reads Hinglish "is photo ko select karo" as a yes/no question; "select this X" goes to the agent
+  (long press), not a tap on a label "this X". e2e gesture scenarios (32 sayings, English + Hinglish) in phrasings.tsv.
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

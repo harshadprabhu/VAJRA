@@ -4508,3 +4508,194 @@ in-app	Settings	scroll down	scroll|back
 in-app	YouTube	open the first video	play_nth|play_first
 in-app	Chrome	new tab	new_tab|tab
 in-app	YouTube	play the third one	play_nth|play_first
+gesture	Excalidraw	can you please make it bigger please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	YouTube	can you drag the video to 2 minutes	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	hey vajra select this message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please go to the previous photo right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	please long press this photo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	colour the petals red right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	can you long press the last message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please isko mita do right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you make it bigger	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you isko right side le jao right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	uh select this message now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	ok vajra copy this message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	ok vajra isko mita do	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	ok vajra select this message please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	rub out the eyes right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	long press this photo please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	make it bigger	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	ok vajra zoom in on the map please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you please ise bada karo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	hey vajra zoom into the photo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	move the box to the right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you isko right side le jao now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	please make it bigger	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	please drag this file into the documents folder for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	uh move the box to the right	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	uh swipe to the next one right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	could you please drag this file into the documents folder	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	YouTube	could you please drag the video to 2 minutes please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	umm isko mita do	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	can you please select this message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	uh erase it right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please make it bigger	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	please next photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	uh isko mita do	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	uh agla photo dikhao right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	please move the pin a little up	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	swipe right on the last message to reply for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	drag this file into the documents folder now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	could you please long press this photo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	please long press this photo right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	vajra swipe to the next one right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	uh isko mita do please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	please select this message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Settings	please drag the brightness slider to the end right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	next photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please is photo ko select karo right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	vajra clear the canvas please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	please select this message please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please next photo	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	vajra next photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	please zoom in on the map now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Settings	vajra drag the brightness slider to the end for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please isko mita do now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	move the pin a little up	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	isko right side le jao	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra go to the previous photo	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	please is photo ko select karo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	please move the pin a little up for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	hey vajra swipe right on the last message to reply	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra drag the arrow to the second box right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	umm swipe to the next one for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	clear the canvas	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	vajra drag the arrow to the second box please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	swipe to the next one	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	can you select this message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	zoom into the photo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	umm swipe to the next one	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	ok vajra drag this file into the documents folder	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	ok vajra zoom in on the map	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	could you please move this file to downloads now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	ok vajra drag the arrow to the second box	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	uh is message ko lamba dabao	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	is photo ko select karo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	vajra long press this photo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Settings	vajra drag the brightness slider to the end	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you please drag the arrow to the second box now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	uh zoom in on the map	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	colour the petals red now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	please ise bada karo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please isko right side le jao	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	uh swipe right on the last message to reply right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	could you please swipe right on the last message to reply please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	could you please swipe right on the last message to reply right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	YouTube	drag the video to 2 minutes	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you long press this photo please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	ok vajra erase the circle	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	hey vajra next photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	vajra undo that for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	please agla photo dikhao	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	move the box to the right	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	uh go to the previous photo please	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	undo that for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	umm clear the canvas	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	hey vajra clear the canvas for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please is photo ko select karo now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you please erase the circle	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	uh rub out the eyes please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please is photo ko select karo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	isko mita do for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	can you erase it	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	erase it	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	umm is message ko lamba dabao for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra undo that please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	could you please erase the drawing now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	ok vajra clear the canvas	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	umm ise bada karo now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please move the box to the right right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	uh rub out the eyes	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you colour the petals red right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra drag the arrow to the second box please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	could you please go to the previous photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	rub out the eyes	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	uh go to the previous photo now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please is photo ko select karo please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	can you zoom in on the map right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra go to the previous photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra swipe to the next one please	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	go to the previous photo right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	ok vajra make it bigger for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	ok vajra erase it now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	vajra make it bigger	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	can you please copy this message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	zoom in on the map right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra long press this photo now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	umm ise bada karo please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	ok vajra isko mita do now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	make it bigger for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	vajra erase the circle now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	zoom into the photo now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you make it bigger for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	hey vajra drag this file into the documents folder right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	move this file to downloads now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you next photo for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	could you please is photo ko select karo please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	vajra select this message now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	can you please zoom in on the map for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra make it bigger please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	move this file to downloads	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	vajra move the box to the right for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	please isko mita do	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	long press the last message	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please select this photo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra drag the arrow to the second box now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	umm ise bada karo right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you colour the petals red now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you ise bada karo now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	can you zoom in on the map please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Files	vajra move this file to downloads	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	can you erase the drawing right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	vajra next photo please	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra move the box to the right	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please drag the arrow to the second box please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	undo that right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	can you select this message please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra swipe to the next one right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	next photo right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	umm swipe right on the last message to reply	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	could you please colour the petals red please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra agla photo dikhao for me	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	vajra isko mita do	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	umm select this photo for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	vajra move the pin a little up for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra select this photo please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	umm zoom into the photo now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you please swipe to the next one	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	please erase the drawing	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	umm rub out the eyes	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	zoom in on the map please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	vajra select this message right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	ok vajra isko right side le jao right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	long press the last message please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	go to the previous photo	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	agla photo dikhao now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	please zoom in on the map right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	erase it please	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	please drag the arrow to the second box	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Chrome	erase the drawing	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	agla photo dikhao	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	WhatsApp	please is message ko lamba dabao	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	vajra is photo ko select karo	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	colour the petals red	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Settings	ok vajra drag the brightness slider to the end now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	drag the arrow to the second box right now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	can you isko mita do	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	can you go to the previous photo right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	hey vajra make it bigger now	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	agla photo dikhao right now	intent:scroll\(direction=(?:next|previous)|model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Excalidraw	isko right side le jao for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Maps	could you please zoom in on the map	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Gallery	ok vajra is photo ko select karo for me	model:|maybe: ;; !inapp:type\( ;; !type_send
+gesture	Settings	can you please drag the brightness slider to the end	model:|maybe: ;; !inapp:type\( ;; !type_send

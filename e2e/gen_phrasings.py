@@ -354,6 +354,27 @@ def several(n):
     return (f"{len(parts)}-parts", "home", slip(deco(out, words_at_end=True)), exp)
 
 
+GESTURES = [  # (app on screen, said): what someone says that needs a gesture the screen agent picks, never typing
+    ("Chrome", "erase it"), ("Chrome", "erase the drawing"), ("Chrome", "clear the canvas"), ("Excalidraw", "erase the circle"),
+    ("Excalidraw", "move the box to the right"), ("Excalidraw", "drag the arrow to the second box"), ("Excalidraw", "make it bigger"),
+    ("Excalidraw", "undo that"), ("Excalidraw", "colour the petals red"), ("Excalidraw", "rub out the eyes"),
+    ("Gallery", "next photo"), ("Gallery", "go to the previous photo"), ("Gallery", "zoom into the photo"),
+    ("Gallery", "long press this photo"), ("Gallery", "select this photo"), ("Gallery", "swipe to the next one"),
+    ("WhatsApp", "long press the last message"), ("WhatsApp", "select this message"), ("WhatsApp", "copy this message"),
+    ("WhatsApp", "swipe right on the last message to reply"), ("Files", "move this file to downloads"),
+    ("Files", "drag this file into the documents folder"), ("Maps", "zoom in on the map"), ("Maps", "move the pin a little up"),
+    ("Settings", "drag the brightness slider to the end"), ("YouTube", "drag the video to 2 minutes"),
+    ("Excalidraw", "isko mita do"), ("Excalidraw", "isko right side le jao"), ("Gallery", "agla photo dikhao"),
+    ("WhatsApp", "is message ko lamba dabao"), ("Gallery", "is photo ko select karo"), ("Excalidraw", "ise bada karo"),
+]
+
+
+def gesture():
+    app, said = R.choice(GESTURES)
+    first = r"intent:scroll\(direction=(?:next|previous)|model:|maybe:" if re.search(r"\b(?:next|previous) (?:photo|one)\b|agla photo", said) else r"model:|maybe:"
+    return ("gesture", app, deco(said), [first, r"!inapp:type\(", r"!type_send"])
+
+
 def in_app():
     """Inside an app: things said about the screen."""
     app, s, e = R.choice([
@@ -379,6 +400,7 @@ def main():
     fill(4300, lambda: several(3))
     fill(4500, lambda: several(4))
     fill(4560, in_app, tries=2000)
+    fill(4700, gesture, tries=4000)
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "phrasings.tsv"), "w") as f:
         f.write("# kind\tcontext\tsaid\texpected (regexes in order, ' ;; ' between; '!' = must not appear)\n")

@@ -1007,6 +1007,34 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         val noisy = List(80) { 900.0 }
         if (run(noisy + List(30) { 1500.0 }).isNotEmpty()) out.add("[ears] noise just above the room shouldn't start")
         if (run(noisy + List(30) { 6000.0 }).firstOrNull()?.second != EarsText.Event.START) out.add("[ears] speech over noise should start")
+        // Commands are never typed as dictation into a focused box (Agent.quickFallback): "erase it" was typed into Chrome.
+        for (cmdSaid in listOf("erase it", "undo", "drag the box to the right", "rub out the eyes", "colour the petals red", "long press the photo", "make it bigger"))
+            if (!Intents.startsWithAction(cmdSaid)) out.add("[dictation] \"$cmdSaid\" is a command, not words to type")
+        // Grammar: action, object, where/how, words (direct or reported).
+        fun gr(said: String, op: Grammar.Op, obj: String? = null, words: String? = null, speech: Grammar.Speech? = null, mod: String? = null) {
+            val p = Grammar.parse(said)
+            if (p == null || p.op != op || (obj != null && !p.obj.equals(obj, true)) || (words != null && !p.words.equals(words, true)) ||
+                (speech != null && p.speech != speech) || (mod != null && p.mods.none { it.contains(mod, true) })) out.add("[grammar] \"$said\" -> ${p?.describe()}")
+        }
+        gr("erase the drawing", Grammar.Op.ERASE, obj = "the drawing", words = "")
+        gr("erase it", Grammar.Op.ERASE, obj = "it")
+        gr("drag the box to the bin", Grammar.Op.DRAG, obj = "the box", mod = "to the bin")
+        gr("move the arrow up a little", Grammar.Op.DRAG, mod = "up")
+        gr("long press the last message", Grammar.Op.LONG_PRESS, obj = "the last message")
+        gr("swipe left twice", Grammar.Op.SWIPE, mod = "twice")
+        gr("type hello world in the search box", Grammar.Op.TYPE, words = "hello world", mod = "search box")
+        gr("type \"see you at 6\"", Grammar.Op.TYPE, words = "see you at 6", speech = Grammar.Speech.DIRECT)
+        gr("tell Rahul that he should bring the charger", Grammar.Op.SEND, obj = "Rahul", speech = Grammar.Speech.INDIRECT)
+        gr("tell Rahul that I'm running late", Grammar.Op.SEND, words = "I'm running late", speech = Grammar.Speech.DIRECT)
+        gr("message Priya saying lunch at 1", Grammar.Op.SEND, obj = "Priya", words = "lunch at 1", speech = Grammar.Speech.DIRECT)
+        gr("ask mom if dinner is ready", Grammar.Op.SEND, obj = "mom", speech = Grammar.Speech.INDIRECT)
+        gr("isko mita do", Grammar.Op.ERASE, obj = "this")
+        gr("is file ko downloads mein le jao", Grammar.Op.DRAG, obj = "this file", mod = "downloads")
+        gr("is message ko lamba dabao", Grammar.Op.LONG_PRESS, obj = "this message")
+        gr("isko delete karo", Grammar.Op.DELETE, obj = "this")
+        gr("ise bada karo", Grammar.Op.RESIZE)
+        if (Grammar.parse("erase it")?.gesture != true || Grammar.parse("type hello")?.gesture != false) out.add("[grammar] gesture vs typing")
+        if (Grammar.parse("I'm on my way") != null) out.add("[grammar] dictated words have no verb: they can still be typed")
         // Private log upload: what may leave the phone.
         fun lg(line: String, bad: String) { val c = LogText.clean(line); if (c != null && c.contains(bad, true)) out.add("[log] \"$line\" -> $c") }
         lg("Skill: message \"Rahul\" on whatsapp about: I'll be late", "late")
