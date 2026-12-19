@@ -81,6 +81,21 @@ class AgentLoop(
             countPath(service, pathKey, false)
             log("Muscle memory: didn't fit this time; the agent carries on from here")
         }
+        // Fast path, no AI call (Harshad: "no layers of filters, faster"): the grammar says tap / long press / select and the
+        // object has a label on this screen ("long press the last message", "select the second photo"): act on it directly;
+        // the self-checking hand verifies by the screen's state, not a model. Anything else goes on to the AI as before.
+        asked?.takeIf { it.op in setOf(Grammar.Op.TAP, Grammar.Op.LONG_PRESS, Grammar.Op.SELECT) && it.obj.isNotBlank() && it.mods.isEmpty() &&
+            !Regex("^(?:it|this|that|these|those|them|him|her)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.obj) }?.let { a ->
+            val snap = service.snapshot(); val labels = AgentText.labels(snap); infosNow = AgentText.infos(snap)
+            AgentText.resolve(a.obj, labels, infosNow)?.let { id ->
+                val r = try { act(service, AgentText.Cmd.Tap(id, a.op != Grammar.Op.TAP), labels) } catch (e: Exception) { "failed: ${e.message}" }
+                log("Fast path (no AI): ${a.verb} \"${labels[id]}\" -> $r (${System.currentTimeMillis() - t0} ms)")
+                if (!r.startsWith("failed") && !r.startsWith("refused") && !r.contains("nothing changed"))
+                    return "Done: ${a.verb} ${labels[id]?.take(40)}."
+                if (r.startsWith("refused: you said no")) return "Okay, I stopped there."
+                history.add("${history.size + 1}. ${a.verb} \"${labels[id]}\" -> $r")
+            }
+        }
         // Your own UI-Venus-2 server: a model trained to operate phones does the screen steps.
         if (Venus.active(prefs)) return runVenus(service, goal, card, history, t0)
         // The app map: if the request is about a screen the map knows, drive there by name (no AI), then the AI finishes.
