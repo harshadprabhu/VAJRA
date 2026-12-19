@@ -377,6 +377,9 @@ accessibility), not screenshots or video.
   nothing before).
 - Drafts and screen summaries use the connected cloud AI; the phone model only offline. Mode default (unset) = AI only
   when a cloud AI is connected.
+- Hearing (Harshad chose, Dec 19 2026): Gemini Live is the main hearing (with saved names); when it fails, AI ears
+  (Groq/Mistral) take over at once and Live is tried again once listening restarts 10+ min later (it used to switch off
+  after 2 failures until a restart). Groq whisper free limits are small (about 10/min, 100/day), so it's the backup.
 - Acting while you talk now also runs with AI ears (each pause's early transcript), never while media plays or a
   question waits; it still never sends, calls or picks a contact.
 

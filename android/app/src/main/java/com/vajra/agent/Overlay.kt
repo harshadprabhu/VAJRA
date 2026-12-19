@@ -574,11 +574,20 @@ class Overlay(private val service: VajraService) {
 
     private var live: LiveSession? = null
     @Volatile private var liveFailures = 0
+    @Volatile private var liveFailedAt = 0L
 
-    /** Live when switched on and a Gemini key is connected; after two failures, the normal path for now. */
+    /**
+     * Live is the main hearing (Harshad, Dec 19 2026), now told your saved names. When it fails, AI ears (Groq/Mistral)
+     * take over at once, and Live is tried again when listening restarts 10+ minutes later; with no AI ears, Live retries once, then the phone
+     * recogniser. (Before: two failures switched Live off until the phone restarted.)
+     */
     private fun liveOn(): Boolean {
         val prefs = Prefs(service)
-        return prefs.liveMode && liveFailures < 2 && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.usable(Providers.GEMINI)
+        if (!(prefs.liveMode && prefs.mode != Prefs.MODE_LOCAL_ONLY && prefs.usable(Providers.GEMINI))) return false
+        if (liveFailures == 0) return true
+        val backup = prefs.aiEars && earsFailures < 3 && Stt.providers(prefs).isNotEmpty()
+        if (System.currentTimeMillis() - liveFailedAt > 10 * 60_000L) { liveFailures = 0; return true }
+        return !backup && liveFailures < 2
     }
 
     private fun startLive() {
@@ -587,9 +596,9 @@ class Overlay(private val service: VajraService) {
         ears?.stop(); ears = null
         live = LiveSession(service) { why ->
             bubble?.post {
-                liveFailures++
+                liveFailures++; liveFailedAt = System.currentTimeMillis()
                 live = null
-                LogBus.log("Vajra Live stopped ($why); using the normal path.")
+                LogBus.log("Vajra Live stopped ($why); " + (if (aiEarsOn()) "AI ears take over; Live is tried again later." else "using the normal path."))
                 if (listening) scheduleRestart(500)
             }
         }.also { it.start() }
