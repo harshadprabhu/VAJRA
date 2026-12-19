@@ -11,7 +11,7 @@ on:
         required: false
         default: ""
       ai:
-        description: "Which AI to test: gemini or openrouter"
+        description: "Which AI to test: gemini, openrouter or claude (claude needs the secret VAJRA_TEST_CLAUDE_KEY)"
         required: false
         default: "gemini"
       big:
@@ -64,6 +64,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           AI: ${{ inputs.ai }}
           OPENROUTER_KEY: ${{ secrets.VAJRA_TEST_OPENROUTER_KEY }}
+          CLAUDE_KEY: ${{ secrets.VAJRA_TEST_CLAUDE_KEY }}
           SCEN: ${{ inputs.big && 'e2e/scenarios-1000.txt' || 'e2e/scenarios.txt' }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ inputs.big && 10 || 1 }}

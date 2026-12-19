@@ -46,7 +46,12 @@ adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-5-bottom
 
 # Brains: Gemini (your test key) plus the same key through the "other server" slot, so swarm has two AIs.
 # AI=openrouter (workflow input) tests OpenRouter alone with its default models (Inkling 2 Mini, backup Gemini 2.5 Flash).
-if [ "${AI:-gemini}" = "openrouter" ] && [ -n "${OPENROUTER_KEY:-}" ]; then
+# AI=claude tests Claude alone (Haiku 5.5 for normal steps, Sonnet 5.5 when stuck); needs the repo secret VAJRA_TEST_CLAUDE_KEY.
+if [ "${AI:-gemini}" = "claude" ]; then
+  if [ -z "${CLAUDE_KEY:-}" ]; then echo "AI=claude but the repo secret VAJRA_TEST_CLAUDE_KEY is not set"; exit 1; fi
+  adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider claude --es key "$CLAUDE_KEY" --es mode server_only --es members claude >/dev/null
+  echo "AI under test: Claude"
+elif [ "${AI:-gemini}" = "openrouter" ] && [ -n "${OPENROUTER_KEY:-}" ]; then
   adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider openrouter --es key "$OPENROUTER_KEY" --es mode server_only --es members openrouter >/dev/null
   echo "AI under test: OpenRouter"
 elif [ -n "${GEMINI_KEY:-}" ]; then

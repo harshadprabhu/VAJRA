@@ -136,3 +136,25 @@ long ;; turn on bluetooth and set brightness to maximum and then open the clock 
 @out gemini
 relay ;; open settings and change the screen timeout to 2 minutes ;; com.android.settings ;; ^(?!I stopped|I couldn't|I'm stuck|Your|No AI) ;; 2 minutes
 @out none
+
+# Dec 19 2026: timed comparison (Harshad: "run a timed test"). Same 10 for every AI: labelled taps, scrolling, messages, a search.
+@home
+timed ;; open settings and tap on display ;; com.android.settings ;; - ;; (Brightness|Dark theme|Display)
+@home
+timed ;; open settings and tap on network and internet ;; com.android.settings ;; - ;; (Internet|SIMs|Airplane)
+@home
+timed ;; open the clock app and tap on timer ;; deskclock ;; -
+@home
+timed ;; open the clock app and tap on stopwatch ;; deskclock ;; -
+@home
+timed ;; open settings and scroll down to about emulated device ;; com.android.settings ;; - ;; (About|Device name|Android version)
+@home
+timed ;; open contacts and tap create contact ;; contacts ;; - ;; (First name|Create contact|Save)
+@home
+timed ;; send sms to 5556 saying timed test one ;; - ;; ^(?!I stopped|I couldn't|I'm stuck)
+@home
+timed ;; open messages and send timed test two to 5556 ;; messaging ;; ^(?!I stopped|I couldn't|I'm stuck) ;; timed test two
+@home
+timed ;; open chrome and search for weather in pune ;; com.android.chrome ;; - ;; (pune|Pune|weather)
+@home
+timed ;; open settings and long press on battery ;; com.android.settings ;; ^(?!I stopped|I couldn't|I'm stuck)
