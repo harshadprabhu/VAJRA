@@ -275,6 +275,13 @@ accessibility), not screenshots or video.
   (liveMode/aiEars). Conductor.order puts the chosen AI first; "Use the recommended setup" = act ChatGPT>Claude>Gemini,
   quick Groq>Cerebras>Gemini, web Perplexity, stt Groq, hearing Live. "Back each other up" = team mode.
 - Team mode (`team_mode_v2`, default OFF since Dec 17 2026) uses every connected AI ticked in the Team card; off = main AI only.
+- OpenRouter fix (Dec 19 2026, Harshad: "OpenRouter didn't work"): its defaults were google/gemini-flash-latest (not on
+  OpenRouter) and qwen/qwen3-30b-a3b:free (no servers), so every request failed. Now strong = thinkingmachines/inkling-2-mini
+  (open, sees pictures, ~$0.03-0.08 per M input), fast/backup = google/gemini-2.5-flash; Providers.RETIRED ids are ignored if
+  stored; Conductor.openRouterModels() checks the public model list after sign-in/save and swaps any model that vanished or
+  can't see pictures for the first of Providers.OPENROUTER_PREFERRED. Errors OpenRouter puts inside a 200 stream are now
+  raised (were silent empty replies). Free (:free) ids: 50 requests/day under $10 lifetime credit (1,000 after), 20/min.
+  Emulator test on OpenRouter: workflow input ai=openrouter + repo secret VAJRA_TEST_OPENROUTER_KEY.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).
 - Never add consumer-subscription logins for Claude or Gemini (their terms forbid third-party apps); API keys only.

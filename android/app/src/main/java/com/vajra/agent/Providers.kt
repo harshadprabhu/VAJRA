@@ -14,6 +14,12 @@ object Providers {
     const val CLAUDE = "claude"
     const val GEMINI = "gemini"
     const val OPENROUTER = "openrouter"
+    const val OPENROUTER_STRONG = "thinkingmachines/inkling-2-mini"
+    const val OPENROUTER_FAST = "google/gemini-2.5-flash"
+    /** OpenRouter model ids Vajra once used that no longer work: treated as "not chosen". */
+    val RETIRED = setOf("google/gemini-flash-latest", "qwen/qwen3-30b-a3b:free")
+    /** Good OpenRouter models to fall back on, in order, if the defaults disappear (all see pictures). */
+    val OPENROUTER_PREFERRED = listOf(OPENROUTER_STRONG, "google/gemini-2.5-flash", "openai/gpt-5-mini", "qwen/qwen3-vl-30b-a3b-instruct", "google/gemini-2.5-flash-lite")
     const val PERPLEXITY = "perplexity"
     const val GROQ = "groq"
     const val DEEPSEEK = "deepseek"
@@ -59,7 +65,10 @@ object Providers {
         OPENROUTER to Info("OpenRouter", "sign in: hundreds of models", "https://openrouter.ai/api/v1",
             "https://openrouter.ai/keys", Regex("sk-or-[0-9A-Za-z_-]{20,}"),
             "Sign in to connect hundreds of models (Qwen, DeepSeek, Llama, Grok, Mistral...). Models ending in :free cost nothing, with limits.",
-            "google/gemini-flash-latest", "qwen/qwen3-30b-a3b:free", vision = true, quality = 80, icon = "R"),
+            // Dec 19 2026: the old ids (google/gemini-flash-latest: not on OpenRouter; qwen/qwen3-30b-a3b:free: no servers)
+            // made every OpenRouter request fail. Inkling 2 Mini (Thinking Machines, open, sees pictures, ~$0.03-0.08 per
+            // million input tokens) acts; Gemini 2.5 Flash is the backup. Conductor.autoPickModels repairs stale ids.
+            OPENROUTER_STRONG, OPENROUTER_FAST, vision = true, quality = 80, icon = "R"),
         PERPLEXITY to Info("Perplexity", "your API key: live web answers", "https://api.perplexity.ai",
             "https://www.perplexity.ai/settings/api", Regex("pplx-[0-9A-Za-z]{20,}"),
             "Best for questions about now (news, prices, scores): answers come with sources from the web. Paid per use.",

@@ -74,6 +74,7 @@ object OpenRouterSignIn {
             if (!ok) return "OpenRouter refused the sign-in (${conn.responseCode})"
             val key = JSONObject(text).optString("key").ifBlank { return "OpenRouter didn't send a key" }
             prefs.setKeyFor(Providers.OPENROUTER, key)
+            Conductor.openRouterModels(prefs)?.let { LogBus.log(it) }
             null
         } finally { conn.disconnect() }
     }

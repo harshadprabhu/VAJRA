@@ -217,7 +217,32 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
          * Asks a provider which models it offers and picks a strong one and a fast one automatically,
          * so nobody has to know model names. Returns a short note, or null if the list couldn't be read.
          */
+        /**
+         * OpenRouter's model list changes every week. Checks (public list, no key needed) that the chosen models still
+         * exist and can see pictures; replaces any that don't with the first good one from Providers.OPENROUTER_PREFERRED.
+         */
+        fun openRouterModels(prefs: Prefs): String? = try {
+            val conn = URL("https://openrouter.ai/api/v1/models").openConnection() as HttpURLConnection
+            conn.connectTimeout = 10_000; conn.readTimeout = 20_000
+            val text = conn.inputStream.bufferedReader().use { it.readText() }; conn.disconnect()
+            val arr = JSONObject(text).optJSONArray("data")
+            val seeing = HashSet<String>()
+            if (arr != null) for (i in 0 until arr.length()) {
+                val m = arr.optJSONObject(i) ?: continue
+                val inputs = m.optJSONObject("architecture")?.optJSONArray("input_modalities")?.toString().orEmpty()
+                if ("image" in inputs) seeing.add(m.optString("id"))
+            }
+            val p = Providers.OPENROUTER
+            fun pick(now: String, avoid: String?) = if (now in seeing) now else Providers.OPENROUTER_PREFERRED.firstOrNull { it in seeing && it != avoid } ?: now
+            val strong = pick(prefs.modelFor(p), null)
+            val fast = pick(prefs.fastModelFor(p), strong)
+            if (strong != prefs.modelFor(p)) prefs.setModelFor(p, strong)
+            if (fast != prefs.fastModelFor(p)) prefs.setFastModelFor(p, fast)
+            "OpenRouter: using $strong (backup: $fast)."
+        } catch (e: Exception) { null }
+
         fun autoPickModels(prefs: Prefs, p: String): String? {
+            if (p == Providers.OPENROUTER) return openRouterModels(prefs)
             // Gemini and Claude keep their tuned defaults (fast enough, on free tiers where they exist).
             if (p in setOf(Providers.FREE, Providers.CHATGPT, Providers.OPENROUTER, Providers.PERPLEXITY, Providers.GEMINI, Providers.CLAUDE)) return null
             val base = Providers.baseUrl(p, prefs).trimEnd('/')

@@ -85,7 +85,13 @@ class LlmClient(private val prefs: Prefs) {
         val base = Providers.baseUrl(p, prefs).trimEnd('/')
         val filter = ThinkFilter(onText)
         sse("$base/chat/completions", headers, body, filter::add) { _, data ->
-            JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content", "").orEmpty()
+            val o = JSONObject(data)
+            // OpenRouter reports some failures inside an HTTP 200 stream (no credits, provider down, model gone).
+            o.optJSONObject("error")?.let { e ->
+                val code = e.optInt("code", 500)
+                throw AiError("${Providers.info(p).name}: ${e.optString("message").take(160)}", code, code == 429 || code >= 500)
+            }
+            o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content", "").orEmpty()
         }
         return filter.text()
     }

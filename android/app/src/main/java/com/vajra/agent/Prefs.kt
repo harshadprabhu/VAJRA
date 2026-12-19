@@ -67,13 +67,13 @@ class Prefs(context: Context) {
 
     /** The model picked for a provider, or the provider's default. */
     fun modelFor(p: String): String = if (p == Providers.CUSTOM) model else
-        sp.getString("model_$p", null)?.takeIf { it.isNotBlank() } ?: Providers.defaultModel(p)
+        sp.getString("model_$p", null)?.takeIf { it.isNotBlank() && it !in Providers.RETIRED } ?: Providers.defaultModel(p)
     fun setModelFor(p: String, v: String) {
         if (p == Providers.CUSTOM) model = v else sp.edit().putString("model_$p", v.trim()).apply()
     }
 
     /** The quick model for a provider (answers, yes/no checks), or the provider's default. Blank: same as [modelFor]. */
-    fun fastModelFor(p: String): String = sp.getString("fastmodel_$p", null)?.takeIf { it.isNotBlank() }
+    fun fastModelFor(p: String): String = sp.getString("fastmodel_$p", null)?.takeIf { it.isNotBlank() && it !in Providers.RETIRED }
         ?: Providers.defaultFastModel(p).ifBlank { modelFor(p) }
     fun setFastModelFor(p: String, v: String) = sp.edit().putString("fastmodel_$p", v.trim()).apply()
 

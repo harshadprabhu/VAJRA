@@ -10,6 +10,10 @@ on:
         description: "Categories to run (regex), e.g. new|fix. Empty = all"
         required: false
         default: ""
+      ai:
+        description: "Which AI to test: gemini or openrouter"
+        required: false
+        default: "gemini"
 
 permissions:
   contents: write
@@ -42,6 +46,8 @@ jobs:
         env:
           GEMINI_KEY: ${{ secrets.VAJRA_TEST_GEMINI_KEY }}
           ONLY: ${{ inputs.only }}
+          AI: ${{ inputs.ai }}
+          OPENROUTER_KEY: ${{ secrets.VAJRA_TEST_OPENROUTER_KEY }}
         with:
           api-level: 34
           target: google_apis

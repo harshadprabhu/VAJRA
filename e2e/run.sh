@@ -43,7 +43,11 @@ adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-4
 adb shell input swipe 540 1800 540 500 400; sleep 2; shot app-5-bottom
 
 # Brains: Gemini (your test key) plus the same key through the "other server" slot, so swarm has two AIs.
-if [ -n "${GEMINI_KEY:-}" ]; then
+# AI=openrouter (workflow input) tests OpenRouter alone with its default models (Inkling 2 Mini, backup Gemini 2.5 Flash).
+if [ "${AI:-gemini}" = "openrouter" ] && [ -n "${OPENROUTER_KEY:-}" ]; then
+  adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider openrouter --es key "$OPENROUTER_KEY" --es mode server_only --es members openrouter >/dev/null
+  echo "AI under test: OpenRouter"
+elif [ -n "${GEMINI_KEY:-}" ]; then
   adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider custom --es baseurl https://generativelanguage.googleapis.com/v1beta/openai --es key "$GEMINI_KEY" --es model gemini-flash-lite-latest >/dev/null
   adb shell am broadcast $RX -a $PKG.TEST_CONFIG --es provider gemini --es key "$GEMINI_KEY" --es mode server_only --es members gemini,custom >/dev/null
 fi
