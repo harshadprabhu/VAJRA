@@ -10,11 +10,32 @@ import org.json.JSONObject
 object Intents {
 
     /** Splits "open gallery and then show the first photo" into clauses. */
+    /**
+     * Speech-to-text writes pauses as commas: "set an alarm at 11 pm, directions to Dadar" is two requests, but the alarm
+     * rule used to swallow the whole line and the directions were lost. A comma starts a new part only when what follows
+     * is a request a rule understands, and never inside a message ("tell mom hi, how are you").
+     */
+    private fun splitCommas(part: String): List<String> {
+        val segs = part.split(Regex(",\\s+"))
+        if (segs.size < 2) return listOf(part)
+        val out = ArrayList<String>()
+        for (seg in segs) {
+            val s = Lang.normalise(seg).ifBlank { seg }
+            val last = out.lastOrNull()
+            val isRequest = s.split(" ").size >= 2 && (Rules.everyday(s) != null || Rules.skill(s) != null || parse(s) != null)
+            if (last == null || !isRequest || Rules.skill(last)?.kind == "message") {
+                if (last == null) out.add(s) else out[out.size - 1] = "$last, $seg"
+            } else out.add(s)
+        }
+        return out
+    }
+
     fun clauses(command: String): List<String> {
         val parts = command.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and|after that|aur|phir)\\b\\s*", RegexOption.IGNORE_CASE))
             .map { it.trim().trim('.', '!', '?', ',').replace(Regex("^(?:also|and also|after that|then)\\s+", RegexOption.IGNORE_CASE), "").trim() }
             .map { p -> Lang.normalise(p).ifBlank { p } }
             .filter { it.isNotEmpty() }
+            .flatMap { splitCommas(it) }
             .flatMap { splitOpenIn(it) }
             .toMutableList()
         // "open maps and search for Powai" is one Maps search (Maps' own search box isn't needed; the place link opens Maps there).

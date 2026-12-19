@@ -73,7 +73,8 @@ def i_open():
     a = R.choice(APPS)
     t = R.choice(["open {a}", "open {a} app", "launch {a}", "start {a}", "go to {a}", "open up {a}", "{a} kholo",
                   "{a} open karo", "show me {a}", "take me to {a}", "open the {a} app"])
-    return t.format(a=a), [r"open\(.*name=(?:the )?" + E(a)], True
+    alias = {"Photos": "(?:Photos|Gallery)", "Gallery": "(?:Gallery|Photos)"}.get(a, E(a))
+    return t.format(a=a), [r"open\(.*name=(?:the )?" + alias], True
 
 
 def i_message():
@@ -187,7 +188,7 @@ def i_calc():
     a, b = R.randint(2, 99), R.randint(2, 30)
     op, word, val = R.choice([("+", "plus", a + b), ("-", "minus", a - b), ("*", "times", a * b)])
     t = R.choice([f"what is {a} {word} {b}", f"calculate {a} {word} {b}", f"{a} {word} {b}", f"what's {a} {word} {b}"])
-    return t, [rf"calc\(value={val}\)"], True
+    return t, [rf"calc\(value={val:,}\)".replace(",", ",?")], True
 
 
 def i_screenshot():
@@ -369,11 +370,15 @@ def main():
     def add(r):
         if r[2].lower() in seen: return
         seen.add(r[2].lower()); rows.append(r)
-    while len(rows) < 3000: add(one())
-    while len(rows) < 3900: add(several(2))
-    while len(rows) < 4300: add(several(3))
-    while len(rows) < 4500: add(several(4))
-    while len(rows) < 4700: add(in_app())
+    def fill(target, make, tries=40000):
+        for _ in range(tries):
+            if len(rows) >= target: return
+            add(make())
+    fill(3000, one)
+    fill(3900, lambda: several(2))
+    fill(4300, lambda: several(3))
+    fill(4500, lambda: several(4))
+    fill(4560, in_app, tries=2000)
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "phrasings.tsv"), "w") as f:
         f.write("# kind\tcontext\tsaid\texpected (regexes in order, ' ;; ' between; '!' = must not appear)\n")

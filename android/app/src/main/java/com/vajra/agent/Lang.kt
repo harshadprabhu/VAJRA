@@ -39,6 +39,13 @@ object Lang {
         "\\bblue tooth\\b" to "bluetooth",
         "\\bscreen shot\\b" to "screenshot",
         "^open up\\b" to "open",
+        "\\bplay (?:the )?(?:song|track) (?!again\\b|it\\b|once more\\b)" to "play ",
+        "^capture (?:the |my )?(?:screen|display)$" to "take a screenshot",
+        "^(?:make|put|turn) the (?:volume|sound) (?:to |at )?(\\d{1,3}) ?(?:%|percent)$" to "set volume to $1 percent",
+        "^mute the (?:phone|volume|sound|ringer)$" to "mute",
+        "^put on (.+?) on (youtube|spotify)$" to "play $1 on $2",
+        "^(?:start|make|place|do) (?:a |an )?video call (?:with|to) " to "video call ",
+        "^(?:start|make|place) (?:a |an )?(?:voice |audio |phone )?call (?:with|to) " to "call ",
         // Speech-to-text often writes the command in another tense: "opened YouTube", "opening camera" (a short name only:
         // "opening hours of DMart" is a question).
         "^(?:opened|opening) (?=\\S+(?: \\S+){0,2}$)(?!.*\\b(?:hours?|times?|balance|ceremony|soon|now)\\b)" to "open ",
@@ -73,6 +80,7 @@ object Lang {
         "(.+?) (?:pe|par|mein|me) (.+?) (?:search karo|dhundo|dhoondo|khojo)" to "search for $2 on $1",
         "(.+?) (?:pe|par|mein|me) (.+?) (?:bajao|chalao|lagao|play karo)" to "play $2 on $1",
         "(\\d{1,2}(?::\\d{2})?) baje (?:utha dena|uthana|jaga dena|jagana)" to "wake me up at $1",
+        "(.+?) (?:shopping|grocery|groceries) list (?:mein|me|main|par|pe) (?:daal do|dal do|daalo|dalo|add karo|add kar do|likh do)" to "add $1 to my shopping list",
         "(.+?) (?:likho|likh do|type karo|type kar do|type kar)" to "type $1",
         "(.+?) ko call karo" to "call $1",
         "(.+?) ko phone karo" to "call $1",
@@ -112,9 +120,13 @@ object Lang {
             c = c.replace(lead, "")
             // After "send / tell / type ..." the end of the sentence is the message: only "please" goes.
             // (also when the message is the last of several steps: "turn on the torch then send ... on a call right now")
-            c = if (Regex("(?:^|(?:,|\\bthen|\\band|\\bafter that)\\s+)(?:send|tell|message|text|reply|say|type|write|ask|wish|note|remind|ping|sms)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c))
+            c = if (Regex("(?:^|(?:,|\\bthen|\\band|\\bafter that)\\s+)(?:send|tell(?! me\\b)|message|text|reply|say|type|write|ask|wish|note|remind|ping|sms)\\b", RegexOption.IGNORE_CASE).containsMatchIn(c))
                 c.replace(Regex("(?:[,.!]?\\s+(?:please|pls|plz))+[,.!?]*$", RegexOption.IGNORE_CASE), "")
-            else c.replace(tail, "")
+            // A "now" at the very end is filler too ("find cat videos on youtube now" was read as the app "youtube now"),
+            // but not after someone's words, where it may be the message ("tell mom I'm leaving now").
+            else c.replace(tail, "").let { t -> Regex("(?:[,.!]?\\s+(?:now|right away|immediately))+[,.!?]*$", RegexOption.IGNORE_CASE).find(t)
+                // ...only after a request of 3+ words: "not now" and "buy now" are buttons.
+                ?.takeIf { t.substring(0, it.range.first).trim().split(Regex("\\s+")).size >= 3 }?.let { t.substring(0, it.range.first) } ?: t }
             c = c.trim().trim(',', '.', '!', ' ')
             c = c.replace(wantTo, "").trim()
         }

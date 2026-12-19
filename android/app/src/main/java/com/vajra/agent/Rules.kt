@@ -440,7 +440,7 @@ object Rules {
 
     private fun timeDateBattery(c: String): Cmd? {
         if (re("^(?:what(?:'s| is) the )?(?:current )?time(?: is it)?(?: now| right now)?\\??$|^what time is it|^(?:tell me|say|check) the time$|^time (?:please|now|batao)$|^(?:do you know )?what time").containsMatchIn(c)) return cmd("time")
-        if (re("^(?:what(?:'s| is) )?(?:today'?s? )?(?:the )?(?:date|day)(?: today)?$|^what day is (?:it|today)").containsMatchIn(c)) return cmd("date")
+        if (re("^(?:what(?:'s| is) )?(?:today'?s? )?(?:the )?(?:date|day)(?: today)?$|^what day is (?:it|today)|^which day is (?:it|today)(?: today)?\\??$|^what(?:'s| is) the day today").containsMatchIn(c)) return cmd("date")
         if (re("^(?:is (?:my |the )?phone charging|am i charging|how much (?:charge|charging)(?: is)?(?: left| remaining)?|charge kitna hai)\\??$").matches(c)) return cmd("battery")
         if (re("\\bbattery\\b").containsMatchIn(c) && re("^(?:how much|how's|how is|what(?:'s| is)|check|show|tell me|battery|is my|my battery|is the)").containsMatchIn(c) &&
             !re("\\b(?:saver|saving|settings|mode)\\b").containsMatchIn(c)) return cmd("battery")
@@ -605,7 +605,10 @@ object Rules {
         ) return cmd("calendar_read", "day" to if (re("\\btomorrow\\b").containsMatchIn(c)) "tomorrow" else "today")
         val m = re("^(?:add|create|schedule|set up|book|put)(?: an?| the)? ?(event|calendar event|meeting|appointment|call|lunch|dinner|breakfast)?\\s*(.*)$").matchEntire(c)
             ?: return null
-        if (!re("\\b(?:event|meeting|appointment|calendar|call with|lunch|dinner|breakfast)\\b").containsMatchIn(c)) return null
+        // "schedule gym on monday at 5 pm": "schedule" with a day and a time is an event too.
+        if (!re("\\b(?:event|meeting|appointment|calendar|call with|lunch|dinner|breakfast)\\b").containsMatchIn(c) &&
+            !(re("^schedule ").containsMatchIn(c) && re("\\b(?:today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b").containsMatchIn(c) &&
+                re("\\b\\d{1,2}(?:[: ]\\d{2})?\\s*(?:am|pm)\\b").containsMatchIn(c))) return null
         val kind = m.groupValues[1].lowercase()
         val title = (if (kind.isEmpty() || kind.contains("event")) m.groupValues[2] else "$kind ${m.groupValues[2]}")
             .replace(re("\\b(?:on )?(?:today|tomorrow|day after tomorrow|(?:on |this |next )?(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b"), "")
@@ -643,7 +646,7 @@ object Rules {
             if (list.split(" ").size > 3) return null
             return cmd("list_show", "list" to list)
         }
-        re("^(?:note|note down|take a note|make a note|remember|write down|save a note|(?:add|create|write|save|make|put) (?:a |an )?(?:new |quick )?note(?: saying| to say| for me)?)(?: that)?[:,]? (.+)$").matchEntire(c)?.let {
+        re("^(?:note down|note|take a note|make a note|remember|write down|save a note|(?:add|create|write|save|make|put) (?:a |an )?(?:new |quick )?note(?: saying| to say| for me)?)(?: that)?[:,]? (.+)$").matchEntire(c)?.let {
             return cmd("note_add", "text" to it.groupValues[1].trim())
         }
         if (re("^(?:read|show|what are) (?:my )?notes$|^my notes$").matches(c)) return cmd("notes_show")
@@ -731,7 +734,7 @@ object Rules {
         re("^(?:(?:get |show |find )?(?:me )?(?:the )?(?:best |fastest |quickest |shortest )?(?:directions|route|way)|navigate|drive|how long does it take|travel time) (?:from|between) (.+?) (?:to|and) (.+?)$").matchEntire(c)?.let {
             return cmd("route", "from" to it.groupValues[1].trim(), "place" to it.groupValues[2].trim())
         }
-        re("^(?:navigate|take me|drive|directions|get directions|show (?:me )?(?:the )?(?:way|route)|how (?:do i|to|can i|should i) (?:get|go|reach)|route|go) (?:to |for )?(.+)$").matchEntire(c)?.let {
+        re("^(?:(?:start )?navigat(?:ion|ing)|navigate|take me|drive|directions|get directions|show (?:me )?(?:the )?(?:way|route)|how (?:do i|to|can i|should i) (?:get|go|reach)|route|go) (?:to |for )?(.+)$").matchEntire(c)?.let {
             val place = it.groupValues[1].trim()
             // "take me to whatsapp" / "go to settings" mean the app or screen, not a journey.
             val p = place.lowercase().replace(Regex("^(?:the|my) "), "").replace(Regex(" (?:app|application|screen|page|tab|settings)$"), "")
@@ -739,10 +742,11 @@ object Rules {
                 c.startsWith("go ", true) && !re("^go to (?:the )?(?:office|work|home|airport|station|hospital)$").matches(c)) return@let
             return cmd("navigate", "place" to place)
         }
-        re("^(?:find |show |search )?(?:me )?(?:the )?(?:nearest |nearby |closest )?(.+?) (?:near me|nearby|around me|close by)$|^(?:find |show )?(?:the )?(?:nearest|closest) (.+)$").matchEntire(c)?.let {
+        re("^where (?:is|are) the (?:nearest|closest) (.+?)\\??$").matchEntire(c)?.let { return cmd("nearby", "what" to it.groupValues[1].trim()) }
+        re("^(?:find |show |search |are there )?(?:me )?(?:any )?(?:the )?(?:nearest |nearby |closest )?(.+?) (?:near me|nearby|around me|close by)\\??$|^(?:find |show )?(?:the )?(?:nearest|closest) (.+)$").matchEntire(c)?.let {
             return cmd("nearby", "what" to it.groupValues[1].ifEmpty { it.groupValues[2] }.trim())
         }
-        if (re("^where am i\\??$|^(?:show|open) (?:my )?(?:location|current location)$").matches(c)) return cmd("where_am_i")
+        if (re("^where am i\\??$|^(?:show|open) (?:me )?(?:my )?(?:location|current location)$|^what(?:'s| is) my (?:current |exact )?location\\??$|^my (?:current )?location$").matches(c)) return cmd("where_am_i")
         re("^(?:how far is|how long (?:to|will it take to get to)|distance to) (.+?)\\??$").matchEntire(c)?.let {
             return cmd("route", "place" to it.groupValues[1])
         }
@@ -776,6 +780,9 @@ object Rules {
             val appish = re("\\bapp\\b|play ?store").containsMatchIn(c) || c.startsWith("install", true) ||
                 (c.startsWith("download", true) && name.split(" ").size <= 2 && !re("\\b(?:this|that|it|file|photo|video|song|pdf|image|picture|movie|document|attachment|all)\\b").containsMatchIn(name))
             if (appish) return cmd("install", "q" to name)
+        }
+        re("^how (?:do (?:you|i)|to|would you) say (.+?) in (\\w+)\\??$").matchEntire(c)?.let {
+            return cmd("translate_text", "text" to it.groupValues[1], "lang" to it.groupValues[2])
         }
         re("^translate (.+?) (?:to|into|in) (\\w+)$").matchEntire(c)?.let {
             return cmd("translate_text", "text" to it.groupValues[1], "lang" to it.groupValues[2])

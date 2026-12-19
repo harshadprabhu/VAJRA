@@ -334,6 +334,19 @@ accessibility), not screenshots or video.
   Prefs.logToken: a fine-grained token with Contents write on that one repo). Refuses unless the repo is private (GET
   /repos says private) and never harshadprabhu/vajra. Heard commands stay in the log (that's what we debug).
 
+## Everyday phrasings: an honest score (Dec 19 2026)
+
+- e2e/gen_phrasings.py -> e2e/phrasings.tsv: 4,509 sentences written APART from the rules (fillers, politeness, Hinglish,
+  speech slips, 2-5 requests joined by and/then/commas/aur, screen-only requests that must go to the agent), generic names
+  and apps (no particular phone). Same file = training data (sentence -> steps). e2e/score_phrasings.py scores it offline
+  (e2e/tools/README.md); PhrasingTest fails CI below 95%. Started at 77.9%, now 96.8%.
+- Fixes from it: a trailing "now" is filler (not after someone's words; not in 2-word buttons "not now"); "tell me ..." isn't
+  a message; Intents.splitCommas (a comma starts a new request when a rule understands what follows, never inside a
+  message: the first rule used to swallow the line and drop the rest); "start a video call with X", "where are the nearest
+  X", "what's my current location", "start navigation to X", "note down X", "which day is it", "how do you say X in Y",
+  "schedule X on <day> at <time>", "capture the screen", "make the volume N%", "mute the phone", "put on X on youtube",
+  Hinglish "X shopping list mein daal do".
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

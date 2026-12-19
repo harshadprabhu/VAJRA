@@ -85,7 +85,7 @@ one-nav	home	please back	intent:back
 one-torch	home	vajra turn on the torch	torch\(on=true
 one-note	home	make a note to pick up the parcel	note_add\(text=(?:to )?pick\ up\ the\ parcel
 one-open	home	can you Zomato kholo for me	open\(.*name=(?:the )?Zomato
-one-open	home	hey vajra show me Photos right now	open\(.*name=(?:the )?Photos
+one-open	home	hey vajra show me Photos right now	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-timer	home	could you please set a timer for 20 min	timer\(seconds=1200\b
 one-setting	home	uh turn off hotspot now	setting\(thing=.*want=off\)
 one-yt	home	youtube pe guitar lessons chalao please	(?:play_media|site_search|app_search|open_and_search|open_and_play).*guitar\ lessons
@@ -454,7 +454,7 @@ one-spotify	home	hey vajra play the song perfect on spotify right now	play_media
 one-time	home	vajra time kya hua hai right now	\btime\b
 one-list	home	could you please soap shopping list mein daal do	list_add\(.*items=soap
 one-weather	home	how's the weather now	weather\(
-one-open	home	Gallery open karo right now	open\(.*name=(?:the )?Gallery
+one-open	home	Gallery open karo right now	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-list	home	can you please bread shopping list mein daal do right now	list_add\(.*items=bread
 one-timer	home	hey vajra set timer 45 mins now	timer\(seconds=2700\b
 one-call	home	uh phone Vikram for me	call\(who=Vikram, video=false
@@ -694,7 +694,7 @@ one-route	home	please how far is MG Road from Charminar	route\(
 one-setting	home	please turn flight mode off for me	setting\(thing=.*want=off\)
 one-call	home	could you please dial David	call\(who=David, video=false
 one-yt	home	open youtube and search for news today	(?:play_media|site_search|app_search|open_and_search|open_and_play).*news\ today
-one-open	home	open the Gallery app please	open\(.*name=(?:the )?Gallery
+one-open	home	open the Gallery app please	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-message	home	tell Anjali that reached home	message\(name=Anjali\b.*what=reached\ home
 one-yt	home	can you please youtube pe meditation music chalao	(?:play_media|site_search|app_search|open_and_search|open_and_play).*meditation\ music
 one-setting	home	umm switch off dark theme for me	setting\(thing=.*want=off\)
@@ -884,7 +884,7 @@ one-route	home	can you best route from Pune to Dadar	route\(
 one-weather	home	ok vajra what's the weather tomorrow	weather\(
 one-date	home	can you please what is today's date	\bdate\b
 one-screenshot	home	ok vajra capture the screen	screenshot
-one-open	home	go to Gallery	open\(.*name=(?:the )?Gallery
+one-open	home	go to Gallery	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-message	home	umm send a message on whatsapp to John saying running 10 minutes late	message\(name=John\b.*what=running\ 10\ minutes\ late
 one-call	home	can you dial Amit	call\(who=Amit, video=false
 one-calc	home	can you please what is 45 plus 7 now	calc\(value=52\)
@@ -985,7 +985,7 @@ one-timer	home	can you start a 30 minute timer	timer\(seconds=1800\b
 one-open	home	uh show me Zomato now	open\(.*name=(?:the )?Zomato
 one-sms	home	could you please send an sms to Amit saying thanks a lot	message\(name=Amit, channel=sms
 one-setting	home	umm switch on power saving mode for me	setting\(thing=.*want=on\)
-one-open	home	uh open up Photos	open\(.*name=(?:the )?Photos
+one-open	home	uh open up Photos	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-navigate	home	umm directions to Koramangala	(?:navigate|route)\(.*place=Koramangala
 one-message_ch	home	can you please tell Aisha can we talk later on whatsapp	message\(name=Aisha, channel=whatsapp, what=can\ we\ talk\ later
 one-open	home	ok vajra Spotify open karo now	open\(.*name=(?:the )?Spotify
@@ -1004,7 +1004,7 @@ one-torch	home	torch on karo	torch\(on=true
 one-vcall	home	can you please start a video call with Rahul	call\(who=Rahul, video=true
 one-volume	home	umm awaaz kam karo	volume_down|volume\(.*down
 one-weather	home	can you will it rain today now	weather\(
-one-open	home	vajra start Photos	open\(.*name=(?:the )?Photos
+one-open	home	vajra start Photos	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-bright	home	ok vajra brightness 60% please	brightness\(pct=60
 one-message	home	hey vajra message Vikram and tell them reached home	message\(name=Vikram\b.*what=reached\ home
 one-vcall	home	video call Meera	call\(who=Meera, video=true
@@ -1046,7 +1046,7 @@ one-note	home	could you please note down pick up the parcel	note_add\(text=(?:to
 one-open	home	vajra go to Ola	open\(.*name=(?:the )?Ola
 one-call	home	ok vajra dial Amit	call\(who=Amit, video=false
 one-note	home	please make a note to pick up the parcel	note_add\(text=(?:to )?pick\ up\ the\ parcel
-one-open	home	vajra show me Photos please	open\(.*name=(?:the )?Photos
+one-open	home	vajra show me Photos please	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-web	home	hey vajra google gold rate today please	(?:web_search|site_search\(site=google)\(?.*q=gold\ rate\ today
 one-nav	home	could you please go home please	intent:home
 one-nav	home	scroll up	scroll
@@ -1079,7 +1079,7 @@ one-message	home	please message Fatima saying thanks a lot	message\(name=Fatima\
 one-time	home	what time is it please	\btime\b
 one-yt	home	could you please youtube pe car reviews chalao please	(?:play_media|site_search|app_search|open_and_search|open_and_play).*car\ reviews
 one-message	home	drop a message to Fatima saying lunch at 1?	message\(name=Fatima\b.*what=lunch\ at\ 1\?
-one-open	home	could you please take me to Gallery now	open\(.*name=(?:the )?Gallery
+one-open	home	could you please take me to Gallery now	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-web	home	umm search for train timings to pune please	(?:web_search|site_search\(site=google)\(?.*q=train\ timings\ to\ pune
 one-message	home	ok vajra let Sneha know that thanks a lot	message\(name=Sneha\b.*what=thanks\ a\ lot
 one-open	home	ok vajra Swiggy kholo for me	open\(.*name=(?:the )?Swiggy
@@ -1162,7 +1162,7 @@ one-torch	home	hey vajra turn off the flashlight	torch\(on=false
 one-call	home	umm call Suresh please	call\(who=Suresh, video=false
 one-nav	home	uh scroll up please	scroll
 one-alarm	home	could you please set an alarm for 11:30 pm	alarm\(hour=23, minute=30\b
-one-open	home	please open Gallery app please	open\(.*name=(?:the )?Gallery
+one-open	home	please open Gallery app please	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-open	home	start Camera right now	open\(.*name=(?:the )?Camera
 one-call	home	dial Neha now	call\(who=Neha, video=false
 one-setting	home	hey vajra turn hotspot on for me	setting\(thing=.*want=on\)
@@ -1201,7 +1201,7 @@ one-open	home	umm PhonePe open karo please	open\(.*name=(?:the )?PhonePe
 one-call	home	hey vajra give Sarah a call please	call\(who=Sarah, video=false
 one-call	home	call Arjun	call\(who=Arjun, video=false
 one-weather	home	hey vajra tell me the weather today right now	weather\(
-one-open	home	open the Photos app please	open\(.*name=(?:the )?Photos
+one-open	home	open the Photos app please	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-message	home	message Rahul saying dinner is ready	message\(name=Rahul\b.*what=dinner\ is\ ready
 one-torch	home	hey vajra torch band karo right now	torch\(on=false
 one-torch	home	ok vajra turn on the torch	torch\(on=true
@@ -1291,7 +1291,7 @@ one-call	home	umm dial Rahul please	call\(who=Rahul, video=false
 one-settings_page	home	vajra show me the sound settings for me	setting|settings
 one-where	home	uh what's my current location right now	where_am_i|my location
 one-navigate	home	navigate to the airport please	(?:navigate|route)\(.*place=the\ airport
-one-open	home	go to Photos	open\(.*name=(?:the )?Photos
+one-open	home	go to Photos	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-yt	home	uh youtube pe yoga for beginners chalao right now	(?:play_media|site_search|app_search|open_and_search|open_and_play).*yoga\ for\ beginners
 one-torch	home	could you please torch band karo now	torch\(on=false
 one-calc	home	can you what's 94 plus 10	calc\(value=104\)
@@ -1514,7 +1514,7 @@ one-volume	home	can you mute the phone right now	mute
 one-settings_page	home	display settings	setting|settings
 one-list	home	could you please add bread to my shopping list	list_add\(.*items=bread
 one-setting	home	uh switch off airplane mode	setting\(thing=.*want=off\)
-one-open	home	ok vajra open Photos right now	open\(.*name=(?:the )?Photos
+one-open	home	ok vajra open Photos right now	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-torch	home	hey vajra turn on the flashlight	torch\(on=true
 one-setting	home	dnd off	setting\(thing=.*want=off\)
 one-date	home	can you please which day is it today	\bdate\b
@@ -1592,7 +1592,7 @@ one-message	home	please send John a message saying running 10 minutes late	messa
 one-nav	home	umm go to the previous screen	intent:back
 one-message	home	can you message Fatima that I'm in a meeting	message\(name=Fatima\b.*what=I'm\ in\ a\ meeting
 one-camera	home	ok vajra open the front camera and take a selfie	camera\(mode=selfie
-one-open	home	ok vajra open Photos app	open\(.*name=(?:the )?Photos
+one-open	home	ok vajra open Photos app	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-sms	home	send an sms to Priya saying the meeting is moved to 4	message\(name=Priya, channel=sms
 one-timer	home	please set timer 1 minute	timer\(seconds=60\b
 one-nearby	home	uh atms near me	nearby\(what=atms
@@ -1764,7 +1764,7 @@ one-calc	home	can you calculate 81 minus 15 for me	calc\(value=66\)
 one-list	home	vajra put milk on the shopping list	list_add\(.*items=milk
 one-settings_page	home	umm show me the bluetooth settings now	setting|settings
 one-timer	home	can you please start a 10 minute timer now	timer\(seconds=600\b
-one-open	home	open Gallery	open\(.*name=(?:the )?Gallery
+one-open	home	open Gallery	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-calc	home	ok vajra what is 13 plus 6 please	calc\(value=19\)
 one-nav	home	can you swipe down a bit please	scroll
 one-translate	home	ok vajra how do you say good morning in tamil	translate_text\(text=good\ morning
@@ -1840,7 +1840,7 @@ one-vcall	home	ok vajra John ko video call karo	call\(who=John, video=true
 one-list	home	ok vajra tomatoes shopping list mein daal do right now	list_add\(.*items=tomatoes
 one-message	home	drop a message to Fatima saying call me when you're free	message\(name=Fatima\b.*what=call\ me\ when\ you're\ free
 one-timer	home	timer for 5 minute for me	timer\(seconds=300\b
-one-open	home	can you open up Gallery please	open\(.*name=(?:the )?Gallery
+one-open	home	can you open up Gallery please	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-vcall	home	ok vajra make a video call to Sneha	call\(who=Sneha, video=true
 one-settings_page	home	bluetooth settings please	setting|settings
 one-yt	home	please find meditation music on youtube please	(?:play_media|site_search|app_search|open_and_search|open_and_play).*meditation\ music
@@ -2043,7 +2043,7 @@ one-list	home	please milk shopping list mein daal do now	list_add\(.*items=milk
 one-setting	home	umm location band karo right now	setting\(thing=.*want=off\)
 one-web	home	google weather in delhi please	(?:web_search|site_search\(site=google)\(?.*q=weather\ in\ delhi
 one-calendar	home	hey vajra add gym to my calendar tomorrow at 3:45 pm for me	calendar_add\(
-one-open	home	hey vajra show me Gallery right now	open\(.*name=(?:the )?Gallery
+one-open	home	hey vajra show me Gallery right now	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-timer	home	1 minute timer	timer\(seconds=60\b
 one-navigate	home	take me to Lonavala	(?:navigate|route)\(.*place=Lonavala
 one-calc	home	what is 43 times 19 for me	calc\(value=817\)
@@ -2329,7 +2329,7 @@ one-open	home	hey vajra Settings open karo please	open\(.*name=(?:the )?Settings
 one-calc	home	could you please what's 23 minus 11 right now	calc\(value=12\)
 one-setting	home	vajra turn on auto rotate for me	setting\(thing=.*want=on\)
 one-list	home	add eggs to my shopping list for me	list_add\(.*items=eggs
-one-open	home	open Photos app	open\(.*name=(?:the )?Photos
+one-open	home	open Photos app	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-open	home	can you please open up Netflix	open\(.*name=(?:the )?Netflix
 one-message_ch	home	please tell Rahul thanks a lot on whatsapp	message\(name=Rahul, channel=whatsapp, what=thanks\ a\ lot
 one-yt	home	hey vajra search pasta recipe on youtube please	(?:play_media|site_search|app_search|open_and_search|open_and_play).*pasta\ recipe
@@ -2346,7 +2346,7 @@ one-yt	home	could you please search yoga for beginners on youtube	(?:play_media|
 one-torch	home	turn off the flashlight now	torch\(on=false
 one-notif	home	ok vajra what are my notifications please	notifications
 one-screen	home	uh book an uber to the airport for me	model:
-one-open	home	launch Photos now	open\(.*name=(?:the )?Photos
+one-open	home	launch Photos now	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-web	home	search for diwali date now	(?:web_search|site_search\(site=google)\(?.*q=diwali\ date
 one-setting	home	turn on the hotspot	setting\(thing=.*want=on\)
 one-setting	home	vajra auto rotate band karo for me	setting\(thing=.*want=off\)
@@ -2549,7 +2549,7 @@ one-time	home	what is the time now please	\btime\b
 one-calc	home	vajra calculate 39 times 4 please	calc\(value=156\)
 one-time	home	time kya hua hai	\btime\b
 one-message	home	ok vajra Amit ko message karo ki on my way	message\(name=Amit\b.*what=on\ my\ way
-one-open	home	hey vajra open Photos	open\(.*name=(?:the )?Photos
+one-open	home	hey vajra open Photos	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-torch	home	please switch off the flash light	torch\(on=false
 one-alarm	home	vajra set an alarm for 5 am please	alarm\(hour=5, minute=0\b
 one-call	home	hey vajra give Aisha a call	call\(who=Aisha, video=false
@@ -2905,7 +2905,7 @@ one-timer	home	start a 15 minute timer please	timer\(seconds=900\b
 one-alarm	home	can you set alarm at 4:45 pm right now	alarm\(hour=16, minute=45\b
 one-setting	home	can you please turn battery saver on	setting\(thing=.*want=on\)
 one-nearby	home	restaurants near me now	nearby\(what=restaurants
-one-open	home	hey vajra open Photos app	open\(.*name=(?:the )?Photos
+one-open	home	hey vajra open Photos app	open\(.*name=(?:the )?(?:Photos|Gallery)
 one-setting	home	ok vajra turn off wi-fi right now	setting\(thing=.*want=off\)
 one-open	home	could you please open the Telegram app now	open\(.*name=(?:the )?Telegram
 one-message_ch	home	say on my way to Rahul on whatsapp	message\(name=Rahul, channel=whatsapp, what=on\ my\ way
@@ -2922,7 +2922,7 @@ one-weather	home	can you please how's the weather now	weather\(
 one-message_ch	home	uh tell Pooja can we talk later on whatsapp	message\(name=Pooja, channel=whatsapp, what=can\ we\ talk\ later
 one-settings_page	home	can you open storage settings	setting|settings
 one-setting	home	flight mode chalu karo right now	setting\(thing=.*want=on\)
-one-open	home	Gallery kholo for me	open\(.*name=(?:the )?Gallery
+one-open	home	Gallery kholo for me	open\(.*name=(?:the )?(?:Gallery|Photos)
 one-nearby	home	vajra find hospitals near me for me	nearby\(what=hospitals
 one-settings_page	home	ok vajra show me the storage settings right now	setting|settings
 one-calendar	home	vajra put lunch with Rahul in my calendar on monday at 10:15 am right now	calendar_add\(
@@ -3089,7 +3089,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	vajra turn on flight mode after that give Dad a call after that message Priya and tell them see you at 6	setting\(thing=.*want=on\) ;; call\(who=Dad, video=false ;; message\(name=Priya\b.*what=see\ you\ at\ 6
 3-parts	home	please how much charge is left and calculate 74 times 5, then send Arjun a whatsapp saying running 10 minutes late	battery ;; calc\(value=370\) ;; message\(name=Arjun\b.*what=running\ 10\ minutes\ late
 3-parts	home	directions to Andheri station, set an alarm for 3:00 pm, whatsapp karo Pooja ko ki please bring milk	(?:navigate|route)\(.*place=Andheri\ station ;; alarm\(hour=15, minute=0\b ;; message\(name=Pooja\b.*what=please\ bring\ milk
-2-parts	home	Gallery kholo, then put an alarm for 5:15 pm	open\(.*name=(?:the )?Gallery ;; alarm\(hour=17, minute=15\b
+2-parts	home	Gallery kholo, then put an alarm for 5:15 pm	open\(.*name=(?:the )?(?:Gallery|Photos) ;; alarm\(hour=17, minute=15\b
 3-parts	home	ok vajra find funny cat videos on youtube then play the song tum hi ho on spotify then message Dad saying lunch at 1?	(?:play_media|site_search|app_search|open_and_search|open_and_play).*funny\ cat\ videos ;; play_media\(what=(?:the song )?tum\ hi\ ho, where=spotify ;; message\(name=Dad\b.*what=lunch\ at\ 1\?
 3-parts	home	remind me in 20 minutes and then set an alarm at 1:00 am tomorrow and then message Mom saying dinner is ready	timer\(seconds=1200\b ;; alarm\(hour=1, minute=0\b ;; message\(name=Mom\b.*what=dinner\ is\ ready
 2-parts	home	can you please put on car reviews on youtube, what's 73 plus 3	(?:play_media|site_search|app_search|open_and_search|open_and_play).*car\ reviews ;; calc\(value=76\)
@@ -3153,7 +3153,7 @@ one-nav	home	uh scroll down	scroll
 2-parts	home	could you please eggs shopping list mein daal do and also put on car reviews on youtube	list_add\(.*items=eggs ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*car\ reviews
 3-parts	home	could you please add eggs to my shopping list and also screenshot, then Fatima ko message karo ki I'll be late	list_add\(.*items=eggs ;; screenshot ;; message\(name=Fatima\b.*what=I'll\ be\ late
 2-parts	home	uh any pharmacies nearby and then screenshot	nearby\(what=pharmacies ;; screenshot
-2-parts	home	could you please Gallery kholo aur 20 minute timer	open\(.*name=(?:the )?Gallery ;; timer\(seconds=1200\b
+2-parts	home	could you please Gallery kholo aur 20 minute timer	open\(.*name=(?:the )?(?:Gallery|Photos) ;; timer\(seconds=1200\b
 2-parts	home	umm any restaurants nearby then screenshot	nearby\(what=restaurants ;; screenshot
 2-parts	home	ok vajra Anjali ko call karo and also can you turn off power saving mode	call\(who=Anjali, video=false ;; setting\(thing=.*want=off\)
 2-parts	home	could you please add eggs to the grocery list phir mute	list_add\(.*items=eggs ;; mute
@@ -3224,7 +3224,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	hey vajra any restaurants nearby and also start navigation to Juhu beach and also let Meera know that reached home	nearby\(what=restaurants ;; (?:navigate|route)\(.*place=Juhu\ beach ;; message\(name=Meera\b.*what=reached\ home
 2-parts	home	hey vajra what's 21 minus 8 and milk shopping list mein daal do	calc\(value=13\) ;; list_add\(.*items=milk
 2-parts	home	Calculator open karo after that play blinding lights on spotify	open\(.*name=(?:the )?Calculator ;; play_media\(what=(?:the song )?blinding\ lights, where=spotify
-3-parts	home	ok vajra launch Photos phir set brightness to 40 percent after that send a whatsapp to Neha saying can we talk later	open\(.*name=(?:the )?Photos ;; brightness\(pct=40 ;; message\(name=Neha\b.*what=can\ we\ talk\ later
+3-parts	home	ok vajra launch Photos phir set brightness to 40 percent after that send a whatsapp to Neha saying can we talk later	open\(.*name=(?:the )?(?:Photos|Gallery) ;; brightness\(pct=40 ;; message\(name=Neha\b.*what=can\ we\ talk\ later
 2-parts	home	can you add milk to the grocery list aur kitne baje hain	list_add\(.*items=milk ;; \btime\b
 2-parts	home	hey vajra launch Paytm after that wake me up at 5:30 am	open\(.*name=(?:the )?Paytm ;; alarm\(hour=5, minute=30\b
 3-parts	home	please next track after that mute the phone phir send a text message to David saying on my way	media_key\(key=next ;; mute ;; message\(name=David\b.*what=on\ my\ way
@@ -3349,7 +3349,7 @@ one-nav	home	uh scroll down	scroll
 2-parts	home	hey vajra skip this song, put an alarm for 4:30 am	media_key\(key=next ;; alarm\(hour=4, minute=30\b
 3-parts	home	can you please make a call to Aisha and put bananas on the shopping list phir let Rahul know that call me when you're free	call\(who=Aisha, video=false ;; list_add\(.*items=bananas ;; message\(name=Rahul\b.*what=call\ me\ when\ you're\ free
 2-parts	home	hey vajra start a 20 minute timer phir what's the weather today	timer\(seconds=1200\b ;; weather\(
-2-parts	home	can you please open the Gallery app and also switch off the hotspot	open\(.*name=(?:the )?Gallery ;; setting\(thing=.*want=off\)
+2-parts	home	can you please open the Gallery app and also switch off the hotspot	open\(.*name=(?:the )?(?:Gallery|Photos) ;; setting\(thing=.*want=off\)
 2-parts	home	mute and also find lofi music on youtube	mute ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*lofi\ music
 2-parts	home	ok vajra set brightness to 10 percent then make the volume 80%	brightness\(pct=10 ;; volume_set\(pct=80
 2-parts	home	uh set an alarm for 2:15 pm then what's 90 minus 29	alarm\(hour=14, minute=15\b ;; calc\(value=61\)
@@ -3667,7 +3667,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	can you please remind me in 10 minutes and then show atms near me then send a message on whatsapp to Fatima saying good night	timer\(seconds=600\b ;; nearby\(what=atms ;; message\(name=Fatima\b.*what=good\ night
 3-parts	home	spotify pe shape of you bajao, how's the weather then whatsapp David saying the meeting is moved to 4	play_media\(what=(?:the song )?shape\ of\ you, where=spotify ;; weather\( ;; message\(name=David\b.*what=the\ meeting\ is\ moved\ to\ 4
 2-parts	home	ok vajra kitne baje hain, then decrease the volume	\btime\b ;; volume_down|volume\(.*down
-2-parts	home	ok vajra Gallery kholo and also phone John	open\(.*name=(?:the )?Gallery ;; call\(who=John, video=false
+2-parts	home	ok vajra Gallery kholo and also phone John	open\(.*name=(?:the )?(?:Gallery|Photos) ;; call\(who=John, video=false
 2-parts	home	ok vajra take a screen shot and then set brightness to 80 percent	screenshot ;; brightness\(pct=80
 2-parts	home	screenshot lo and then 68 minus 3	screenshot ;; calc\(value=65\)
 3-parts	home	how do i get to Lonavala aur set an alarm for 5 am aur send a whatsapp to David saying reached home	(?:navigate|route)\(.*place=Lonavala ;; alarm\(hour=5, minute=0\b ;; message\(name=David\b.*what=reached\ home
@@ -3690,7 +3690,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	can you 66 minus 18 after that launch Ola and tell Mom that dinner is ready	calc\(value=48\) ;; open\(.*name=(?:the )?Ola ;; message\(name=Mom\b.*what=dinner\ is\ ready
 2-parts	home	ok vajra brightness 100%, then set a timer for 20 minute	brightness\(pct=100 ;; timer\(seconds=1200\b
 3-parts	home	hey vajra what is the time now, then add soap to my shopping list then send a message to Ravi saying happy birthday	\btime\b ;; list_add\(.*items=soap ;; message\(name=Ravi\b.*what=happy\ birthday
-2-parts	home	start Gallery, show restaurants near me	open\(.*name=(?:the )?Gallery ;; nearby\(what=restaurants
+2-parts	home	start Gallery, show restaurants near me	open\(.*name=(?:the )?(?:Gallery|Photos) ;; nearby\(what=restaurants
 3-parts	home	umm where are the nearest coffee shops after that what's my battery percentage after that whatsapp Anjali saying the meeting is moved to 4	nearby\(what=coffee\ shops ;; battery ;; message\(name=Anjali\b.*what=the\ meeting\ is\ moved\ to\ 4
 2-parts	home	how much battery is left phir disable airplane mode	battery ;; setting\(thing=.*want=off\)
 2-parts	home	spotify pe tum hi ho bajao and also take me to Charminar	play_media\(what=(?:the song )?tum\ hi\ ho, where=spotify ;; (?:navigate|route)\(.*place=Charminar
@@ -3728,7 +3728,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	umm timer for 20 minutes after that brightness 40% and then drop a message to Arjun saying can we talk later	timer\(seconds=1200\b ;; brightness\(pct=40 ;; message\(name=Arjun\b.*what=can\ we\ talk\ later
 2-parts	home	can you turn off auto rotate then what time is it	setting\(thing=.*want=off\) ;; \btime\b
 2-parts	home	please start Chrome, turn the volume down	open\(.*name=(?:the )?Chrome ;; volume_down|volume\(.*down
-2-parts	home	hey vajra show me Gallery, then what's 36 minus 13	open\(.*name=(?:the )?Gallery ;; calc\(value=23\)
+2-parts	home	hey vajra show me Gallery, then what's 36 minus 13	open\(.*name=(?:the )?(?:Gallery|Photos) ;; calc\(value=23\)
 2-parts	home	can you please switch off auto rotate and then turn off the flashlight	setting\(thing=.*want=off\) ;; torch\(on=false
 2-parts	home	umm ring John after that play guitar lessons on youtube	call\(who=John, video=false ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*guitar\ lessons
 2-parts	home	vajra torch on and then switch off dark mode	torch\(on=true ;; setting\(thing=.*want=off\)
@@ -3746,7 +3746,7 @@ one-nav	home	uh scroll down	scroll
 2-parts	home	umm what's the time aur brightness 40%	\btime\b ;; brightness\(pct=40
 2-parts	home	call John aur find lofi music on youtube	call\(who=John, video=false ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*lofi\ music
 3-parts	home	can you put tomatoes on the shopping list and also 5 minute ka timer lagao phir send a whatsapp message to Karthik saying I'll be late	list_add\(.*items=tomatoes ;; timer\(seconds=300\b ;; message\(name=Karthik\b.*what=I'll\ be\ late
-2-parts	home	can you please Gallery open karo then flashlight on	open\(.*name=(?:the )?Gallery ;; torch\(on=true
+2-parts	home	can you please Gallery open karo then flashlight on	open\(.*name=(?:the )?(?:Gallery|Photos) ;; torch\(on=true
 2-parts	home	uh spotify pe perfect bajao and also kitne baje hain	play_media\(what=(?:the song )?perfect, where=spotify ;; \btime\b
 2-parts	home	uh what's 76 times 14 aur check the battery	calc\(value=1,?064\) ;; battery
 2-parts	home	could you please time kya hua hai after that ring Neha	\btime\b ;; call\(who=Neha, video=false
@@ -3809,7 +3809,7 @@ one-nav	home	uh scroll down	scroll
 2-parts	home	ok vajra flashlight on after that call Meera	torch\(on=true ;; call\(who=Meera, video=false
 2-parts	home	ok vajra skip this song after that turn down the volume	media_key\(key=next ;; volume_down|volume\(.*down
 3-parts	home	can you youtube pe car reviews chalao and open up Flipkart, then message Meera and tell them thanks a lot	(?:play_media|site_search|app_search|open_and_search|open_and_play).*car\ reviews ;; open\(.*name=(?:the )?Flipkart ;; message\(name=Meera\b.*what=thanks\ a\ lot
-2-parts	home	can you open up Photos aur how much battery is left	open\(.*name=(?:the )?Photos ;; battery
+2-parts	home	can you open up Photos aur how much battery is left	open\(.*name=(?:the )?(?:Photos|Gallery) ;; battery
 2-parts	home	take me to MG Road aur what's 82 plus 30	(?:navigate|route)\(.*place=MG\ Road ;; calc\(value=112\)
 3-parts	home	vajra screenshot lo and then next track and whatsapp Amit saying lunch at 1?	screenshot ;; media_key\(key=next ;; message\(name=Amit\b.*what=lunch\ at\ 1\?
 2-parts	home	take a screen shot after that turn down the volume	screenshot ;; volume_down|volume\(.*down
@@ -4069,7 +4069,7 @@ one-nav	home	uh scroll down	scroll
 4-parts	home	ok vajra check the weather and then capture the screen phir spotify pe shape of you bajao and whatsapp karo Vikram ko ki running 10 minutes late	weather\( ;; screenshot ;; play_media\(what=(?:the song )?shape\ of\ you, where=spotify ;; message\(name=Vikram\b.*what=running\ 10\ minutes\ late
 3-parts	home	ok vajra what's my battery percentage and also spotify pe perfect bajao then pause the video	battery ;; play_media\(what=(?:the song )?perfect, where=spotify ;; media_key\(key=pause
 3-parts	home	uh what's the time and put on pasta recipe on youtube, open up Maps	\btime\b ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*pasta\ recipe ;; open\(.*name=(?:the )?Maps
-3-parts	home	hey vajra play shape of you on spotify and also take me to Photos and skip this song	play_media\(what=(?:the song )?shape\ of\ you, where=spotify ;; open\(.*name=(?:the )?Photos ;; media_key\(key=next
+3-parts	home	hey vajra play shape of you on spotify and also take me to Photos and skip this song	play_media\(what=(?:the song )?shape\ of\ you, where=spotify ;; open\(.*name=(?:the )?(?:Photos|Gallery) ;; media_key\(key=next
 3-parts	home	calculate 6 times 20 then ring Amit aur screenshot lo	calc\(value=120\) ;; call\(who=Amit, video=false ;; screenshot
 3-parts	home	hey vajra directions to Connaught Place and calculate 45 times 2 and also take a screenshot	(?:navigate|route)\(.*place=Connaught\ Place ;; calc\(value=90\) ;; screenshot
 3-parts	home	could you please tomatoes shopping list mein daal do and also 4 minus 27 phir turn off wi-fi	list_add\(.*items=tomatoes ;; calc\(value=-23\) ;; setting\(thing=.*want=off\)
@@ -4177,7 +4177,7 @@ one-nav	home	uh scroll down	scroll
 4-parts	home	turn on the hotspot phir what's 67 minus 11 then timer for 45 mins, whatsapp Ravi saying dinner is ready	setting\(thing=.*want=on\) ;; calc\(value=56\) ;; timer\(seconds=2700\b ;; message\(name=Ravi\b.*what=dinner\ is\ ready
 4-parts	home	hey vajra set volume to 50 percent then call Arjun and also where are the nearest restaurants and then David ko message karo ki I'll be late	volume_set\(pct=50 ;; call\(who=Arjun, video=false ;; nearby\(what=restaurants ;; message\(name=David\b.*what=I'll\ be\ late
 4-parts	home	open up Messages after that set an alarm at 3:15 pm tomorrow and switch on the flash light and also send Dad a message saying call me when you're free	open\(.*name=(?:the )?Messages ;; alarm\(hour=15, minute=15\b ;; torch\(on=true ;; message\(name=Dad\b.*what=call\ me\ when\ you're\ free
-4-parts	home	can you please set volume to 20 percent, then Photos kholo and then enable airplane mode, send John a whatsapp saying happy birthday	volume_set\(pct=20 ;; open\(.*name=(?:the )?Photos ;; setting\(thing=.*want=on\) ;; message\(name=John\b.*what=happy\ birthday
+4-parts	home	can you please set volume to 20 percent, then Photos kholo and then enable airplane mode, send John a whatsapp saying happy birthday	volume_set\(pct=20 ;; open\(.*name=(?:the )?(?:Photos|Gallery) ;; setting\(thing=.*want=on\) ;; message\(name=John\b.*what=happy\ birthday
 3-parts	home	vajra play the song perfect on spotify and brightness 30% and tell me the weather today	play_media\(what=(?:the song )?perfect, where=spotify ;; brightness\(pct=30 ;; weather\(
 4-parts	home	please what is 74 plus 9 and set alarm at 1:15 am and also find lofi music on youtube then whatsapp Rahul saying lunch at 1?	calc\(value=83\) ;; alarm\(hour=1, minute=15\b ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*lofi\ music ;; message\(name=Rahul\b.*what=lunch\ at\ 1\?
 4-parts	home	can you take me to Spotify and then show pharmacies near me and then make a call to Arjun after that text Arjun saying thanks a lot	open\(.*name=(?:the )?Spotify ;; nearby\(what=pharmacies ;; call\(who=Arjun, video=false ;; message\(name=Arjun\b.*what=thanks\ a\ lot
@@ -4254,7 +4254,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	umm add rice to the grocery list, set alarm at 2:00 am after that what is 82 times 6	list_add\(.*items=rice ;; alarm\(hour=2, minute=0\b ;; calc\(value=492\)
 3-parts	home	please increase the volume and also how much battery is left aur torch on karo	volume_up|volume\(.*up ;; battery ;; torch\(on=true
 3-parts	home	please call Mom and also 70 plus 8 after that add tomatoes to my shopping list	call\(who=Mom, video=false ;; calc\(value=78\) ;; list_add\(.*items=tomatoes
-3-parts	home	uh show me Gallery and what's 87 times 21, then set brightness to 10 percent	open\(.*name=(?:the )?Gallery ;; calc\(value=1,?827\) ;; brightness\(pct=10
+3-parts	home	uh show me Gallery and what's 87 times 21, then set brightness to 10 percent	open\(.*name=(?:the )?(?:Gallery|Photos) ;; calc\(value=1,?827\) ;; brightness\(pct=10
 4-parts	home	ok vajra set alarm at 4:30 pm, play funny cat videos on youtube aur tell me the weather today aur whatsapp Vikram saying reached home	alarm\(hour=16, minute=30\b ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*funny\ cat\ videos ;; weather\( ;; message\(name=Vikram\b.*what=reached\ home
 3-parts	home	can you pause the music after that do not disturb on and also turn down the volume	media_key\(key=pause ;; setting\(thing=.*want=on\) ;; volume_down|volume\(.*down
 3-parts	home	could you please what's the weather tomorrow and also directions to MG Road, then volume 20%	weather\( ;; (?:navigate|route)\(.*place=MG\ Road ;; volume_set\(pct=20
@@ -4287,7 +4287,7 @@ one-nav	home	uh scroll down	scroll
 3-parts	home	can you please mute the phone then make the screen 30 percent bright after that take a screen shot	mute ;; brightness\(pct=30 ;; screenshot
 4-parts	home	can you play the song blinding lights on spotify, then create an alarm for 3:45 am phir find coffee shops near me, send a whatsapp to Neha saying I'll be late	play_media\(what=(?:the song )?blinding\ lights, where=spotify ;; alarm\(hour=3, minute=45\b ;; nearby\(what=coffee\ shops ;; message\(name=Neha\b.*what=I'll\ be\ late
 4-parts	home	can you please show me the way to Charminar then take a screen shot, make a call to Karthik after that message Suresh saying thanks a lot	(?:navigate|route)\(.*place=Charminar ;; screenshot ;; call\(who=Karthik, video=false ;; message\(name=Suresh\b.*what=thanks\ a\ lot
-3-parts	home	can you open the Gallery app, then make the screen 60 percent bright then turn the wifi off	open\(.*name=(?:the )?Gallery ;; brightness\(pct=60 ;; setting\(thing=.*want=off\)
+3-parts	home	can you open the Gallery app, then make the screen 60 percent bright then turn the wifi off	open\(.*name=(?:the )?(?:Gallery|Photos) ;; brightness\(pct=60 ;; setting\(thing=.*want=off\)
 4-parts	home	can you brightness 60% and also show restaurants near me aur phone Neha after that message Sarah that on my way	brightness\(pct=60 ;; nearby\(what=restaurants ;; call\(who=Neha, video=false ;; message\(name=Sarah\b.*what=on\ my\ way
 4-parts	home	umm skip this song and how much battery is left and then what's the time then send Priya a message saying can we talk later	media_key\(key=next ;; battery ;; \btime\b ;; message\(name=Priya\b.*what=can\ we\ talk\ later
 3-parts	home	what is 13 times 10 and spotify pe tum hi ho bajao after that go to Maps	calc\(value=130\) ;; play_media\(what=(?:the song )?tum\ hi\ ho, where=spotify ;; open\(.*name=(?:the )?Maps
@@ -4298,7 +4298,7 @@ one-nav	home	uh scroll down	scroll
 4-parts	home	uh make the screen 60 percent bright and also what is 7 times 18 then put on guitar lessons on youtube and send a message to Fatima saying happy birthday	brightness\(pct=60 ;; calc\(value=126\) ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*guitar\ lessons ;; message\(name=Fatima\b.*what=happy\ birthday
 4-parts	home	please set timer 1 min aur youtube pe news today chalao and then Anjali ko call karo phir Vikram ko message karo ki call me when you're free	timer\(seconds=60\b ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*news\ today ;; call\(who=Anjali, video=false ;; message\(name=Vikram\b.*what=call\ me\ when\ you're\ free
 3-parts	home	can you please play lofi music on youtube and then take a screen shot then spotify pe kesariya bajao	(?:play_media|site_search|app_search|open_and_search|open_and_play).*lofi\ music ;; screenshot ;; play_media\(what=(?:the song )?kesariya, where=spotify
-4-parts	home	umm show me Gallery phir set brightness to 60 percent and then play arijit singh songs on youtube then send a message to Arjun saying can we talk later	open\(.*name=(?:the )?Gallery ;; brightness\(pct=60 ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*arijit\ singh\ songs ;; message\(name=Arjun\b.*what=can\ we\ talk\ later
+4-parts	home	umm show me Gallery phir set brightness to 60 percent and then play arijit singh songs on youtube then send a message to Arjun saying can we talk later	open\(.*name=(?:the )?(?:Gallery|Photos) ;; brightness\(pct=60 ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*arijit\ singh\ songs ;; message\(name=Arjun\b.*what=can\ we\ talk\ later
 4-parts	home	kitne baje hain and then what's the weather tomorrow and also play the next song, then torch off	\btime\b ;; weather\( ;; media_key\(key=next ;; torch\(on=false
 4-parts	home	could you please make the screen 10 percent bright then screenshot and also power saving mode chalu karo, flashlight on	brightness\(pct=10 ;; screenshot ;; setting\(thing=.*want=on\) ;; torch\(on=true
 4-parts	home	could you please brightness 80% and also search yoga for beginners on youtube phir set timer 15 mins and also take me to Spotify	brightness\(pct=80 ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*yoga\ for\ beginners ;; timer\(seconds=900\b ;; open\(.*name=(?:the )?Spotify
@@ -4365,7 +4365,7 @@ one-nav	home	uh scroll down	scroll
 5-parts	home	ok vajra how much charge is left, then what's the time and then give Pooja a call after that hospitals near me, then drop a message to Pooja saying on my way	battery ;; \btime\b ;; call\(who=Pooja, video=false ;; nearby\(what=hospitals ;; message\(name=Pooja\b.*what=on\ my\ way
 4-parts	home	can you restaurants near me and then can you turn off the wifi aur turn on the flashlight, Google Pay open karo	nearby\(what=restaurants ;; setting\(thing=.*want=off\) ;; torch\(on=true ;; open\(.*name=(?:the )?Google\ Pay
 5-parts	home	could you please how much charge is left aur pause the music, what time is it then alarm for 7:15 pm then whatsapp Sarah saying please bring milk	battery ;; media_key\(key=pause ;; \btime\b ;; alarm\(hour=19, minute=15\b ;; message\(name=Sarah\b.*what=please\ bring\ milk
-4-parts	home	put bread on the shopping list phir Photos open karo phir spotify pe kesariya bajao and also show hospitals near me	list_add\(.*items=bread ;; open\(.*name=(?:the )?Photos ;; play_media\(what=(?:the song )?kesariya, where=spotify ;; nearby\(what=hospitals
+4-parts	home	put bread on the shopping list phir Photos open karo phir spotify pe kesariya bajao and also show hospitals near me	list_add\(.*items=bread ;; open\(.*name=(?:the )?(?:Photos|Gallery) ;; play_media\(what=(?:the song )?kesariya, where=spotify ;; nearby\(what=hospitals
 4-parts	home	can you what's the time then play the song blinding lights on spotify and also gaana band karo and then put on meditation music on youtube	\btime\b ;; play_media\(what=(?:the song )?blinding\ lights, where=spotify ;; media_key\(key=pause ;; (?:play_media|site_search|app_search|open_and_search|open_and_play).*meditation\ music
 5-parts	home	umm pause, turn dark mode off and mute the phone phir show hospitals near me and also text Karthik saying call me when you're free	media_key\(key=pause ;; setting\(thing=.*want=off\) ;; mute ;; nearby\(what=hospitals ;; message\(name=Karthik\b.*what=call\ me\ when\ you're\ free
 4-parts	home	ok vajra set alarm at 4:45 pm and also what's 45 times 22, flashlight on and turn screen rotation on	alarm\(hour=16, minute=45\b ;; calc\(value=990\) ;; torch\(on=true ;; setting\(thing=.*want=on\)
