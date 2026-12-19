@@ -211,7 +211,7 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
         private val LOCK = Any()
         private val budgets = java.util.concurrent.ConcurrentHashMap<String, ConductorText.Budget>()
         /** Gemini's free tier allows about 10 a minute; others start at 30 and learn. */
-        fun budget(p: String): ConductorText.Budget = budgets.getOrPut(p) { ConductorText.Budget(if (p == Providers.GEMINI) 10.0 else 30.0) }
+        fun budget(p: String): ConductorText.Budget = budgets.getOrPut(p) { ConductorText.Budget(when (p) { Providers.GEMINI -> 10.0; Providers.OPENROUTER -> 18.0; else -> 30.0 }) }
 
         /**
          * Asks a provider which models it offers and picks a strong one and a fast one automatically,
@@ -233,12 +233,24 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
                 if ("image" in inputs) seeing.add(m.optString("id"))
             }
             val p = Providers.OPENROUTER
-            fun pick(now: String, avoid: String?) = if (now in seeing) now else Providers.OPENROUTER_PREFERRED.firstOrNull { it in seeing && it != avoid } ?: now
+            seeing.add(Providers.OPENROUTER_FREE_FAST) // the free router takes pictures; it isn't listed as one model
+            // An account that never bought credit gets free models only: pick those instead of paid ones.
+            val free = try {
+                val k = URL("https://openrouter.ai/api/v1/key").openConnection() as HttpURLConnection
+                k.connectTimeout = 10_000; k.readTimeout = 15_000
+                k.setRequestProperty("Authorization", "Bearer ${prefs.keyFor(p)}")
+                val d = JSONObject(k.inputStream.bufferedReader().use { it.readText() }).optJSONObject("data")
+                k.disconnect()
+                d?.optBoolean("is_free_tier", false) == true
+            } catch (_: Exception) { false }
+            val list = if (free) Providers.OPENROUTER_FREE_PREFERRED else Providers.OPENROUTER_PREFERRED
+            fun ok(m: String) = m in seeing && (!free || m.endsWith(":free") || m == Providers.OPENROUTER_FREE_FAST)
+            fun pick(now: String, avoid: String?) = if (ok(now)) now else list.firstOrNull { ok(it) && it != avoid } ?: now
             val strong = pick(prefs.modelFor(p), null)
             val fast = pick(prefs.fastModelFor(p), strong)
             if (strong != prefs.modelFor(p)) prefs.setModelFor(p, strong)
             if (fast != prefs.fastModelFor(p)) prefs.setFastModelFor(p, fast)
-            "OpenRouter: using $strong (backup: $fast)."
+            "OpenRouter: using $strong (backup: $fast)" + (if (free) ", free models: 50 requests a day." else ".")
         } catch (e: Exception) { null }
 
         fun autoPickModels(prefs: Prefs, p: String): String? {

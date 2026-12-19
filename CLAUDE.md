@@ -281,6 +281,9 @@ accessibility), not screenshots or video.
   stored; Conductor.openRouterModels() checks the public model list after sign-in/save and swaps any model that vanished or
   can't see pictures for the first of Providers.OPENROUTER_PREFERRED. Errors OpenRouter puts inside a 200 stream are now
   raised (were silent empty replies). Free (:free) ids: 50 requests/day under $10 lifetime credit (1,000 after), 20/min.
+  Free accounts (Harshad wants Vajra free): openRouterModels() asks /api/v1/key; is_free_tier -> only free models:
+  inclusionai/ling-3.0-flash-vl:free (sees pictures), backup openrouter/free (OpenRouter's free router, picks a free model
+  that can take the request). No payment is needed; $10 of credit only raises the daily cap. Budget 18/min.
   Emulator test on OpenRouter: workflow input ai=openrouter + repo secret VAJRA_TEST_OPENROUTER_KEY.
 - Sign in with OpenRouter: OpenRouterSignIn.kt, official PKCE flow with a 127.0.0.1 listener; the key comes back to the phone only.
 - On Save, Conductor.autoPickModels asks `{base}/models` and picks a strong and fast model (providers with fixed defaults are skipped).

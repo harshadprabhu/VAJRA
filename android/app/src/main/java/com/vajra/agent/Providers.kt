@@ -18,6 +18,10 @@ object Providers {
     const val OPENROUTER_FAST = "google/gemini-2.5-flash"
     /** OpenRouter model ids Vajra once used that no longer work: treated as "not chosen". */
     val RETIRED = setOf("google/gemini-flash-latest", "qwen/qwen3-30b-a3b:free")
+    /** Accounts that never bought credit: free models only (50 requests a day, 20 a minute, $0). */
+    const val OPENROUTER_FREE_STRONG = "inclusionai/ling-3.0-flash-vl:free"
+    const val OPENROUTER_FREE_FAST = "openrouter/free"
+    val OPENROUTER_FREE_PREFERRED = listOf(OPENROUTER_FREE_STRONG, "meta-llama/llama-3.2-11b-vision-instruct:free", OPENROUTER_FREE_FAST)
     /** Good OpenRouter models to fall back on, in order, if the defaults disappear (all see pictures). */
     val OPENROUTER_PREFERRED = listOf(OPENROUTER_STRONG, "google/gemini-2.5-flash", "openai/gpt-5-mini", "qwen/qwen3-vl-30b-a3b-instruct", "google/gemini-2.5-flash-lite")
     const val PERPLEXITY = "perplexity"
