@@ -62,8 +62,13 @@ class Conductor(private val context: Context, private val prefs: Prefs) {
                 val allOn = ConductorText.rank(candidates(app, all = true), job, needVision)
                 ConductorText.relay(first, allOn, out, allOn.filter { !budget(it).canUse(now) }.toSet())
             }
-            else -> listOf(first) + ranked.filter { it != first && it in connected() }
-        }.filter { it in ranked || it == first || job == ConductorText.Job.ACT }.filter { it !in out || list1(out, it) }
+            else -> {
+                val rest = ranked.filter { it != first && it in connected() }
+                // Your AI used up for today: any other switched-on AI answers instead (not nobody).
+                if (first in out) ConductorText.relay(first, ConductorText.rank(candidates(app, all = true), job, needVision), out, emptySet()) + rest
+                else listOf(first) + rest
+            }
+        }.distinct().filter { it in ranked || it == first || job == ConductorText.Job.ACT || first in out }.filter { it !in out || list1(out, it) }
         // An AI that's out of its per-minute budget goes last (it would only answer "busy").
         return list.sortedBy { if (budget(it).canUse(now)) 0 else 1 }
     }

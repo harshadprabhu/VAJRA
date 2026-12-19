@@ -164,6 +164,10 @@ class Agent private constructor(private val context: Context) {
         // 0) Built-in skills on the whole command (messages and lists may contain "and").
         // ...unless it's clearly several commands that are each understood ("set an alarm for 7 and turn on silent mode").
         val ctxNow = timed("reading the screen") { Ctx(onHome = service.isOnHome(), app = service.currentAppLabel()) }
+        // 0a) A long request across several apps: ONE AI call plans it; each step then runs the cheapest way.
+        // (Before whole-command skills: "set an alarm ... then a timer ... and dark mode" was swallowed as just a timer.)
+        if (MultiText.worth(fullCommand) && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY)
+            runPlan(service, fullCommand)?.let { return it }
         if (!Rules.splitIsBetter(fullCommand, ctxNow)) {
             timed("skills") { skills.tryRun(service, fullCommand) }?.let { return it }
             // Inside an app, "play any video" / "search for X" / "tap continue" act IN that app.
@@ -196,10 +200,6 @@ class Agent private constructor(private val context: Context) {
                 recipeActions.clear()
             }
         }
-
-        // 0b) A long request across several apps: ONE AI call plans it; each step then runs the cheapest way.
-        if (MultiText.worth(fullCommand) && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY)
-            runPlan(service, fullCommand)?.let { return it }
 
         // 1) Everyday commands run instantly from built-in English rules.
         val parts = Intents.clauses(fullCommand)
@@ -436,7 +436,8 @@ class Agent private constructor(private val context: Context) {
             }
             val r = if (step.kind == MultiText.Kind.READ) readScreen(service, say).let { a ->
                 if (a.trim().trimEnd('.').equals("not shown", true)) "I couldn't find that on the screen ($say)." else a } else {
-                (try { runInstant(service, say) } catch (e: Exception) { "failed: ${e.message}" })?.takeIf { !it.startsWith("failed") }
+                // A shortcut that admits it didn't finish ("couldn't flip the switch") hands the step to the screen agent.
+                (try { runInstant(service, say) } catch (e: Exception) { "failed: ${e.message}" })?.takeIf { !MultiText.failed(it) }
                     ?: AgentLoop(context, prefs, { stopped.get() }, ::log).also { it.preApproved = step.money }.run(service, say, history)
                     ?: "failed: no AI could do this step"
             }
@@ -444,8 +445,7 @@ class Agent private constructor(private val context: Context) {
             history.add("${i + 1}. $say -> ${r.take(100)}")
             results.add(step to r)
             if (step.out.isNotBlank()) outs[step.out] = r.removePrefix("Done: ").take(160)
-            if (r.startsWith("failed") || r.startsWith("I couldn't") || r.startsWith("I'm stuck") || r.startsWith("Stopped") ||
-                r.startsWith("Okay, I stopped") || r.startsWith("Question:") || r.startsWith("Cancelled")) break
+            if (MultiText.failed(r)) break
             if (i < steps.size - 1) service.waitForSettle(1200)
         }
         log("Plan finished in ${System.currentTimeMillis() - t0} ms")

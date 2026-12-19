@@ -19,7 +19,8 @@ object MultiText {
         "open <app> | directions from <place> to <place> | how far is <place> | send whatsapp message to <name> saying <exact text> | " +
         "send sms to <name> saying <exact text> | call <name> | set an alarm for <time> [tomorrow] | set a timer for <duration> | " +
         "remind me to <thing> at <time> | search youtube for <words> | play <song> on spotify | search google for <words> | " +
-        "turn on|off wifi|bluetooth|torch|dark mode | open <setting> settings | add <thing> to my shopping list | " +
+        "turn on|off wifi|bluetooth|torch|dark mode|do not disturb | set brightness to <n>% | set volume to <n>% | " +
+        "open <setting> settings | add <thing> to my shopping list | search the web for <words> | take a screenshot | " +
         "pay <name> <amount> rupees on <gpay|phonepe|paytm>.\n" +
         "kind: shortcut = one of the forms above; map = a known app's screens (settings pages, menus); learned = a routine task; " +
         "eyes = anything else (unknown apps, games, reading a page); read = look at the screen and note one fact for later steps.\n" +
@@ -61,9 +62,13 @@ object MultiText {
     fun fill(say: String, outs: Map<String, String>): String =
         Regex("\\{(\\w+)\\}").replace(say) { m -> outs[m.groupValues[1]] ?: m.value }
 
+    /** Did this step's result admit it didn't really do the job ("Opened Bluetooth settings, but I couldn't flip...")? */
+    fun failed(r: String): Boolean = Regex("^(?:failed|I couldn't|I can't|I'm stuck|Stopped|Cancelled|Okay, I stopped|Question:|Sorry)|\\bbut I couldn't\\b|\\bcouldn't find\\b|\\bnot shown\\b",
+        RegexOption.IGNORE_CASE).containsMatchIn(r.trim())
+
     /** A short, honest spoken summary of the whole plan's outcome. */
     fun summary(results: List<Pair<Step, String>>): String {
-        val failed = results.firstOrNull { (_, r) -> r.startsWith("failed") || r.startsWith("I couldn't") || r.startsWith("I'm stuck") || r.startsWith("Stopped") || r.startsWith("Cancelled") || r.startsWith("Okay, I stopped") }
+        val failed = results.firstOrNull { (_, r) -> failed(r) }
         val done = results.takeWhile { it !== failed }
         val parts = done.map { (s, r) -> if (s.kind == Kind.READ) r.take(80) else s.say.take(60) }
         return when {

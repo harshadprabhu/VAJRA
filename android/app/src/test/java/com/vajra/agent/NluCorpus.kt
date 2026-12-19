@@ -767,6 +767,9 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             val sumBad = MultiText.summary(listOf(plan[0] to "Showing the route", plan[4] to "Cancelled: you didn't approve the payment."))
             if (!sumBad.contains("pay Madhura") || !sumBad.contains("didn't work")) out.add("[plan] failed summary $sumBad")
         }
+        if (!MultiText.failed("Opened Bluetooth settings, but I couldn't flip the switch.")) out.add("[plan] an admitted failure is a failure")
+        if (MultiText.failed("Showing the route and travel time from home to work.")) out.add("[plan] a route shown is not a failure")
+        if (!MultiText.worth("set an alarm for 6:45 am tomorrow and then set a timer for 10 minutes and also turn on dark mode")) out.add("[plan] alarm+timer+dark mode is a plan")
         if (!MultiText.worth("find the best route between home and work then send it to Prajwal and Hemant on whatsapp and set an alarm")) out.add("[plan] long request is worth planning")
         if (MultiText.worth("open whatsapp")) out.add("[plan] one command isn't")
         // the route shortcut

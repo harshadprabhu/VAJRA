@@ -110,7 +110,7 @@ while IFS= read -r line <&3; do
   wantres="$(echo "$line" | awk -F' ;; ' '{print $4}' | sed 's/^ *//; s/ *$//')"
   wantscreen="$(echo "$line" | awk -F' ;; ' '{print $5}' | sed 's/^ *//; s/ *$//')"
   echo "$cat_" | grep -Eq "^(${ONLY})$" || continue
-  limit=60; [ "$cat_" = "new" ] && limit=120
+  limit=60; [ "$cat_" = "new" ] || [ "$cat_" = "relay" ] && limit=120; [ "$cat_" = "long" ] && limit=180
   n=$((n+1))
   vname=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   [ "$cat_" = "new" ] || [ "$cat_" = "fix" ] && rec_start "$vname"

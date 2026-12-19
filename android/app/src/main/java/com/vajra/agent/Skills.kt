@@ -92,10 +92,13 @@ class Skills(private val context: Context, private val log: (String) -> Unit) {
     private fun message(service: VajraService, name: String, channel: String, what: String): String {
         log("Skill: message \"$name\" on $channel about: $what")
 
-        if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+        // A number said as the recipient ("send sms to 98765 43210") needs no contact.
+        val digitsOnly = name.replace(Regex("[\\s()-]"), "")
+        val byNumber = Regex("^\\+?\\d{3,15}$").matches(digitsOnly)
+        if (!byNumber && context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             return "Allow Contacts access in the Vajra app so I can find $name."
         }
-        val contact = findContact(name) ?: return "I couldn't find \"$name\" in your contacts."
+        val contact = if (byNumber) digitsOnly to digitsOnly else findContact(name) ?: return "I couldn't find \"$name\" in your contacts."
         // Words you said are sent as you said them; only instructions ("ask if he's free",
         // "about the meeting", "say hi") are written into a message.
         val literal = !Regex("^(?:if|whether|about|regarding|re|asking|to ask|ask|tell|say|saying|that (?:he|she|they|we)|to (?:say|tell|ask|bring|come|call|check|send|get|buy|meet))\\b",

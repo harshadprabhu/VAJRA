@@ -115,10 +115,6 @@ new ;; open messages and send hi from vajra to 5556 ;; messaging ;; ^(?!I stoppe
 new ;; open messages and send see you soon to 5556 ;; messaging ;; ^(?!I stopped|I couldn't|I'm stuck) ;; see you soon
 @home
 new ;; open chrome, go to wikipedia.org and zoom in on the page ;; com.android.chrome ;; ^(?!I stopped|I couldn't|I'm stuck) ;; -
-# Dec 19 2026: the relay of free AIs: Gemini "used up for today" -> the other switched-on AI must do the task
-@home
-@out gemini
-relay ;; find the android version in settings ;; com.android.settings ;; ^(?!I stopped|I couldn't|I'm stuck|Your|No AI) ;; -
 # Dec 19 2026: long requests across several apps (the planner: one AI call, each step the cheapest way)
 @home
 long ;; set an alarm for 6:45 am tomorrow and then set a timer for 10 minutes and also turn on dark mode ;; - ;; ^Done: ;; -
@@ -134,3 +130,9 @@ long ;; set a timer for 5 minutes then open youtube and search for lofi music ;;
 long ;; create a contact named Hemant Test with number 9876543210 and then send him an sms saying hello from vajra ;; - ;; ^Done: ;; -
 @home
 long ;; turn on bluetooth and set brightness to maximum and then open the clock app ;; com.google.android.deskclock ;; ^Done: ;; -
+# The relay of free AIs (last, so it can't affect other tests): Gemini "used up for today" -> the other switched-on AI
+# must do a task that needs AI; then everything is reset.
+@home
+@out gemini
+relay ;; open settings and change the screen timeout to 2 minutes ;; com.android.settings ;; ^(?!I stopped|I couldn't|I'm stuck|Your|No AI) ;; 2 minutes
+@out none
