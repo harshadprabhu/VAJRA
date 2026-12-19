@@ -562,6 +562,30 @@ class VajraService : AccessibilityService() {
         }
     }
 
+    fun overlayOrNull(): Overlay? = overlay
+    fun onMain(block: () -> Unit) { main.post(block) }
+
+    /** The number pad on screen: digit → element (labels "0".."9", read fresh). Nothing is logged. */
+    fun digitKeys(): Map<Char, Int> {
+        snapshot()
+        return nodes.entries.mapNotNull { (id, n) ->
+            val l = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
+            if (l.length == 1 && l[0].isDigit() && (n.isClickable || n.parent?.isClickable == true)) l[0] to id else null
+        }.toMap()
+    }
+
+    /** The pad's tick / submit key, if there is one. */
+    fun submitKey(): Int? = nodes.entries.firstOrNull { (_, n) ->
+        val l = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
+        Regex("^(?:✓|✔|submit|done|ok|confirm|enter|proceed|pay)$", RegexOption.IGNORE_CASE).matches(l)
+    }?.key
+
+    /** A tap with no ring and no log line (PIN keys must not show where they are pressed). */
+    fun tapQuietly(id: Int) {
+        val n = nodes[id] ?: return
+        if (!n.act(AccessibilityNodeInfo.ACTION_CLICK)) { val r = Rect(); n.getBoundsInScreen(r); tap(r.exactCenterX(), r.exactCenterY(), 60L) }
+    }
+
     /** The element under a point (0-1000 grid) from the last screen read: the smallest tappable one. */
     fun elementAt(x: Int, y: Int): Int? {
         val dm = resources.displayMetrics
@@ -1387,13 +1411,13 @@ class VajraService : AccessibilityService() {
     }
 
     /** Blocks the calling (background) thread until the user taps Allow or Deny. */
-    fun askConfirm(question: String): Boolean {
+    fun askConfirm(question: String, money: Boolean = false): Boolean {
         var result = false
         val latch = CountDownLatch(1)
         main.post {
             val o = overlay ?: Overlay(this).also { overlay = it }
             o.onAnswer = { ok -> result = ok; latch.countDown() }
-            o.confirm(question)
+            o.confirm(question, money)
         }
         val answered = latch.await(90, TimeUnit.SECONDS)
         if (!answered) main.post { overlay?.onAnswer = null }

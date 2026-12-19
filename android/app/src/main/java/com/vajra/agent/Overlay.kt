@@ -386,16 +386,23 @@ class Overlay(private val service: VajraService) {
     /** A spoken yes/no for an open question. True if it was one. */
     fun answerByVoice(said: String): Boolean {
         if (mode != Mode.CONFIRM) return false
-        val l = said.lowercase().trim().trim('.', '!', ',')
-        when {
-            Regex("^(?:yes|yeah|yep|yup|ok|okay|sure|go ahead|do it|send|send it|allow|confirm|haan|ha|haa|theek hai|kar do|bhej do)\\b").containsMatchIn(l) -> answer(true)
-            Regex("^(?:no|nope|nah|cancel|don't|do not|deny|stop|nahi|mat|ruk|ruko)\\b").containsMatchIn(l) -> answer(false)
-            else -> return false
+        when (Voice.answer(said, money = moneyConfirm)) {
+            true -> answer(true)
+            false -> answer(false)
+            null -> {
+                // Money moves only on a clear "approve"; anything else gets the question again.
+                if (!moneyConfirm) return false
+                sayQuestion("To send the money, say approve. Or say cancel.")
+            }
         }
         return true
     }
 
-    fun confirm(question: String) {
+    /** The open question is about money: only "approve" (not "ok"/"yeah") lets it through. */
+    private var moneyConfirm = false
+
+    fun confirm(question: String, money: Boolean = false) {
+        moneyConfirm = money
         sayQuestion(question)
         confirmEditable = false
         val col = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
@@ -498,6 +505,13 @@ class Overlay(private val service: VajraService) {
             LogBus.log("Muted.")
         }
     }
+
+    /**
+     * For a spoken PIN: every cloud listener (Gemini Live, AI ears) and the always-on recogniser stop, so the PIN is heard
+     * only by the phone's own on-device recogniser. Returns whether listening was on, to put it back afterwards.
+     */
+    fun pauseForPrivateSpeech(): Boolean { val was = listening; if (was) setListening(false); return was }
+    fun resumeAfterPrivateSpeech(was: Boolean) { if (was) setListening(true) }
 
     private fun scheduleRestart(delayMs: Long) {
         val b = bubble ?: return

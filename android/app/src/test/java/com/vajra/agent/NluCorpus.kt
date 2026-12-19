@@ -750,6 +750,39 @@ Settings | tap wi-fi | inapp:tap && wi-fi
         v("<action>Wait()</action>", AgentText.Cmd.Wait)
         if (VenusText.toCmd("GetScreenshot()") !is AgentText.Cmd.Unknown) out.add("[venus] saving screenshots is not allowed")
         if (!VenusText.system("send hi", pc).contains("exact text to type: \"see you at 5\"")) out.add("[venus] the prompt carries the card's exact text")
+        // Planner, spoken approvals, spoken PIN (Dec 19 2026)
+        val plan = MultiText.parse("""{"steps":[
+          {"say":"directions from home to work","kind":"shortcut","out":""},
+          {"say":"what is the travel time and route shown","kind":"read","out":"route"},
+          {"say":"send whatsapp message to Prajwal saying Best route to work: {route}","kind":"shortcut","out":""},
+          {"say":"set an alarm for 9:30 am tomorrow","kind":"shortcut","out":""},
+          {"say":"pay Madhura 5000 rupees on gpay","kind":"eyes","out":""}]}""")
+        if (plan == null || plan.size != 5) out.add("[plan] parse: $plan")
+        else {
+            if (plan[1].kind != MultiText.Kind.READ || plan[1].out != "route") out.add("[plan] read step")
+            if (!plan[4].money || plan[2].money) out.add("[plan] money only for the payment")
+            if (MultiText.fill(plan[2].say, mapOf("route" to "28 min via WEH")) != "send whatsapp message to Prajwal saying Best route to work: 28 min via WEH") out.add("[plan] fill")
+            val sumOk = MultiText.summary(plan.take(2).map { it to "28 min" })
+            if (!sumOk.startsWith("Done:")) out.add("[plan] summary $sumOk")
+            val sumBad = MultiText.summary(listOf(plan[0] to "Showing the route", plan[4] to "Cancelled: you didn't approve the payment."))
+            if (!sumBad.contains("pay Madhura") || !sumBad.contains("didn't work")) out.add("[plan] failed summary $sumBad")
+        }
+        if (!MultiText.worth("find the best route between home and work then send it to Prajwal and Hemant on whatsapp and set an alarm")) out.add("[plan] long request is worth planning")
+        if (MultiText.worth("open whatsapp")) out.add("[plan] one command isn't")
+        // the route shortcut
+        val rt = Rules.everyday("directions from home to work", Ctx(onHome = true, app = ""))
+        if (rt?.kind != "route" || rt["from"] != "home" || rt["place"] != "work") out.add("[route] directions from home to work -> $rt")
+        val rt2 = Rules.everyday("best route between home and office", Ctx(onHome = true, app = ""))
+        if (rt2?.kind != "route" || rt2["from"] != "home") out.add("[route] best route between -> $rt2")
+        fun ap(said: String, money: Boolean, want: Boolean?) { val got = Voice.answer(said, money); if (got != want) out.add("[approve] \"$said\" money=$money -> $got (expected $want)") }
+        ap("approve", true, true); ap("I approve", true, true); ap("yes, send it", true, true); ap("haan bhej do", true, true)
+        ap("ok", true, null); ap("yeah", true, null); ap("cancel", true, false); ap("no don't", true, false)
+        ap("yes", false, true); ap("ok", false, true); ap("approve", false, true); ap("nahi", false, false); ap("what?", false, null)
+        fun pd(said: String, want: String?) { val got = Voice.digits(said)?.let { String(it) }; if (got != want) out.add("[pin] \"$said\" -> $got (expected $want)") }
+        pd("one two three four", "1234"); pd("1 2 3 4 5 6", "123456"); pd("my pin is double five eight nine", "5589")
+        pd("ek do teen char", "1234"); pd("one two", null); pd("hello", null)
+        if (!Voice.pinScreen("Enter 4-digit UPI PIN", (0..9).map { "$it" } + "✓")) out.add("[pin] UPI PIN pad")
+        if (Voice.pinScreen("Dial pad", (0..9).map { "$it" })) out.add("[pin] a dialer isn't a PIN screen")
         // Relay of free AIs
         if (!ConductorText.dailyLimit("Rate limit exceeded: free-models-per-day. Add 10 credits")) out.add("[relay] OpenRouter daily cap")
         if (!ConductorText.dailyLimit("Quota exceeded for metric: generate_content_free_tier_requests, limit: 250, GenerateRequestsPerDayPerProjectPerModel")) out.add("[relay] Gemini daily quota")

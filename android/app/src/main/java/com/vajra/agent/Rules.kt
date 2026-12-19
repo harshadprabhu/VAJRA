@@ -678,6 +678,10 @@ object Rules {
     }
 
     private fun maps(c: String): Cmd? {
+        // "directions from home to work", "best route between home and office": the route with its travel time.
+        re("^(?:(?:get |show |find )?(?:me )?(?:the )?(?:best |fastest )?(?:directions|route|way)|how long does it take|travel time) (?:from|between) (.+?) (?:to|and) (.+?)$").matchEntire(c)?.let {
+            return cmd("route", "from" to it.groupValues[1].trim(), "place" to it.groupValues[2].trim())
+        }
         re("^(?:navigate|take me|drive|directions|get directions|show (?:me )?(?:the )?(?:way|route)|how (?:do i|to|can i|should i) (?:get|go|reach)|route|go) (?:to |for )?(.+)$").matchEntire(c)?.let {
             val place = it.groupValues[1].trim()
             // "take me to whatsapp" / "go to settings" mean the app or screen, not a journey.

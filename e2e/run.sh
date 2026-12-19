@@ -165,6 +165,9 @@ done 3< e2e/scenarios.txt
 echo "" >> "$REPORT"; echo "**$pass passed, $fail failed of $n**" >> "$REPORT"
 python3 e2e/summary.py "$CSV" >> "$REPORT" || true
 dump > "$OUT/vajra-log.txt"; adb shell cat /sdcard/Android/data/$PKG/files/vajra-log-timed.txt > "$OUT/vajra-log-timed.txt" 2>/dev/null
+# What Vajra learned in this run (paths by name, with blanks for names/messages) for the shared library.
+mkdir -p "$OUT/learned"
+for f in paths.json path_stats.json; do adb shell cat /sdcard/Android/data/$PKG/files/$f > "$OUT/learned/$f" 2>/dev/null || true; done
 adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
 grep -E "AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -200 > "$OUT/crashes.txt"
 adb shell pm list packages > "$OUT/packages.txt"

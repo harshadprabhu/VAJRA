@@ -119,3 +119,18 @@ new ;; open chrome, go to wikipedia.org and zoom in on the page ;; com.android.c
 @home
 @out gemini
 relay ;; find the android version in settings ;; com.android.settings ;; ^(?!I stopped|I couldn't|I'm stuck|Your|No AI) ;; -
+# Dec 19 2026: long requests across several apps (the planner: one AI call, each step the cheapest way)
+@home
+long ;; set an alarm for 6:45 am tomorrow and then set a timer for 10 minutes and also turn on dark mode ;; - ;; ^Done: ;; -
+@home
+long ;; send sms to 5556 saying meeting moved to 4 pm then set an alarm for 3:30 pm and add buy milk to my shopping list ;; - ;; ^Done: ;; -
+@home
+long ;; find the best route between Mumbai Central and Dadar then send the travel time by sms to 5556 ;; - ;; ^Done: ;; -
+@home
+long ;; open chrome and search google for weather in Mumbai then tell me the temperature shown ;; com.android.chrome ;; ^Done: ;; -
+@home
+long ;; set a timer for 5 minutes then open youtube and search for lofi music ;; com.google.android.youtube ;; ^Done: ;; lofi
+@home
+long ;; create a contact named Hemant Test with number 9876543210 and then send him an sms saying hello from vajra ;; - ;; ^Done: ;; -
+@home
+long ;; turn on bluetooth and set brightness to maximum and then open the clock app ;; com.google.android.deskclock ;; ^Done: ;; -

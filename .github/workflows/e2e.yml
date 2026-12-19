@@ -59,6 +59,15 @@ jobs:
           disable-animations: false
           script: bash e2e/run.sh vajra.apk
 
+      - name: Teach the shared library (subconscious)
+        if: always()
+        run: |
+          [ -d results ] || exit 0
+          python3 e2e/learn.py results
+          git config user.name "vajra-tests"; git config user.email "tests@users.noreply.github.com"
+          git add android/app/src/main/assets/knowledge/paths.json knowledge/runs.jsonl
+          git diff --cached --quiet || { git commit -m "Learned from emulator run ${{ github.run_id }}" && git pull --rebase -q && git push -q; } || true
+
       - name: Publish results
         if: always()
         env:

@@ -27,6 +27,8 @@ class AgentLoop(
 ) {
     private val llm = LlmClient(prefs)
     private val conductor = Conductor(context, prefs)
+    /** You already said "approve" for this step's payment (the planner asked first): the Pay button doesn't ask twice. */
+    var preApproved = false
 
     /** Returns the outcome for the user, or null if no cloud AI is set up (the phone's own path runs). */
     fun run(service: VajraService, goal: String, done: List<String>): String? {
@@ -69,8 +71,10 @@ class AgentLoop(
             }
             if (ok && verify(service, goal, card, "", service.currentPackage()) == null) {
                 log("Agent: done from memory in ${System.currentTimeMillis() - t0} ms")
+                countPath(service, pathKey, true)
                 return "Done."
             }
+            countPath(service, pathKey, false)
             log("Muscle memory: didn't fit this time; the agent carries on from here")
         }
         // Your own UI-Venus-2 server: a model trained to operate phones does the screen steps.
@@ -84,6 +88,14 @@ class AgentLoop(
             val ids = service.controlIds()
             val labelsNow = AgentText.labels(elements)
             infosNow = AgentText.infos(elements)
+            // A PIN pad: the AI never sees or handles a PIN. You say it, the phone alone hears it, Vajra taps it.
+            if (Voice.pinScreen(elements, labelsNow.values)) {
+                val r = PinVoice.enter(service, prefs, log)
+                history.add("${history.size + 1}. (the PIN screen) -> $r")
+                if (r.startsWith("failed")) return r.removePrefix("failed: ").replaceFirstChar { it.uppercase() } + "."
+                service.waitForSettle(1500)
+                continue
+            }
             val zoom = zoomBox; zoomBox = null
             val unlabeled = Regex("\\(no label\\)").findAll(elements).count()
             // A picture costs about a second; send it when words aren't enough.
@@ -193,7 +205,7 @@ class AgentLoop(
                             break
                         }
                         conductor.record(provider, app, true, System.currentTimeMillis() - t0)
-                        if (pathKey != null && replayable && recorded.isNotEmpty()) { savePath(service, pathKey, recorded); log("Muscle memory: kept ${recorded.size} steps") }
+                        if (pathKey != null && replayable && recorded.isNotEmpty()) { savePath(service, pathKey, recorded); countPath(service, pathKey, true); log("Muscle memory: kept ${recorded.size} steps") }
                         log("Agent: done in ${System.currentTimeMillis() - t0} ms (${Providers.info(provider).name})")
                         return cmd.text.ifBlank { "Done." }
                     }
@@ -374,10 +386,29 @@ class AgentLoop(
 
     private fun pathFile(s: VajraService) = java.io.File(s.filesDir, "paths.json")
 
-    /** Remembered paths stay on the phone only. */
-    private fun loadPath(s: VajraService, key: String): List<String>? = try {
-        org.json.JSONObject(pathFile(s).readText()).optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } }
-    } catch (_: Exception) { null }
+    private fun statsFile(s: VajraService) = java.io.File(s.filesDir, "path_stats.json")
+
+    /**
+     * Remembered paths: this phone's own first; else the shared library that ships inside Vajra
+     * (assets/knowledge/paths.json, built from test runs and, later, everyone's successes), only if its record is trusted.
+     */
+    private fun loadPath(s: VajraService, key: String): List<String>? {
+        try { org.json.JSONObject(pathFile(s).readText()).optJSONArray(key)?.let { a -> return List(a.length()) { a.getString(it) } } } catch (_: Exception) {}
+        return try {
+            val o = org.json.JSONObject(s.assets.open("knowledge/paths.json").bufferedReader().use { it.readText() }).optJSONObject(key) ?: return null
+            if (!Paths.trusted(o.optInt("ok"), o.optInt("fail"))) return null
+            o.optJSONArray("steps")?.let { a -> List(a.length()) { a.getString(it) } }?.also { log("Muscle memory: using the shared library's path (${o.optInt("ok")} successes)") }
+        } catch (_: Exception) { null }
+    }
+
+    /** How a path has done here: worked / failed counts (the judgment that decides what to trust and share). */
+    private fun countPath(s: VajraService, key: String, worked: Boolean) = try {
+        val f = statsFile(s)
+        val o = try { org.json.JSONObject(f.readText()) } catch (_: Exception) { org.json.JSONObject() }
+        val st = o.optJSONObject(key) ?: org.json.JSONObject().put("ok", 0).put("fail", 0)
+        st.put(if (worked) "ok" else "fail", st.optInt(if (worked) "ok" else "fail") + 1)
+        o.put(key, st); f.writeText(o.toString())
+    } catch (_: Exception) {}
 
     private fun savePath(s: VajraService, key: String, steps: List<String>) = try {
         val f = pathFile(s)
@@ -416,7 +447,16 @@ class AgentLoop(
         return when (cmd) {
             is AgentText.Cmd.Tap -> {
                 check(cmd.id)?.let { return it }
-                if (risky(cmd.id) && !service.askConfirm("Tap \"${labelsNow[cmd.id]}\"?")) return "refused: you said no"
+                if (risky(cmd.id)) {
+                    val label = labelsNow[cmd.id].orEmpty()
+                    val money = MultiText.moneyWords(label) || activeCard?.steps?.any { MultiText.moneyWords(it.action) } == true
+                    val ok = if (money && preApproved) { preApproved = false; true }
+                        else if (money) service.askConfirm("About to tap \"$label\" and send money" +
+                            (activeCard?.steps?.firstOrNull { MultiText.moneyWords(it.action) }?.let { s -> " to ${s.target}" + (if (s.text.isNotBlank()) ", ${s.text}" else "") } ?: "") +
+                            ". Say approve to send, or cancel.", money = true)
+                        else service.askConfirm("Tap \"$label\"?")
+                    if (!ok) return "refused: you said no"
+                }
                 // The hand checks itself: a tap that changed nothing is retried with the finger, once (never for risky buttons).
                 service.clickChecked(cmd.id, cmd.long, mayRetry = !RISKY.containsMatchIn(labelsNow[cmd.id].orEmpty()))
             }

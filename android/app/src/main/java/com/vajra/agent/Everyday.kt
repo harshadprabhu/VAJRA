@@ -199,8 +199,10 @@ class Everyday(private val context: Context, private val log: (String) -> Unit) 
         "nearby" -> { start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + enc("${cmd["what"]} near me")))); "Showing ${cmd["what"]} near you." }
         "where_am_i" -> { start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=my+location"))); "Here's where you are." }
         "route" -> {
-            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + enc(cmd["place"]))))
-            "Showing the route and travel time to ${cmd["place"]}."
+            // "home" / "work" are Google Maps' own saved places when you have set them.
+            val from = cmd.args["from"]?.takeIf { it.isNotBlank() }?.let { "&origin=" + enc(it) } ?: ""
+            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1$from&destination=" + enc(cmd["place"]) + "&travelmode=driving")))
+            "Showing the route and travel time" + (cmd.args["from"]?.let { " from $it" } ?: "") + " to ${cmd["place"]}."
         }
         "site_search" -> {
             val q = cmd["q"]

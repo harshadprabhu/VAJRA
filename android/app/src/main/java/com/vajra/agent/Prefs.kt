@@ -138,6 +138,11 @@ class Prefs(context: Context) {
     val agreed: Boolean get() = accessConsent >= Disclosure.VERSION
 
     /** Hands-free: start listening by itself whenever Vajra starts (no tap needed). On by default. */
+    /** Say your PIN aloud when a payment asks for it: heard on this phone only, typed, never stored (Harshad, Dec 19 2026). */
+    var voicePin: Boolean
+        get() = sp.getBoolean("voice_pin", true)
+        set(v) = sp.edit().putBoolean("voice_pin", v).apply()
+
     var handsFree: Boolean
         get() = sp.getBoolean("hands_free", true)
         set(v) = sp.edit().putBoolean("hands_free", v).apply()

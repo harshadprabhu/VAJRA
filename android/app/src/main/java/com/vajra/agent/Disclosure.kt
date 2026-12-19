@@ -7,7 +7,7 @@ package com.vajra.agent
  */
 object Disclosure {
     /** Bump when the text changes in a way people should agree to again. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     const val TITLE = "Before Vajra can use your apps"
 
@@ -32,7 +32,9 @@ object Disclosure {
         "What stays in your control" to
             "• Vajra only acts after you give it a command, and only for that command.\n" +
             "• It asks you first before paying, deleting, posting publicly, calling or installing anything.\n" +
-            "• It never types passwords, PINs, one-time codes or card numbers.\n" +
+            "• It never types passwords, one-time codes or card numbers. A PIN is entered only if you say it aloud on a PIN " +
+            "screen: it is heard by this phone alone (online listening pauses), typed, and never sent, logged or saved.\n" +
+            "• Payments and transfers happen only after you say \"approve\".\n" +
             "• Say \"stop\" (or tap the bubble) to stop it at once.\n" +
             "• Turn it off any time: Settings > Accessibility > Vajra. You can also clear its keys and history in the app.",
         "Please know" to

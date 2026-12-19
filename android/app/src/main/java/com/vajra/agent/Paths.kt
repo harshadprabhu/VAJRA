@@ -61,6 +61,12 @@ object Paths {
     fun fill(step: String, slots: Map<String, String>): String =
         slots.entries.fold(step) { acc, (k, v) -> acc.replace(k, q(v)) }
 
+    /**
+     * The judgment (the "subconscious"): a path is trusted when it has worked and rarely failed. A path from the shared
+     * library needs a clean record (worked, never failed) or at least 80% success over 2+ uses.
+     */
+    fun trusted(ok: Int, fail: Int): Boolean = (ok >= 1 && fail == 0) || (ok >= 2 && ok * 5 >= (ok + fail) * 4)
+
     /** Only paths whose every text slot is filled by this card can run (no stale message typed by mistake). */
     fun fits(steps: List<String>, slots: Map<String, String>): Boolean =
         steps.all { s -> Regex("\\{(?:text|search|target)\\d+\\}").findAll(s).all { it.value in slots } }

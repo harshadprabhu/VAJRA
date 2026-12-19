@@ -41,6 +41,9 @@ class TestReceiver : BroadcastReceiver() {
                 val out = File(context.getExternalFilesDir(null), "vajra-log.txt")
                 out.writeText(LogBus.all().joinToString("\n") + "\n")
                 File(context.getExternalFilesDir(null), "vajra-log-timed.txt").writeText(LogBus.timed().joinToString("\n") + "\n")
+                // What was learned in this run (names and messages are already blanks in these files) → the shared library.
+                for (name in listOf("paths.json", "path_stats.json")) File(context.filesDir, name).takeIf { it.exists() }
+                    ?.copyTo(File(context.getExternalFilesDir(null), name), overwrite = true)
                 File(context.getExternalFilesDir(null), "vajra-state.txt").writeText(
                     "running=${Agent.get(context).running}\nservice=${VajraService.instance != null}\n")
             }
