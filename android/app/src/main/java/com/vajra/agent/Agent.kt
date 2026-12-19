@@ -166,7 +166,10 @@ class Agent private constructor(private val context: Context) {
         val ctxNow = timed("reading the screen") { Ctx(onHome = service.isOnHome(), app = service.currentAppLabel()) }
         // 0a) A long request across several apps: ONE AI call plans it; each step then runs the cheapest way.
         // (Before whole-command skills: "set an alarm ... then a timer ... and dark mode" was swallowed as just a timer.)
-        if (MultiText.worth(fullCommand) && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY)
+        // ...unless every part is something the instant rules already do: then no AI call at all (faster, saves the free allowance).
+        val allInstant = Router.allInstant(fullCommand, ctxNow)
+        if (allInstant) log("All ${Intents.clauses(Lang.normalise(fullCommand)).size} parts are instant: no planning call")
+        if (!allInstant && MultiText.worth(fullCommand) && prefs.isConfigured && prefs.mode != Prefs.MODE_LOCAL_ONLY)
             runPlan(service, fullCommand)?.let { return it }
         if (!Rules.splitIsBetter(fullCommand, ctxNow)) {
             timed("skills") { skills.tryRun(service, fullCommand) }?.let { return it }

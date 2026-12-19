@@ -252,6 +252,24 @@ accessibility), not screenshots or video.
   read steps couldn't see Maps/web text -> readScreen adds on-device OCR and (if allowed) the screenshot; "search google
   for X" parsed as a query "google for X" -> fixed. Contact creation (agent, 25 turns) still fails.
 
+## App map, explorer, 1,000 scenarios (Dec 19 2026)
+
+- App map (`AppMapText.kt` pure + tested [map], `AppMap.kt` on the phone): screen key = app + title-bar words (y <= 130 of
+  1000, else top labels); a road = ONE screen-changing tap per agent turn that turned screen A into B (recorded at the next
+  look); trusted when ok > fail. AgentLoop calls AppMap.go(goal) before its turns: target = the screen sharing the most words
+  with the request (an item carrying 2+ words counts most), BFS route over trusted roads, taps each by name and checks it
+  landed where the map said (else the agent takes over). Files: files/appmap.tsv (phone), assets/knowledge/appmap.tsv
+  (shared). Labels with 5+ digits, "@" or "+digits" are never kept.
+- Exploration robot (`Explorer.kt`, TEST_EXPLORE --es apps "Settings,Clock"): breadth-first through safe tappable rows
+  (no switches, text boxes, pop-ups or risky words), re-launching the app for each road; records roads.
+- Router.allInstant(): a multi-part request whose every part an instant rule does (no one's words, searches, questions)
+  skips the AI planning call (faster, saves the free allowance).
+- e2e/gen_scenarios.py writes e2e/scenarios-1000.txt (one/two/three/four steps + agent), with checks on the app in front,
+  result, screen words and REAL phone settings (field 6, "adb cmd => regex"), plus setup (field 7). Workflow input big=true
+  runs it on 10 emulators (SHARD/SHARDS), each scenario from a reset phone (reset_state, TEST_CLEAR empties the log);
+  shard 0 runs the explorer first; job `report` merges (e2e/merge.py: per category, AI-limit failures counted apart) and
+  learn.py folds paths + app map in (MAP_BASE avoids double counting across emulators).
+
 ## Google Play and consent (Dec 17 2026)
 
 - PURPOSE (Harshad, Dec 17 2026): Vajra is an accessibility tool for people who are disabled and cannot use their

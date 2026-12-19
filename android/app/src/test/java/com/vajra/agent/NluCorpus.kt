@@ -767,6 +767,38 @@ Settings | tap wi-fi | inapp:tap && wi-fi
             val sumBad = MultiText.summary(listOf(plan[0] to "Showing the route", plan[4] to "Cancelled: you didn't approve the payment."))
             if (!sumBad.contains("pay Madhura") || !sumBad.contains("didn't work")) out.add("[plan] failed summary $sumBad")
         }
+        // No planning call when every part is an instant rule; words, searches and questions still plan.
+        for (c in listOf("set an alarm for 6:45 am and then set a timer for 10 minutes and turn on dark mode",
+                "turn on bluetooth and set brightness to 80 percent and open the clock", "set a timer for 5 minutes and open youtube"))
+            if (!Router.allInstant(c)) out.add("[plan] all instant: $c -> ${Router.plan(c)}")
+        for (c in listOf("send sms to 5556 saying hi and set an alarm for 7 am", "find the best route from Dadar to Bandra and set a timer for 5 minutes",
+                "open youtube and search for lofi music", "set a timer for 5 minutes", "turn on wifi and tell me what time it is"))
+            if (Router.allInstant(c)) out.add("[plan] needs the planner: $c")
+        // The app map: screens, roads, routes, the screen a request is about, and nothing private kept.
+        run {
+            val m = AppMapText()
+            val set = "com.android.settings"
+            m.see(AppMapText.Node("$set|settings", set, "Settings", setOf("network & internet", "display", "battery")))
+            m.see(AppMapText.Node("$set|display", set, "Display", setOf("brightness level", "dark theme", "screen timeout", "font size")))
+            m.see(AppMapText.Node("$set|screen timeout", set, "Screen timeout", setOf("30 seconds", "2 minutes")))
+            m.record("$set|settings", "$set|display", "Display", true)
+            m.record("$set|display", "$set|screen timeout", "Screen timeout", true)
+            m.record("$set|settings", "$set|battery", "Battery", false)
+            val r = m.route("$set|settings", "$set|screen timeout")
+            if (r?.map { it.tap } != listOf("Display", "Screen timeout")) out.add("[map] route $r")
+            if (m.route("$set|settings", "$set|battery") != null) out.add("[map] an untrusted road is not used")
+            val t = m.target("change the screen timeout to 2 minutes", set)
+            if (t?.key != "$set|screen timeout" && t?.key != "$set|display") out.add("[map] target ${t?.key}")
+            if (m.target("order a pizza", set) != null) out.add("[map] nothing fits a pizza")
+            val back = AppMapText().load(m.save())
+            if (back.route("$set|settings", "$set|screen timeout")?.size != 2) out.add("[map] save/load")
+            val els = "Active app: $set\n[1] TextView: Display @500,90\n[2] LinearLayout: Screen timeout · After 30 seconds (tap) @500,400\n[3] TextView: Call 9876543210 @500,600\n[4] TextView: a@b.com @500,700"
+            val (key, title) = AppMapText.key(set, els)
+            if (key != "$set|display" || title != "Display") out.add("[map] key $key / $title")
+            val kept = AppMapText.keepLabels(els)
+            if ("screen timeout" !in kept || kept.any { it.contains("9876") || it.contains("@") }) out.add("[map] labels kept $kept")
+            if (AppMapText.tapName("Screen timeout · After 30 seconds") != "Screen timeout") out.add("[map] tap name")
+        }
         if (!MultiText.failed("Opened Bluetooth settings, but I couldn't flip the switch.")) out.add("[plan] an admitted failure is a failure")
         if (MultiText.failed("Showing the route and travel time from home to work.")) out.add("[plan] a route shown is not a failure")
         if (!MultiText.worth("set an alarm for 6:45 am tomorrow and then set a timer for 10 minutes and also turn on dark mode")) out.add("[plan] alarm+timer+dark mode is a plan")

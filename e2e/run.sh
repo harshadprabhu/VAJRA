@@ -70,6 +70,27 @@ rec_stop() {
 }
 # ONLY (workflow input): run just the categories matching this regex, to keep a run short.
 ONLY="${ONLY:-.*}"
+# SCEN: which list (e2e/scenarios-1000.txt for the big run). SHARD/SHARDS: this emulator runs every SHARDS-th scenario.
+SCEN="${SCEN:-e2e/scenarios.txt}"; SHARD="${SHARD:-0}"; SHARDS="${SHARDS:-1}"
+BIG=0; [ "$SCEN" != "e2e/scenarios.txt" ] && BIG=1
+idx=-1
+# Big run: every scenario starts from the same phone (settings back to normal, apps closed, empty log).
+reset_state() {
+  adb shell "cmd uimode night no; svc wifi enable; cmd bluetooth_manager disable; cmd notification set_dnd off; settings put global zen_mode 0;
+    settings put system screen_off_timeout 30000; settings put system font_scale 1.0; settings put system accelerometer_rotation 0;
+    settings put global low_power 0; settings put system screen_brightness_mode 0; settings put system screen_brightness 128;
+    for p in com.android.chrome com.google.android.youtube com.google.android.apps.maps com.google.android.deskclock com.google.android.apps.messaging com.google.android.contacts com.android.settings com.google.android.calendar com.google.android.dialer com.google.android.documentsui com.google.android.apps.photos com.android.vending com.android.camera; do am force-stop \$p; done;
+    input keyevent KEYCODE_HOME" >/dev/null 2>&1
+  adb shell am broadcast $RX -a $PKG.TEST_CLEAR >/dev/null
+}
+
+# EXPLORE (shard 0 of the big run): the exploration robot maps these apps first, so the scenarios can use the map.
+if [ -n "${EXPLORE:-}" ] && [ "$SHARD" = 0 ]; then
+  adb shell am broadcast $RX -a $PKG.TEST_EXPLORE --es apps "\"$EXPLORE\"" >/dev/null; e0=$(date +%s)
+  until dump | grep -q '^Explorer: finished' || [ $(( $(date +%s) - e0 )) -gt 1500 ]; do sleep 10; done
+  dump | grep '^Explorer:' | tee "$OUT/explorer.txt"
+  adb shell am broadcast $RX -a $PKG.TEST_STOP >/dev/null; adb shell input keyevent KEYCODE_HOME
+fi
 
 REPORT="$OUT/report.md"; CSV="$OUT/results.csv"
 echo "category,command,ok,ms,first_step_ms,path,screen,result" > "$CSV"
@@ -109,8 +130,13 @@ while IFS= read -r line <&3; do
   wantpkg="$(echo "$line" | awk -F' ;; ' '{print $3}' | sed 's/^ *//; s/ *$//')"
   wantres="$(echo "$line" | awk -F' ;; ' '{print $4}' | sed 's/^ *//; s/ *$//')"
   wantscreen="$(echo "$line" | awk -F' ;; ' '{print $5}' | sed 's/^ *//; s/ *$//')"
+  wantstate="$(echo "$line" | awk -F' ;; ' '{print $6}' | sed 's/^ *//; s/ *$//')"
+  setup="$(echo "$line" | awk -F' ;; ' '{print $7}' | sed 's/^ *//; s/ *$//')"
   echo "$cat_" | grep -Eq "^(${ONLY})$" || continue
+  idx=$((idx+1)); [ $((idx % SHARDS)) -eq "$SHARD" ] || continue
   limit=60; [ "$cat_" = "new" ] || [ "$cat_" = "relay" ] && limit=120; [ "$cat_" = "long" ] && limit=180
+  case "$cat_" in two) limit=120;; three|agent) limit=150;; four) limit=180;; esac
+  if [ $BIG = 1 ]; then reset_state; [ -n "$setup" ] && [ "$setup" != "-" ] && adb shell "$setup" >/dev/null 2>&1; sleep 1; fi
   n=$((n+1))
   vname=$(printf "%02d" $n)-$(echo "$cmd" | tr -cs 'a-zA-Z0-9' '-' | cut -c1-40)
   [ "$cat_" = "new" ] || [ "$cat_" = "fix" ] && rec_start "$vname"
@@ -150,8 +176,22 @@ while IFS= read -r line <&3; do
     seen="$(adb shell cat /sdcard/ui.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sed 's/^[a-z-]*="//; s/"$//' | tr '\n' ' ')"
     echo "$seen $res" | grep -Eqi "$wantscreen" || ok=0
   fi
+  # The phone's real settings afterwards (e.g. "settings get global bluetooth_on => ^1"); a check the emulator refuses is skipped.
+  why=""
+  if [ -n "$wantstate" ] && [ "$wantstate" != "-" ]; then
+    while IFS= read -r chk; do
+      c="${chk%% => *}"; want="${chk#* => }"
+      got="$(adb shell "$c" </dev/null 2>&1 | tr -d '\r' | head -c 400)"
+      echo "$got" | grep -Eqi "Permission Denial|SecurityException|Unknown command|not found|Error while" && continue
+      echo "$got" | grep -Pqi -- "$want" || { ok=0; why="$why [state: $c gave '$(echo "$got" | head -c 40)']"; }
+    done < <(echo "$wantstate" | sed 's/ && /\n/g')
+  fi
   if echo "$res" | grep -Eqi "^(Error:|\(no result|Question:|I'm not sure|I didn't|I couldn't|Couldn't|.* is busy|.*didn't accept)"; then ok=0; fi
-  if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; fi
+  # Not Vajra's fault: the free AI allowance ran out (counted separately in the summary).
+  lim=0; echo "$res" | grep -Eqi "used (up|today)|allowance|quota|rate.?limit|429|every connected AI is busy|No AI" && lim=1
+  if [ $ok = 1 ]; then pass=$((pass+1)); mark=PASS; else fail=$((fail+1)); mark=FAIL; [ $lim = 1 ] && mark="FAIL (AI limit)"; fi
+  [ $BIG = 1 ] && [ $ok = 1 ] && rm -f "$OUT/$name.png" "$OUT/videos/$vname.log.txt"
+  [ -n "$why" ] && res="$res$why"
   ms=$(echo "$res" | grep -oE '\([0-9]+ ms\)$' | tr -dc 0-9)
   short="$(echo "$res" | sed -E 's/  \([0-9]+ ms\)$//')"
   # What Vajra heard (voice tests), shown before the result.
@@ -160,14 +200,14 @@ while IFS= read -r line <&3; do
   echo "| $n | $cat_ | $cmd | ${short//|//} | ${ms:-} | $path${first:+ (1st ${first})} | $pkg | $mark |" >> "$REPORT"
   echo "$cat_,\"$cmd\",$ok,${ms:-},${first:-},$path,$pkg,\"${short//\"/}\"" >> "$CSV"
   echo "[$mark] ($cat_) $cmd -> $short  [$pkg, ${ms:-?} ms, $path]"
-done 3< e2e/scenarios.txt
+done 3< "$SCEN"
 
 echo "" >> "$REPORT"; echo "**$pass passed, $fail failed of $n**" >> "$REPORT"
 python3 e2e/summary.py "$CSV" >> "$REPORT" || true
 dump > "$OUT/vajra-log.txt"; adb shell cat /sdcard/Android/data/$PKG/files/vajra-log-timed.txt > "$OUT/vajra-log-timed.txt" 2>/dev/null
 # What Vajra learned in this run (paths by name, with blanks for names/messages) for the shared library.
 mkdir -p "$OUT/learned"
-for f in paths.json path_stats.json; do adb shell cat /sdcard/Android/data/$PKG/files/$f > "$OUT/learned/$f" 2>/dev/null || true; done
+for f in paths.json path_stats.json appmap.tsv; do adb shell cat /sdcard/Android/data/$PKG/files/$f > "$OUT/learned/$f" 2>/dev/null || true; done
 adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
 grep -E "AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -200 > "$OUT/crashes.txt"
 adb shell pm list packages > "$OUT/packages.txt"

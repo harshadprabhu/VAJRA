@@ -14,6 +14,11 @@ on:
         description: "Which AI to test: gemini or openrouter"
         required: false
         default: "gemini"
+      big:
+        description: "Run the 1,000 scenarios (e2e/scenarios-1000.txt) on 10 emulators in parallel"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -26,7 +31,11 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: ${{ inputs.big && 330 || 70 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(inputs.big && '[0,1,2,3,4,5,6,7,8,9]' || '[0]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +57,10 @@ jobs:
           ONLY: ${{ inputs.only }}
           AI: ${{ inputs.ai }}
           OPENROUTER_KEY: ${{ secrets.VAJRA_TEST_OPENROUTER_KEY }}
+          SCEN: ${{ inputs.big && 'e2e/scenarios-1000.txt' || 'e2e/scenarios.txt' }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ inputs.big && 10 || 1 }}
+          EXPLORE: ${{ inputs.big && 'Settings,Clock,Contacts' || '' }}
         with:
           api-level: 34
           target: google_apis
@@ -59,22 +72,39 @@ jobs:
           disable-animations: false
           script: bash e2e/run.sh vajra.apk
 
-      - name: Teach the shared library (subconscious)
+      - name: Keep this emulator's results
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.shard }}
+          path: results
+          if-no-files-found: ignore
+
+  report:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+      - name: Teach the shared library (subconscious)
         run: |
-          [ -d results ] || exit 0
-          python3 e2e/learn.py results
+          ls all >/dev/null 2>&1 || exit 0
+          cp android/app/src/main/assets/knowledge/appmap.tsv /tmp/map-base.tsv 2>/dev/null || : > /tmp/map-base.tsv
+          for d in all/results-*; do MAP_BASE=/tmp/map-base.tsv python3 e2e/learn.py "$d"; done
           git config user.name "vajra-tests"; git config user.email "tests@users.noreply.github.com"
-          git add android/app/src/main/assets/knowledge/paths.json knowledge/runs.jsonl
+          git add android/app/src/main/assets/knowledge/paths.json android/app/src/main/assets/knowledge/appmap.tsv knowledge/runs.jsonl
           git diff --cached --quiet || { git commit -m "Learned from emulator run ${{ github.run_id }}" && git pull --rebase -q && git push -q; } || true
 
       - name: Publish results
-        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          [ -d results ] || exit 0
-          cd results && zip -qr ../e2e-results.zip . && cd ..
+          ls all/results-* >/dev/null 2>&1 || exit 0
+          if [ -d all/results-1 ]; then python3 e2e/merge.py all > all/report.md; else cp all/results-0/report.md all/report.md; fi
+          cd all && zip -qr ../e2e-results.zip . && cd ..
           gh release view e2e-results >/dev/null 2>&1 || gh release create e2e-results --title "Emulator test results" --notes "Latest emulator run." --prerelease
           gh release upload e2e-results e2e-results.zip --clobber
-          cat results/report.md >> "$GITHUB_STEP_SUMMARY" || true
+          head -c 60000 all/report.md >> "$GITHUB_STEP_SUMMARY" || true

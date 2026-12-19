@@ -79,6 +79,9 @@ class AgentLoop(
         }
         // Your own UI-Venus-2 server: a model trained to operate phones does the screen steps.
         if (Venus.active(prefs)) return runVenus(service, goal, card, history, t0)
+        // The app map: if the request is about a screen the map knows, drive there by name (no AI), then the AI finishes.
+        try { AppMap.go(service, goal) { log(it) }?.let { history.add("${history.size + 1}. (Vajra's app map) went to the \"$it\" screen") } } catch (_: Exception) {}
+        var mapFrom: String? = null; var mapTap: String? = null
         for (turn in 1..MAX_TURNS) {
             if (stopped()) return "Stopped by you."
             // --- LOOK ---
@@ -88,6 +91,12 @@ class AgentLoop(
             val ids = service.controlIds()
             val labelsNow = AgentText.labels(elements)
             infosNow = AgentText.infos(elements)
+            // Learn the road: one tap took the last screen to this one.
+            try {
+                val here = AppMap.observe(service, service.currentPackage(), elements)
+                if (mapFrom != null && mapTap != null) AppMap.record(service, mapFrom!!, here, mapTap!!, true)
+                mapFrom = here; mapTap = null
+            } catch (_: Exception) {}
             // A PIN pad: the AI never sees or handles a PIN. You say it, the phone alone hears it, Vajra taps it.
             if (Voice.pinScreen(elements, labelsNow.values)) {
                 val r = PinVoice.enter(service, prefs, log)
@@ -226,6 +235,13 @@ class AgentLoop(
                 val windowsBefore = service.windowKey()
                 val result = try { act(service, cmd, labelsNow, fresh = movedThisTurn) } catch (e: Exception) { "failed: ${e.message}" }
                 acted++
+                // A road on the app map only if this turn's one screen-changing action was this tap.
+                mapTap = if (acted == 1 && !result.startsWith("failed") && !result.startsWith("refused")) when (cmd) {
+                    is AgentText.Cmd.Tap -> if (!cmd.long) labelsNow[cmd.id] else null
+                    is AgentText.Cmd.TapName -> if (!cmd.long) cmd.name else null
+                    else -> null
+                } else null
+                if (acted > 1 && AgentText.changesScreen(cmd)) mapTap = null
                 log("Agent: $line -> $result")
                 history.add("${history.size + 1}. $line -> $result")
                 windowsSeen = service.windowKey() // our own action may open a window: that's not a surprise

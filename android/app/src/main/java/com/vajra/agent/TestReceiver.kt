@@ -23,6 +23,17 @@ class TestReceiver : BroadcastReceiver() {
                 Agent.get(context).start(cmd, goHome = intent.getBooleanExtra("home", false))
             }
             "com.vajra.agent.TEST_STOP" -> Agent.get(context).stop()
+            // Long runs (1,000 scenarios): start each with an empty log (it keeps only 1,500 lines).
+            "com.vajra.agent.TEST_CLEAR" -> LogBus.clear()
+            // The exploration robot (emulator): --es apps "Settings,Clock,Contacts" maps each app's menus onto the app map.
+            "com.vajra.agent.TEST_EXPLORE" -> {
+                val s = VajraService.instance ?: return
+                val apps = intent.getStringExtra("apps")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: return
+                Thread {
+                    for (a in apps) try { LogBus.log(Explorer.run(s, a) { LogBus.log(it) }) } catch (e: Exception) { LogBus.log("Explorer: $a failed: ${e.message}") }
+                    LogBus.log("Explorer: finished")
+                }.start()
+            }
             "com.vajra.agent.TEST_CONFIG" -> {
                 // Emulator tests stand in for the person reading the disclosure (only adb can send this: DUMP).
                 if (intent.getBooleanExtra("agree", false)) prefs.accessConsent = Disclosure.VERSION
@@ -44,7 +55,8 @@ class TestReceiver : BroadcastReceiver() {
                 out.writeText(LogBus.all().joinToString("\n") + "\n")
                 File(context.getExternalFilesDir(null), "vajra-log-timed.txt").writeText(LogBus.timed().joinToString("\n") + "\n")
                 // What was learned in this run (names and messages are already blanks in these files) → the shared library.
-                for (name in listOf("paths.json", "path_stats.json")) File(context.filesDir, name).takeIf { it.exists() }
+                VajraService.instance?.let { AppMap.save(it) }
+                for (name in listOf("paths.json", "path_stats.json", "appmap.tsv")) File(context.filesDir, name).takeIf { it.exists() }
                     ?.copyTo(File(context.getExternalFilesDir(null), name), overwrite = true)
                 File(context.getExternalFilesDir(null), "vajra-state.txt").writeText(
                     "running=${Agent.get(context).running}\nservice=${VajraService.instance != null}\n")

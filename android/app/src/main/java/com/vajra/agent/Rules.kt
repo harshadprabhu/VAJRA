@@ -775,6 +775,19 @@ object Rules {
 object Router {
     private val RISKY = Regex("\\b(?:pay|send|delete|remove|buy|order|purchase|transfer|confirm|submit|post|install|uninstall|book|call)\\b", RegexOption.IGNORE_CASE)
 
+    private val WORDS_INSIDE = Regex("\\b(?:saying|says|that|message|text|sms|whatsapp|tell|email|mail|remind|note|search|look up|find|what|how|which|who|when|where|read|best|route|directions|then tell|pay)\\b", RegexOption.IGNORE_CASE)
+
+    /**
+     * Several commands that the instant rules each understand fully ("set an alarm for 7 and turn on dark mode and open
+     * the clock"): no planning call is needed; the clause loop does them one by one, instantly. Anything with someone's
+     * words, a search, a question or a result to pass on still goes to the AI planner.
+     */
+    fun allInstant(raw: String, start: Ctx = Ctx()): Boolean {
+        val full = Lang.normalise(raw)
+        if (WORDS_INSIDE.containsMatchIn(full) || Intents.clauses(full).size < 2) return false
+        return plan(full, start).none { it.startsWith("model:") || it.startsWith("maybe:") || it == "question" || it.startsWith("session:") }
+    }
+
     fun plan(raw: String, start: Ctx = Ctx()): List<String> {
         val full = Lang.normalise(raw)
         if (full.isBlank()) return listOf("empty")

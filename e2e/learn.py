@@ -58,3 +58,39 @@ if os.path.exists(csv_path):
                                   "result": (r.get("result") or "")[:200]}) + "\n")
             n += 1
 print(f"library: {len(lib)} kinds of task ({added} updated); runs.jsonl +{n} scenarios")
+
+# The app map (screens + roads), learned by the agent and the exploration robot. The phone's file holds the shared map
+# it started from plus what it learned, so only the difference is added (several emulators, no double counting).
+map_path = "android/app/src/main/assets/knowledge/appmap.tsv"
+def read_map(p):
+    nodes, edges = {}, {}
+    try:
+        for line in open(p, encoding="utf-8"):
+            f = line.rstrip("\n").split("\t")
+            if f[0] == "N" and len(f) >= 5:
+                nodes[f[1]] = (f[2], f[3], set(x for x in f[4].split("|") if x))
+            elif f[0] == "E" and len(f) >= 6:
+                edges[(f[1], f[2], f[3])] = [int(f[4] or 0), int(f[5] or 0)]
+    except Exception:
+        pass
+    return nodes, edges
+base_n, base_e = read_map(map_path)
+# The map the APK was built with (set MAP_BASE when merging several emulators one after another).
+start_e = read_map(os.environ.get("MAP_BASE", map_path))[1]
+mine = os.path.join(res, "learned", "appmap.tsv")
+if os.path.exists(mine) and os.path.getsize(mine) > 0:
+    n_new, e_new = read_map(mine)
+    for k, (app, title, labels) in n_new.items():
+        if PERSONAL.search(title): continue
+        old = base_n.get(k)
+        base_n[k] = (app, title, set(list((old[2] if old else set()) | {l for l in labels if not PERSONAL.search(l)})[:80]))
+    for k, (ok, fail) in e_new.items():
+        if PERSONAL.search(k[2]): continue
+        b = base_e.get(k, [0, 0]); was = start_e.get(k, [0, 0])
+        base_e[k] = [b[0] + max(0, ok - was[0]), b[1] + max(0, fail - was[1])]
+    with open(map_path, "w", encoding="utf-8") as out:
+        for k, (app, title, labels) in sorted(base_n.items()):
+            out.write(f"N\t{k}\t{app}\t{title}\t{'|'.join(sorted(labels))}\n")
+        for (a, b, tap), (ok, fail) in sorted(base_e.items()):
+            out.write(f"E\t{a}\t{b}\t{tap}\t{ok}\t{fail}\n")
+    print(f"app map: {len(base_n)} screens, {len(base_e)} roads")
